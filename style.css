@@ -216,3 +216,22 @@ button{font:inherit;cursor:pointer;border:0;touch-action:manipulation}
 .mapList button{border:0;border-radius:10px;padding:7px 9px;background:#e8eefc;color:#0b1f5c;font-weight:700;font-size:12px}
 .mapList button:disabled{opacity:.55}
 .infoCard:has(.mapC){max-width:600px;width:calc(100vw - 30px)}
+/* v7.4 */
+.pickChip{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st,0px) + 64px);z-index:6;pointer-events:auto;background:#1565c0;color:#fff;font-weight:800;border:3px solid #ffc20e;border-radius:999px;padding:8px 16px;font-size:15px;box-shadow:0 3px 10px rgba(0,0,0,.35);animation:pkPulse 1s infinite alternate}
+@keyframes pkPulse{to{transform:translateX(-50%) scale(1.08)}}
+.pkDrawer{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.pkDrawer button{padding:12px 4px;font-weight:800;border-radius:8px;border:2px solid rgba(0,0,0,.2)}
+.pkDrawer small{display:block;font-weight:600;opacity:.8}
+.pkBag{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pkSlipP{background:#fffdf3;color:#111;font-family:'Courier New',monospace;font-size:13px;padding:10px;border:1px dashed #999;margin:8px 0;line-height:1.45}
+.pnm button{min-height:48px}
+.pnmBag{background:#fce4ec;border-radius:10px;padding:8px;color:#4a148c}
+.dcList{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto}
+.dcRow{display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(0,0,0,.05);border-radius:8px;padding:6px 8px;font-size:14px}
+.dcRow.good{background:#c8f7d6}.dcRow.bad{background:#ffd6d6}
+.dcB{display:flex;gap:4px;white-space:nowrap}
+.dcB button{min-width:40px;min-height:38px;font-size:18px;border-radius:8px}
+.dcB button.yl{background:#ffeb3b}
+.timecard{background:#fffbe6;color:#222;font-family:'Courier New',monospace;border:2px solid #c9a227;border-radius:6px;padding:10px;line-height:1.6;transform:rotate(-1deg);margin:6px 0}
+.bigGift{font-size:64px;text-align:center;margin:6px 0;animation:pkPulse .6s infinite alternate}
+body.low .pickChip,body.low .bigGift{animation:none}

@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.3 · MEGASTORE: aisles 1–49, upstairs café, travelator, garden centre, Greggz · 27 Nov 2026';
+const VERSION = 'v7.4 · coupons, cash pickup, pick & mix, Santa’s grotto, RC toys, date checks, staff room · 27 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -5961,9 +5961,9 @@ function megaLevel(dt) {
   const p = player.pos;
   if (player.lvl !== 3) {
     if (p.x > MG.x1 + 0.5 || p.z > MG.z1 + 0.5 || p.x < MG.x0 - 0.5) player.lvl = 0;
-    const lane = TRV.lanes.find(l => p.x > l.x0 && p.x < l.x1 && p.z > TRV.z0 - 0.05 && p.z < TRV.z1);
+    const lane = TRV.lanes.find(l => p.x > l.x0 && p.x < l.x1 && p.z > TRV.z0 - 0.05 && p.z < TRV.z1 + (l.dir > 0 ? 0.8 : 0));
     if (lane && (player.lvl === 2 || (player.lvl === 0 && p.z > TRV.z1 - 1.2) || (player.lvl === 1 && p.z < TRV.z0 + 1.2))) {
-      player.lvl = 2; p.z += (lane.dir > 0 ? -1 : 1) * 0.9 * dt; p.x = clamp(p.x, lane.x0 + 0.3, lane.x1 - 0.3);
+      player.lvl = 2; p.z += (lane.dir > 0 ? -1 : 1) * (TRV.speed || 0.9) * dt; p.x = clamp(p.x, lane.x0 + 0.3, lane.x1 - 0.3);
     } else if (player.lvl === 2) player.lvl = p.z < (TRV.z0 + TRV.z1) / 2 ? 1 : 0;
     if (player.lvl === 1 && (p.z > MZ.z1 + 0.2 || p.x > MZ.x1)) player.lvl = 0;
   }
@@ -5985,7 +5985,7 @@ updateMore = dt => {
   if (world.sky) world.sky.position.set(camera.position.x, 0, camera.position.z);
   if (WX.overcast) WX.overcast.position.set(camera.position.x, 0, camera.position.z);
   if (MEGA.liftCar) { MEGA.liftY += clamp(MEGA.liftTo - MEGA.liftY, -dt * 2.2, dt * 2.2); MEGA.liftCar.position.y = MEGA.liftY; }
-  for (const b of MEGA.belts) b.t.offset.y = (b.t.offset.y + b.dir * dt * 0.6) % 1;
+  for (const b of MEGA.belts) b.t.offset.y = (b.t.offset.y + b.dir * dt * 0.95) % 1;
   for (const d of MEGA.doors) {
     let near = walk && player.lvl === 0 && Math.abs(p.x - d.cx) < 3 && Math.abs(p.z - MG.z1) < 3.2;
     for (const w of MEGA.walkers) if (Math.abs(w.m.position.x - d.cx) < 2.5 && Math.abs(w.m.position.z - MG.z1) < 3) near = true;
@@ -6004,3 +6004,510 @@ updateMore = dt => {
 buildMega(); buildMapCanvas();
 X.readyMega = true;
 Object.assign(window.__game, { MG, MZ, MEGA, MAP, openMap, fastTravel: teleport, player, drawMini, camera, collide, colliders });
+
+// ======================= v7.4 · coupons, vouchers, cash pickup =======================
+const V74 = { coupons: 0 };
+const COUPONS = [
+  { name: '£1 off when you spend £10', off: 100, min: 1000 }, { name: '50p off when you spend £5', off: 50, min: 500 },
+  { name: '£2 off when you spend £20', off: 200, min: 2000 }, { name: '£3 off when you spend £25', off: 300, min: 2500 }, { name: '10p off when you spend £1', off: 10, min: 100 }];
+const couponDef = cp => ({ coupon: true, kind: 'coupon', cat: 'coupon', name: `COUPON ${cp.name}`, p: -cp.off, off: cp.off, min: cp.min, c: 0xffffff, dims: [0.15, 0.006, 0.09] });
+let _cpTex = null;
+function couponTex() {
+  if (_cpTex) return _cpTex;
+  _cpTex = canvasTex(256, 160, (g, w, h) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#0b1f5c'; g.setLineDash([8, 6]); g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#ffc20e'; g.fillRect(14, 14, w - 28, 48); g.fillStyle = '#0b1f5c'; g.font = '900 34px Arial'; g.textAlign = 'center'; g.fillText('MONEY OFF', w / 2, 50);
+    g.fillStyle = '#e3203a'; g.font = '900 40px Arial'; g.fillText('COUPON', w / 2, 104);
+    g.fillStyle = '#111'; for (let k = 0; k < 40; k++) g.fillRect(40 + k * 4.4, 116, k % 3 ? 2 : 3, 30);
+  });
+  return _cpTex;
+}
+const _buildProduct74 = buildProduct;
+buildProduct = function (def) {
+  if (!def || !def.coupon) return _buildProduct74(def);
+  const g = new THREE.Group(), w = M(0xffffff);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.006, 0.09), [w, w, new THREE.MeshBasicMaterial({ map: couponTex() }), w, w, w]); m.position.y = 0.003; m.rotation.y = Math.PI / 2; g.add(m);
+  const hb = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.2), new THREE.MeshBasicMaterial({ visible: false })); hb.position.y = 0.06; g.add(hb);
+  g.userData.hit = hb; g.userData.depth = 0.15; g.userData.height = 0.01; return g;
+};
+const _spawnCustomer74 = spawnCustomer;
+spawnCustomer = function (...a) {
+  const r = _spawnCustomer74(...a);
+  const c = S.customers[S.customers.length - 1];
+  if (c && c.toLoad && c.toLoad.length >= 1 && !c.coupon && Math.random() < (V74.forceCoupon ? 1 : 0.28)) { c.coupon = true; const sum = c.toLoad.reduce((a, d) => a + (d.p || 150), 0), ok = COUPONS.filter(q => q.min <= sum); c.toLoad.push(couponDef(ok.length && Math.random() < 0.8 ? pick(ok) : pick(COUPONS))); }
+  return r;
+};
+const _finishScan74 = finishScan;
+finishScan = function (it, name, price) {
+  if (!it || !it.def || !it.def.coupon) return _finishScan74(it, name, price);
+  const c = current(), sub = c ? custTotal(c) : 0, d = it.def;
+  if (sub < d.min) { setTimeout(() => say(`🎟 Coupon not valid – they've only spent ${money(sub)} (needs ${money(d.min)}). Scanned as £0.00`, 3400), 50); tone(300, 0.2, 'square', 0.06); return _finishScan74(it, '🎟 COUPON – not valid', 0); }
+  V74.coupons++; setTimeout(() => { say(`🎟 Coupon accepted: ${money(-d.off)} off! Pop it in the till drawer`, 3000); tone(1320, 0.08, 'sine', 0.1); tone(1760, 0.12, 'sine', 0.1, 0.09); }, 50);
+  task('coupon'); return _finishScan74(it, `🎟 COUPON ${d.name.replace('COUPON ', '')}`, -d.off);
+};
+// customer-mode vouchers (wallet) usable at a till or SCO
+const VOUCH = { list: [] };
+function giveVouchers() { VOUCH.list = [{ ...COUPONS[0] }, { ...COUPONS[1] }]; }
+const _startCustomer74 = startCustomer;
+startCustomer = function (...a) { const r = _startCustomer74(...a); giveVouchers(); setTimeout(() => say('🎟 You have 2 money-off vouchers in your wallet – use them at the till or self-checkout!', 3200), 2600); return r; };
+function useVoucher(lines, total, refresh, msgFn) {
+  if (!VOUCH.list.length) return msgFn('No vouchers left in your wallet 🎟', 'warn');
+  const best = VOUCH.list.filter(v => total >= v.min).sort((a, b) => b.off - a.off)[0];
+  if (!best) return msgFn(`🎟 Spend at least ${money(Math.min(...VOUCH.list.map(v => v.min)))} to use a voucher (now ${money(total)})`, 'warn');
+  VOUCH.list.splice(VOUCH.list.indexOf(best), 1);
+  lines.push({ name: `🎟 Voucher: ${best.name}`, price: -best.off }); kioskBeep && kioskBeep(); tone(1500, 0.08, 'sine', 0.08);
+  msgFn(`🎟 Voucher accepted – ${money(best.off)} off!`, 'ok'); refresh(); task('coupon');
+}
+{
+  const sb = $('#scoBag'); if (sb) sb.insertAdjacentHTML('afterend', '<button id="scoVouch">🎟 Use voucher</button>');
+  const cc = $('#ctCash'); if (cc) cc.insertAdjacentHTML('afterend', '<button id="ctVouch" class="big">🎟 Use voucher</button>');
+  $('#scoVouch').onclick = () => { ac(); if (scoS.paid || scoS.queue.length || !scoS.lines.length) return scoMsg('Scan everything first, then use your voucher 🎟', 'warn'); useVoucher(scoS.lines, scoTot(), scoRefresh, scoMsg); };
+  $('#ctVouch').onclick = () => { ac(); if (CT.paid || CT.lines.length < CT.items.length) return ctMsg('Wait until everything is scanned 🎟', 'warn'); if (CT.lines.some(l => /Voucher/.test(l.name))) return ctMsg('One voucher per shop, sorry 🎟', 'warn'); useVoucher(CT.lines, ctTot(), ctRender, ctMsg); };
+  const _sr = scoRefresh; scoRefresh = function () { _sr(); const b = $('#scoVouch'); if (b) { b.classList.toggle('hidden', !X.cmode || !!scoS.staff); b.disabled = !VOUCH.list.length || scoS.paid; b.textContent = `🎟 Use voucher (${VOUCH.list.length})`; } };
+  const _ct = custTill; custTill = function (sg) { _ct(sg); const b = $('#ctVouch'); if (b) { b.classList.remove('hidden'); b.textContent = `🎟 Use voucher (${VOUCH.list.length})`; b.disabled = !VOUCH.list.length; } };
+}
+
+// ---------- manager cash pickup ----------
+const PICK = { t: 160, pending: false, mgr: null, chip: null, drawer: 9000, st: null };
+const _completeSale74 = completeSale;
+completeSale = function (c) { if (c && c.pay !== 'card') PICK.drawer += c.total$ || 0; return _completeSale74(c); };
+function pickupRequest() {
+  if (PICK.pending) return; PICK.pending = true;
+  if (!PICK.mgr) {
+    const m = buildPerson(); m.scale.setScalar(1.02);
+    const tag = box(0.09, 0.05, 0.01, M(0xffffff), 0.1, 1.38, 0.17, m); tag.material = B(0xffffff);
+    const bag = box(0.24, 0.3, 0.06, M(0x1565c0), 0.32, 0.9, 0.12, m);
+    const nt = textPanel(0.7, 0.2, '💼 MANAGER', { bg: '#1565c0', px: 0.7 }, 256); nt.position.set(0, 2.05, 0); m.add(nt);
+    scene.add(m); PICK.mgr = m;
+  }
+  PICK.mgr.visible = true; PICK.mgr.position.set(0.6, 0, -4.3); PICK.mgr.rotation.y = 0;
+  if (!PICK.chip) { const ch = document.createElement('button'); ch.className = 'pickChip'; ch.textContent = '💼 Cash pickup!'; ch.onclick = () => { ac(); openPickup(); }; $('#hud').appendChild(ch); PICK.chip = ch; }
+  PICK.chip.classList.remove('hidden');
+  say('💼 Manager Sandra: “Cash pickup on Till 3 please – your drawer’s getting full!”', 3600); speak('Cash pickup on till three please.'); tone(660, 0.12, 'sine', 0.08); tone(880, 0.16, 'sine', 0.08, 0.14);
+}
+function openPickup() {
+  if (!PICK.pending) pickupRequest();
+  const D = Math.max(PICK.drawer, 15000);
+  const target = Math.max(10000, Math.min(30000, Math.floor((D - 6000) / 2000) * 2000));
+  const st = PICK.st = { target, bag: [], left: { 5000: 2 + Math.floor(D / 20000), 2000: 6 + Math.floor(D / 6000), 1000: 6, 500: 8 } };
+  showInfo('💼 Cash pickup · Till 3', `<p>Manager <b>Sandra</b> needs <b>${money(target)}</b> in notes from your drawer. Tap the notes to put them in the cash bag.</p>
+    <div class="pkDrawer">${[5000, 2000, 1000, 500].map(n => `<button class="note n${n / 100}" data-pk="${n}">£${n / 100}<small id="pk${n}"></small></button>`).join('')}</div>
+    <p class="pkBag">💰 Cash bag: <b id="pkSum">£0.00</b> / ${money(target)} <button id="pkUndo">↶ Undo</button></p>
+    <button id="pkSeal" class="big" disabled>🔒 Seal bag & print slip</button><div id="pkSlip"></div>`, 'Later');
+  const upd = () => {
+    const sum = st.bag.reduce((a, b) => a + b, 0);
+    for (const n of [5000, 2000, 1000, 500]) { const e = $('#pk' + n); if (e) e.textContent = ` ×${st.left[n]}`; }
+    $('#pkSum').textContent = money(sum); $('#pkSum').style.color = sum > target ? '#e3203a' : sum === target ? '#18b85a' : '';
+    $('#pkSeal').disabled = sum !== target; $('#pkSeal').textContent = sum > target ? 'Too much – undo a note' : sum === target ? '🔒 Seal bag & print slip' : `Need ${money(target - sum)} more`;
+  };
+  $('#infoB').querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const n = +b.dataset.pk; if (!st.left[n]) return sfx.buzz(); st.left[n]--; st.bag.push(n); noise(0.08, 0.04); upd(); });
+  $('#pkUndo').onclick = () => { const n = st.bag.pop(); if (n) st.left[n]++; upd(); };
+  $('#pkSeal').onclick = () => {
+    const cnt = {}; for (const n of st.bag) cnt[n] = (cnt[n] || 0) + 1; const tm = new Date();
+    $('#pkSeal').classList.add('hidden'); tone(1800, 0.05, 'square', 0.04); noise(0.4, 0.03);
+    $('#pkSlip').innerHTML = `<div class="pkSlipP"><b>CASH PICKUP SLIP</b><br>Store 0427 · Till 3 · ${tm.toLocaleDateString('en-GB')} ${tm.toTimeString().slice(0, 5)}<br>${Object.entries(cnt).sort((a, b) => b[0] - a[0]).map(([n, k]) => `${k} × £${n / 100} = ${money(n * k)}`).join('<br>')}<br><b>TOTAL ${money(target)}</b><br>Bag no. ${100000 + Math.floor(Math.random() * 899999)}<br>Cashier: <span id="pkSig">________</span> · Manager: <i>Sandra</i></div><button id="pkSign" class="big">✍ Sign the slip</button>`;
+    $('#pkSign').onclick = () => {
+      $('#pkSig').innerHTML = '<i style="font-family:cursive;color:#0b1f5c">Dominik</i>'; $('#pkSign').disabled = true; sfx.ok();
+      PICK.drawer = 6000; PICK.pending = false; PICK.t = rand(200, 320); addCoins(4); task('pickup');
+      if (PICK.chip) PICK.chip.classList.add('hidden');
+      setTimeout(() => { closeModal(); S.paused = false; say('💼 Sandra: “Lovely, thanks – off to the safe it goes!” +4 🪙', 3000); if (PICK.mgr) tween(1.2, k => PICK.mgr.position.x = 0.6 + k * 3, () => PICK.mgr.visible = false); }, 900);
+    };
+  };
+  upd();
+}
+function updatePickup(dt) {
+  if (!S.open || X.cmode || S.paused || PICK.pending || S.mode === 'walk') return;
+  PICK.t -= dt; if (PICK.t <= 0 || PICK.drawer > 30000) { PICK.t = 9999; pickupRequest(); }
+}
+
+// ---------- pick & mix wall (megastore front) ----------
+const SWEETS = [['Fizzy cola bottles', '#6d3b1f', 0x6d3b1f], ['Jelly snakes', '#43a047', 0x43a047], ['Foam bananas', '#fdd835', 0xfdd835], ['Sour worms', '#ff7043', 0xff7043],
+  ['Choc buttons', '#4e342e', 0x4e342e], ['Jelly beans', '#e91e63', 0xe91e63], ['Fried eggs', '#fff8e1', 0xfff8e1], ['Strawberry laces', '#d50000', 0xd50000]];
+const PNM = { scoops: [] };
+function buildPickMix() {
+  const z = mzone('pickmix', -45, -2, 7), x0 = -49, cz = -0.7;
+  box(8.4, 0.9, 1.2, M(0xe91e63), -45, 0.45, cz, z.m); box(8.4, 0.05, 1.3, M(0xffffff), -45, 0.92, cz, z.m);
+  box(8.4, 2.6, 0.12, M(0x7b1fa2), -45, 1.3, -0.02, z.m); addColL(-45, -0.6, 8.6, 1.4, 0);
+  const sg = canvasTex(1024, 160, (g, w, h) => {
+    g.fillStyle = '#7b1fa2'; g.fillRect(0, 0, w, h); const cols = ['#ffeb3b', '#00e5ff', '#ff4081', '#76ff03', '#ff9100'];
+    g.font = '900 112px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; const t = 'PICK & MIX';
+    let x = w / 2 - g.measureText(t).width / 2, ci = 0; for (const ch of t) { g.fillStyle = cols[ci++ % 5]; const cw = g.measureText(ch).width; g.fillText(ch, x + cw / 2, h / 2); x += cw; }
+  });
+  const sp = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.0), new THREE.MeshBasicMaterial({ map: sg })); sp.position.set(-45, 3.1, -0.1); sp.rotation.y = Math.PI; z.g.add(sp);
+  const pr = textPanel(2.4, 0.4, '99p per 100g · Fill a bag!', { bg: '#ffeb3b', fg: '#7b1fa2', px: 0.6 }, 512); pr.position.set(-45, 2.35, -0.1); pr.rotation.y = Math.PI; z.g.add(pr);
+  const glass = clearMat(0xffffff, 0.22), per = LOW ? 6 : 22, sweets = new THREE.InstancedMesh(new THREE.SphereGeometry(0.04, 6, 4), new THREE.MeshLambertMaterial(), 16 * per);
+  let n = 0;
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 8; i++) {
+    const bx = x0 + 0.5 + i, by = r ? 1.55 : 1.08, bz = r ? -0.38 : -0.85;
+    const bin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.36, 0.5), glass); bin.position.set(bx, by, bz); z.g.add(bin);
+    box(0.9, 0.02, 0.5, M(0xffffff), bx, by - 0.18, bz, z.m);
+    if (r) box(0.9, 0.42, 0.08, M(0xffffff), bx, by - 0.4, bz + 0.05, z.m);
+    for (let k = 0; k < per; k++) { mtx.makeTranslation(bx + rand(-0.38, 0.38), by - 0.14 + rand(0, 0.12), bz + rand(-0.2, 0.2)); sweets.setMatrixAt(n, mtx); sweets.setColorAt(n++, tmpC.setHex(SWEETS[(i + r * 3) % 8][2])); }
+    const lt = textPanel(0.8, 0.12, SWEETS[(i + r * 3) % 8][0], { bg: '#fff', fg: '#7b1fa2', px: 0.7 }, 256); lt.position.set(bx, by - 0.2, bz - 0.26); lt.rotation.y = Math.PI; z.g.add(lt);
+  }
+  z.g.add(sweets);
+  // scale + bag dispenser
+  box(0.5, 0.25, 0.4, M(0xeceff1), -40.5, 1.05, cz, z.m); box(0.3, 0.12, 0.02, B(0x76ff03), -40.5, 1.12, cz - 0.21, z.m);
+  box(0.5, 0.4, 0.3, M(0xffffff), -49.4, 1.1, cz, z.m);
+  addIL({ pos: V(-45, 1, -2.4), r: 3.2, prio: 1, label: () => '🍬 Pick & mix – scoop some sweets', use: openPickMix }, 0);
+  area('PICK & MIX', -49.5, -1.5, -40.5, 0.2, '#f8bbd0'); dest('Pick & mix sweets', -45, -3, 0, 0, 'Zones');
+  zoneDone(z);
+}
+function openPickMix() {
+  PNM.scoops = [];
+  showInfo('🍬 Pick & mix', `<p>Tap a tub to add a scoop (99p / 100g).</p><div class="drinkGrid pnm">${SWEETS.map(([n, c], i) => `<button data-sw="${i}" style="border-bottom:6px solid ${c}">${n}</button>`).join('')}</div>
+    <p id="pnmBag" class="pnmBag">🛍 Your bag is empty</p><button id="pnmGo" class="big" disabled>⚖️ Weigh & take the bag</button>${!X.cmode || X.free ? '<button id="pnmFill">🧑‍💼 Staff: top up the tubs</button>' : ''}`, 'Close');
+  const upd = () => {
+    const g = PNM.scoops.reduce((a, s) => a + s.g, 0), cnt = {}; for (const s of PNM.scoops) cnt[s.n] = (cnt[s.n] || 0) + 1;
+    $('#pnmBag').innerHTML = g ? `🛍 <b>${g}g</b> · ${money(Math.round(g * 0.99))}<br><small>${Object.entries(cnt).map(([n, k]) => `${n} ×${k}`).join(' · ')}</small>` : '🛍 Your bag is empty';
+    $('#pnmGo').disabled = !g;
+  };
+  $('#infoB').querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { if (PNM.scoops.length >= 20) return say('That bag is stuffed! 🍬'); PNM.scoops.push({ n: SWEETS[+b.dataset.sw][0], g: randi(18, 32) }); noise(0.12, 0.05); tone(rand(900, 1300), 0.04, 'sine', 0.05); upd(); });
+  $('#pnmGo').onclick = () => {
+    const g = PNM.scoops.reduce((a, s) => a + s.g, 0); if (!g) return;
+    if (X.cmode && !X.free && !containerOK()) { closeModal(); S.paused = false; return needContainer(); }
+    const base = PRODUCTS.find(p => p.cat === 'snacks' && p.kind === 'bag') || PRODUCTS.find(p => p.cat === 'snacks') || PRODUCTS[0];
+    const def = { ...base, name: `Pick & Mix Sweets ${g}g`, p: Math.round(g * 0.99), c: 0xffffff, loose: false };
+    closeModal(); S.paused = false; tone(1800, 0.05, 'square', 0.05); tone(1800, 0.05, 'square', 0.05, 0.1);
+    if (X.cmode) { addToBag(def); say(`🍬 ${g}g of pick & mix – ${money(def.p)}. Label printed!`, 2800); } else say(`🍬 Weighed ${g}g – ${money(def.p)}. (Staff: no snacking on the job! 😉)`, 2800);
+  };
+  const f = $('#pnmFill'); if (f) f.onclick = () => { closeModal(); S.paused = false; noise(1.2, 0.05); say('🍬 Tubs topped up and scoops cleaned ✨ +1 🪙', 2600); addCoins(1); task('restock'); };
+  upd();
+}
+
+// ---------- Santa's grotto ----------
+const GROT = { lights: [], t: 0, mats: null };
+function buildSanta() {
+  const g = new THREE.Group(), red = M(0xc62828), wht = M(0xfafafa), skin = M(0xf1c7a5);
+  const body = cyl(0.3, 0.38, 0.75, red, 12, g); body.position.y = 0.85; box(0.62, 0.08, 0.5, M(0x111111), 0, 0.72, 0, g); box(0.12, 0.08, 0.02, M(0xffc107), 0, 0.72, 0.26, g);
+  for (const s of [-1, 1]) { const l = cyl(0.1, 0.1, 0.5, red, 8, g); l.rotation.x = Math.PI / 2; l.position.set(s * 0.15, 0.5, 0.25); box(0.16, 0.14, 0.24, M(0x111111), s * 0.15, 0.1, 0.48, g); const lg = cyl(0.09, 0.09, 0.42, red, 8, g); lg.position.set(s * 0.15, 0.28, 0.5); }
+  for (const s of [-1, 1]) { const a = cyl(0.08, 0.08, 0.5, red, 8, g); a.position.set(s * 0.38, 0.95, 0.12); a.rotation.x = 0.9; a.rotation.z = s * 0.25; const hnd = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), wht); hnd.position.set(s * 0.42, 0.78, 0.33); g.add(hnd); }
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), skin); head.position.y = 1.42; g.add(head);
+  const beard = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 8, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), wht); beard.position.set(0, 1.4, 0.04); beard.scale.set(1, 1.5, 0.9); g.add(beard);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), M(0xe57373)); nose.position.set(0, 1.43, 0.2); g.add(nose);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), M(0x111111)); e.position.set(s * 0.07, 1.5, 0.18); g.add(e); }
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 12), red); hat.position.set(0, 1.74, -0.03); hat.rotation.x = -0.3; g.add(hat);
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.05, 6, 14), wht); trim.rotation.x = Math.PI / 2; trim.position.y = 1.56; g.add(trim);
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), wht); pom.position.set(0, 1.92, -0.15); g.add(pom);
+  g.userData.arm = g.children.find(c => c.geometry && c.geometry.type === 'CylinderGeometry' && c.position.x > 0.3);
+  return g;
+}
+function xmasTree(par, x, z, h, lights) {
+  const t = cyl(0.08, 0.1, 0.4, M(0x5d4037), 6, par); t.position.set(x, 0.2, z);
+  for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(h * (0.42 - k * 0.1), h * 0.45, LOW ? 7 : 10), M(0x1b5e20)); c.position.set(x, 0.4 + h * (0.2 + k * 0.24), z); par.add(c); }
+  const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), B(0xffd600)); st.position.set(x, 0.45 + h * 0.95, z); par.add(st);
+  if (lights) for (let k = 0; k < 14; k++) { const a = k * 2.4, yy = 0.55 + (k / 14) * h * 0.75, rr = h * 0.4 * (1 - k / 16); lights.push([x + Math.cos(a) * rr, yy, z + Math.sin(a) * rr, k % 2]); }
+}
+function buildGrotto() {
+  const z = mzone('grotto', -45.5, -26, 9), x0 = -49.8, x1 = -41.2, zb = -30.8, zf = -21.2, cx = (x0 + x1) / 2;
+  box(x1 - x0, 0.05, zf - zb, M(0xf5f9ff), cx, 0.025, (zb + zf) / 2, z.m);
+  const log = M(0x6d4c41), dark = M(0x4e342e), snow = M(0xffffff);
+  box(x1 - x0, 3, 0.3, log, cx, 1.5, zb, z.m); addColL(cx, zb, x1 - x0, 0.4, 0);
+  for (const sx of [x0, x1]) { box(0.3, 3, 5.6, log, sx, 1.5, zb + 2.8, z.m); addColL(sx, zb + 2.8, 0.4, 5.6, 0); for (let y = 0.4; y < 3; y += 0.5) box(0.34, 0.06, 5.6, dark, sx, y, zb + 2.8, z.m); }
+  for (let y = 0.4; y < 3; y += 0.5) box(x1 - x0, 0.06, 0.34, dark, cx, y, zb + 0.02, z.m);
+  for (const s of [-1, 1]) { const r = box((x1 - x0) / 2 + 0.6, 0.18, 6.4, snow, cx + s * (x1 - x0) / 4, 3.55, zb + 2.8, z.m); r.rotation.z = -s * 0.42; const r2 = box((x1 - x0) / 2 + 0.6, 0.12, 6.4, M(0x8d6e63), cx + s * (x1 - x0) / 4, 3.45, zb + 2.8, z.m); r2.rotation.z = -s * 0.42; }
+  // throne, Santa, presents, sleigh
+  box(1.4, 0.5, 1.0, M(0xb71c1c), cx, 0.3, zb + 1.6, z.m); box(1.5, 1.8, 0.25, M(0xb71c1c), cx, 0.9, zb + 1.05, z.m); box(1.6, 0.12, 0.3, M(0xffc107), cx, 1.85, zb + 1.05, z.m);
+  for (const s of [-1, 1]) box(0.2, 0.75, 1.0, M(0xffc107), cx + s * 0.75, 0.38, zb + 1.6, z.m);
+  addColL(cx, zb + 1.5, 2.0, 1.6, 0);
+  const santa = buildSanta(); santa.position.set(cx, 0.08, zb + 1.55); z.g.add(santa); GROT.santa = santa;
+  const elf = buildPerson(); elf.scale.setScalar(0.66); elf.position.set(cx + 1.6, 0, zb + 2.3); elf.rotation.y = -0.6; z.g.add(elf);
+  const eh = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 8), M(0x2e7d32)); eh.position.set(cx + 1.6, 1.25, zb + 2.3); eh.rotation.z = 0.3; z.g.add(eh);
+  const pc = [0xe53935, 0x1e88e5, 0x43a047, 0xffc107, 0x8e24aa, 0xffffff];
+  for (let k = 0; k < (LOW ? 6 : 16); k++) { const w = rand(0.25, 0.55), h = rand(0.2, 0.5), px = k < 8 ? x0 + 0.6 + rand(0, 1.6) : x1 - 0.6 - rand(0, 1.6), pz = zb + 0.7 + rand(0, 2.5); const c = pick(pc); box(w, h, w, M(c), px, h / 2 + 0.05, pz, z.m); box(w + 0.01, h + 0.01, 0.06, M(c === 0xffc107 ? 0xc62828 : 0xffc107), px, h / 2 + 0.05, pz, z.m); box(0.06, h + 0.01, w + 0.01, M(c === 0xffc107 ? 0xc62828 : 0xffc107), px, h / 2 + 0.05, pz, z.m); }
+  const sl = new THREE.Group(); box(1.6, 0.5, 0.9, M(0xc62828), 0, 0.55, 0, sl); box(0.3, 0.6, 0.9, M(0xc62828), -0.75, 0.9, 0, sl); box(1.6, 0.08, 0.95, M(0xffc107), 0, 0.82, 0, sl);
+  for (const s of [-1, 1]) box(2.0, 0.06, 0.06, M(0xffc107), 0.1, 0.12, s * 0.38, sl);
+  sl.position.set(x0 + 1.4, 0, zf - 1.8); sl.rotation.y = 0.3; z.g.add(sl); addColL(x0 + 1.4, zf - 1.8, 2.0, 1.3, 0);
+  // reindeer with a red nose
+  const rd = new THREE.Group(), br = M(0x8d6e63);
+  box(1.0, 0.45, 0.4, br, 0, 0.9, 0, rd); for (const [lx, lz] of [[-0.38, -0.14], [-0.38, 0.14], [0.38, -0.14], [0.38, 0.14]]) box(0.09, 0.7, 0.09, br, lx, 0.35, lz, rd);
+  box(0.18, 0.45, 0.18, br, 0.5, 1.2, 0, rd); box(0.36, 0.22, 0.22, br, 0.62, 1.42, 0, rd);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), B(0xff1744)); nose.position.set(0.82, 1.42, 0); rd.add(nose);
+  for (const s of [-1, 1]) { box(0.04, 0.35, 0.04, M(0x5d4037), 0.55, 1.7, s * 0.08, rd).rotation.x = s * 0.4; box(0.2, 0.04, 0.04, M(0x5d4037), 0.6, 1.8, s * 0.16, rd); }
+  rd.position.set(x1 - 1.5, 0, zf - 1.6); rd.rotation.y = Math.PI * 0.85; z.g.add(rd); addColL(x1 - 1.5, zf - 1.6, 1.2, 1.2, 0);
+  // candy-cane fence with an entrance gap
+  for (let x = x0; x <= x1 + 0.01; x += 0.7) { if (x > cx - 1.1 && x < cx + 1.1) continue; const p = cyl(0.05, 0.05, 0.9, M(Math.round((x - x0) / 0.7) % 2 ? 0xffffff : 0xd50000), 6, z.m); p.position.set(x, 0.45, zf); }
+  box(cx - 1.1 - x0, 0.06, 0.06, M(0xd50000), (x0 + cx - 1.1) / 2, 0.8, zf, z.m); box(x1 - cx - 1.1, 0.06, 0.06, M(0xd50000), (x1 + cx + 1.1) / 2, 0.8, zf, z.m);
+  addColL((x0 + cx - 1.1) / 2, zf, cx - 1.1 - x0, 0.3, 0); addColL((x1 + cx + 1.1) / 2, zf, x1 - cx - 1.1, 0.3, 0);
+  // trees with twinkling lights
+  const L = [];
+  xmasTree(z.m, x0 + 0.9, zb + 0.9, 2.6, L); xmasTree(z.m, x1 - 0.9, zb + 0.9, 2.6, L); if (!LOW) { xmasTree(z.m, x0 + 0.5, zf - 0.6, 1.6, L); xmasTree(z.m, x1 - 0.5, zf - 0.6, 1.6, L); }
+  GROT.mats = [new THREE.MeshBasicMaterial({ color: 0xffeb3b }), new THREE.MeshBasicMaterial({ color: 0xff1744 })];
+  for (const k of [0, 1]) { const pts = L.filter(l => l[3] === k), im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), GROT.mats[k], Math.max(1, pts.length)); pts.forEach(([x, y, zz], i) => { mtx.makeTranslation(x, y, zz); im.setMatrixAt(i, mtx); }); z.g.add(im); }
+  // arch sign + kids queue
+  for (const s of [-1, 1]) { const p = cyl(0.09, 0.09, 3.2, M(0xd50000), 8, z.m); p.position.set(cx + s * 1.25, 1.6, zf + 0.15); }
+  const sign = textPanel(3.4, 0.7, "SANTA'S GROTTO", { bg: '#b71c1c', fg: '#fff', sub: '🎅 Ho ho ho! Visits every day until Christmas Eve', px: 0.6 }, 1024); sign.position.set(cx, 3.4, zf + 0.2); z.g.add(sign);
+  if (!LOW) for (let k = 0; k < 2; k++) { const kid = buildPerson(); kid.scale.setScalar(0.62); kid.position.set(cx + 0.4 - k * 0.7, 0, zf + 1.2 + k * 0.9); kid.rotation.y = Math.PI; z.g.add(kid); }
+  addIL({ pos: V(cx, 1, zb + 3.6), r: 2.6, prio: 2, label: () => '🎅 Visit Santa', use: visitSanta }, 0);
+  addIL({ pos: V(x1 - 1.5, 1, zf - 0.6), r: 1.6, prio: 1, label: () => '🦌 Pat the reindeer', use: () => { tone(1200, 0.08, 'sine', 0.05); tone(1600, 0.08, 'sine', 0.05, 0.1); say('🦌 The reindeer nuzzles you. Its nose glows extra bright! ✨'); } }, 0);
+  area("SANTA'S GROTTO", x0, zb, x1, zf, '#ffcdd2'); dest("Santa's grotto 🎅", cx, zf + 2.2, 0, 0, 'Zones');
+  zoneDone(z);
+}
+function jingle() { const n = [659, 659, 659, 0, 659, 659, 659, 0, 659, 784, 523, 587, 659]; n.forEach((f, i) => f && tone(f, 0.16, 'triangle', 0.08, i * 0.19)); }
+function visitSanta() {
+  jingle(); speak('Ho ho ho! Merry Christmas!');
+  showInfo('🎅 Santa’s grotto', `<p><b>Santa:</b> “Ho ho ho! Have you been good this year?”</p><div class="drinkGrid"><button data-g="1">😇 Very good!</button><button data-g="2">😅 Mostly…</button></div>`, 'Bye Santa 👋');
+  $('#infoB').querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    const good = b.dataset.g === '1', wishes = ['🚂 A train set', '🧸 A teddy bear', '🎮 A games console', '🚲 A new bike', '📚 Lots of books', '🛒 A toy till!'];
+    $('#infoB').innerHTML = `<p><b>Santa:</b> “${good ? 'Splendid! You’re on the nice list! ⭐' : 'Ho ho! Mostly is good enough for me! ⭐'} And what would you like for Christmas?”</p><div class="drinkGrid">${wishes.map((w, i) => `<button data-w="${i}">${w}</button>`).join('')}</div>`;
+    $('#infoB').querySelectorAll('[data-w]').forEach(bb => bb.onclick = () => {
+      const gift = pick(['🍭 a candy cane', '🖍 a colouring book', '🍫 a chocolate coin', '🧦 some fluffy socks', '🎈 a balloon', '⭐ a shiny sticker']);
+      $('#infoB').innerHTML = `<p><b>Santa:</b> “${wishes[+bb.dataset.w].replace(/^\S+ /, '')}? I’ll ask the elves! Here’s a little something for now…”</p><p class="bigGift">🎁</p><p>Santa gives you <b>${gift}</b>! Merry Christmas! 🎄</p>`;
+      jingle(); addCoins(1); task('santa'); if (GROT.santa) { GROT.wave = 2; }
+    });
+  });
+}
+
+// ---------- reduced-to-clear shelf + date checking ----------
+const RED = { items: [], slots: [], g: null, stations: [] };
+let _redTex = null;
+function redStickerTex() { return _redTex || (_redTex = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#ffeb3b'; g.fillRect(0, 0, w, h); g.fillStyle = '#d50000'; g.font = '900 30px Arial'; g.textAlign = 'center'; g.fillText('REDUCED', w / 2, 30); g.fillStyle = '#111'; g.font = 'bold 20px Arial'; g.fillText('TO CLEAR', w / 2, 55); })); }
+function reducedDef(base) { return { ...base, name: `REDUCED ${base.name}`, p: Math.max(5, Math.round(base.p * 0.5 / 5) * 5), reduced: true, was: base.p }; }
+function buildReduced() {
+  const z = mzone('reduced', -40, -16, 5), X0 = -39.0, z0 = -19, z1 = -13;
+  box(0.08, 1.75, z1 - z0, M(0xf5f5f5), X0 + 0.42, 0.875, (z0 + z1) / 2, z.m); for (const zz of [z0, z1]) box(0.9, 1.75, 0.06, M(0xe0e0e0), X0, 0.875, zz, z.m); box(0.9, 0.12, z1 - z0, M(0xffeb3b), X0, 0.06, (z0 + z1) / 2, z.m); box(0.1, 2.3, z1 - z0, M(0xffeb3b), X0 + 0.45, 1.15, (z0 + z1) / 2, z.m);
+  for (const y of [0.3, 0.8, 1.3]) box(0.95, 0.04, z1 - z0, M(0xbdbdbd), X0 - 0.03, y, (z0 + z1) / 2, z.m);
+  addColL(X0, (z0 + z1) / 2, 1.0, z1 - z0, 0);
+  const hd = textPanel(z1 - z0, 0.55, 'REDUCED TO CLEAR', { bg: '#ffeb3b', fg: '#d50000', sub: 'Yellow sticker bargains · Today only', subFg: '#111', px: 0.6 }, 1024);
+  hd.position.set(X0 - 0.42, 2.05, (z0 + z1) / 2); hd.rotation.y = -Math.PI / 2; z.g.add(hd);
+  RED.g = z.g; RED.slots = []; for (const y of [0.32, 0.82, 1.32]) for (let k = 0; k < 4; k++) RED.slots.push(V(X0 - 0.15, y, z0 + 0.8 + k * 1.45));
+  for (let k = 0; k < 5; k++) addReduced(reducedDef(pick(PRODUCTS.filter(p => ['dairy', 'bakery', 'meat'].includes(p.cat) && !p.loose))), true);
+  addIL({ pos: V(-40.9, 1, -16), r: 2.4, prio: 1, label: () => X.cmode && !X.free ? (RED.items.length ? `🟡 Grab a yellow-sticker bargain (${RED.items.length} left)` : 'Reduced shelf is empty – check back later') : `🟡 Reduced shelf · ${RED.items.length} items (date-check the chillers to add more)`, use: () => {
+    if (!X.cmode || X.free) return say('🟡 Date-check the chillers (📅) to find items to reduce – they end up here!', 3000);
+    const it = RED.items.shift(); if (!it) return say('All the bargains are gone! 🏃');
+    if (!containerOK()) { RED.items.unshift(it); return needContainer(); }
+    RED.g.remove(it.mesh); layoutReduced(); addToBag(it.def); say(`🟡 ${it.def.name.replace('REDUCED ', '')} – was ${money(it.def.was)}, now ${money(it.def.p)}!`, 2800);
+  } }, 0);
+  area('REDUCED', -39.5, -19, -38.5, -13, '#fff59d'); dest('Reduced to clear 🟡', -41.2, -16, 0, -Math.PI / 2, 'Zones');
+  zoneDone(z);
+}
+function addReduced(def, quiet) {
+  if (RED.items.length >= RED.slots.length) { const o = RED.items.shift(); RED.g.remove(o.mesh); }
+  const m = buildProduct(def); m.scale.setScalar(1.9);
+  const st = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.06), new THREE.MeshBasicMaterial({ map: redStickerTex() })); st.position.set(-0.12, Math.max(0.06, (m.userData.height || 0.1) * 0.6), 0); st.rotation.y = -Math.PI / 2; m.add(st);
+  RED.g.add(m); RED.items.push({ def, mesh: m }); layoutReduced();
+}
+function layoutReduced() { RED.items.forEach((it, i) => { const s = RED.slots[i]; it.mesh.position.set(s.x, s.y, s.z); it.mesh.rotation.y = -Math.PI / 2; }); }
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtDay = off => { const d = new Date(Date.now() + off * 864e5); return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
+function addDateStation(name, pos, cats, lvl = 0) {
+  const st = { name, cats, cool: 0 }; RED.stations.push(st);
+  const tag = textPanel(0.5, 0.16, '📅 DATE CHECK', { bg: '#ffeb3b', fg: '#111', px: 0.7 }, 256); tag.position.copy(pos); tag.position.y = 1.95 + (lvl ? MZ.y : 0); scene.add(tag); st.tag = tag;
+  const it = addI({ pos, r: 1.7, prio: 0.5, label: () => inv.carry && inv.carry !== 'pricegun' ? null : st.cool > 0 ? `📅 ${name} – checked ✔ (again in ${Math.ceil(st.cool)}s)` : `📅 Date-check: ${name}`, use: () => openDateCheck(st) });
+  if (lvl !== undefined) it.lvl = lvl;
+}
+function openDateCheck(st) {
+  if (X.cmode && !X.free) return say('📅 Only staff can date-check – try the yellow-sticker shelf near Santa’s grotto! 🟡', 3000);
+  if (st.cool > 0) return say(`✔ Already checked – come back in ${Math.ceil(st.cool)}s`);
+  const pool = PRODUCTS.filter(p => st.cats.includes(p.cat) && !p.loose && p.p > 30);
+  const rows = Array.from({ length: 6 }, () => { const off = pick([-2, -1, 0, 0, 1, 2, 3, 4, 5, 6]); return { def: pick(pool), off, ans: off < 0 ? 'bin' : off <= 1 ? 'reduce' : 'ok', got: null }; });
+  const gun = inv.carry === 'pricegun';
+  showInfo(`📅 Date check · ${st.name}`, `<p>Today is <b>${fmtDay(0)}</b>. Use-by <b>today or tomorrow</b> → 🟡 reduce · <b>past</b> → 🗑 bin · otherwise ✔ OK.${gun ? ' 🔫 Price gun ready to print yellow stickers!' : ' <small>(Tip: carry the 🔫 price gun for bonus stickers)</small>'}</p>
+    <div class="dcList">${rows.map((r, i) => `<div class="dcRow" id="dc${i}"><span><b>${r.def.name}</b><br><small>Use by ${fmtDay(r.off)}</small></span><span class="dcB"><button data-dc="${i}" data-a="ok">✔</button><button data-dc="${i}" data-a="reduce" class="yl">🟡</button><button data-dc="${i}" data-a="bin">🗑</button></span></div>`).join('')}</div><p id="dcSum"></p>`, 'Done');
+  $('#infoB').querySelectorAll('[data-dc]').forEach(b => b.onclick = () => {
+    const r = rows[+b.dataset.dc]; if (r.got) return; r.got = b.dataset.a; const ok = r.got === r.ans;
+    const row = $('#dc' + b.dataset.dc); row.classList.add(ok ? 'good' : 'bad');
+    row.querySelector('.dcB').innerHTML = ok ? (r.ans === 'reduce' ? '🟡 Reduced!' : r.ans === 'bin' ? '🗑 Binned' : '✔ OK') : `❌ should be ${{ ok: '✔ OK', reduce: '🟡 reduce', bin: '🗑 bin' }[r.ans]}`;
+    if (ok) { tone(r.ans === 'reduce' ? 2400 : 1200, 0.06, 'square', 0.05); if (r.ans === 'reduce') { tone(2400, 0.04, 'square', 0.05, 0.08); addReduced(reducedDef(r.def)); } if (r.ans === 'bin') noise(0.3, 0.05); task('datecheck'); } else sfx.buzz();
+    if (rows.every(q => q.got)) {
+      const good = rows.filter(q => q.got === q.ans).length, bonus = gun ? rows.filter(q => q.ans === 'reduce' && q.got === 'reduce').length : 0;
+      st.cool = 90; addCoins(Math.ceil(good / 2) + bonus);
+      $('#dcSum').innerHTML = `<b>${good}/6 correct</b> · +${Math.ceil(good / 2) + bonus} 🪙${bonus ? ` (incl. ${bonus} sticker bonus 🔫)` : ''}<br>🟡 Reduced items are now on the <b>Reduced to clear</b> shelf.`;
+    }
+  });
+}
+
+// ---------- playable toy aisle: RC car, toy train, keyboard & drum ----------
+const RCC = { on: false, x: -102.5, z: -49, yaw: 0, v: 0, g: null, wheels: [], snd: 0, b: { x0: -107.2, x1: -100.8, z0: -57.6, z1: -46.6 }, cones: [[-104, -51], [-104, -54], [-102, -52.5], [-106, -52.5]] };
+const TOY = { train: null, trainV: 0.8 };
+function buildToys74() {
+  const z = mzone('toys74', -105, -52, 9);
+  // RC car
+  const g = new THREE.Group(), body = M(0xd50000);
+  box(0.36, 0.09, 0.56, body, 0, 0.11, 0, g); box(0.28, 0.1, 0.24, M(0x212121), 0, 0.2, 0.02, g); box(0.4, 0.03, 0.08, M(0x212121), 0, 0.24, 0.27, g);
+  box(0.06, 0.06, 0.02, B(0xfff59d), -0.12, 0.12, -0.29, g); box(0.06, 0.06, 0.02, B(0xfff59d), 0.12, 0.12, -0.29, g);
+  const num = textPanel(0.16, 0.12, '7', { bg: '#fff', fg: '#d50000', px: 0.9 }, 64); num.rotation.x = -Math.PI / 2; num.position.set(0, 0.162, -0.12); g.add(num);
+  for (const [wx, wz] of [[-0.2, -0.18], [0.2, -0.18], [-0.2, 0.18], [0.2, 0.18]]) { const w = cyl(0.075, 0.075, 0.07, M(0x111111), 10, g); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.075, wz); RCC.wheels.push(w); }
+  const ant = cyl(0.005, 0.005, 0.35, M(0x111111), 4, g); ant.position.set(0.12, 0.38, 0.2);
+  g.position.set(RCC.x, 0.01, RCC.z); z.g.add(g); RCC.g = g;
+  const cm = M(0xff6d00); for (const [cx, cz] of RCC.cones) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.28, 8), cm); c.position.set(cx, 0.15, cz); z.g.add(c); }
+  const rcSign = textPanel(1.5, 0.45, 'RC TEST TRACK', { bg: '#d50000', sub: 'Try me! 🎮', px: 0.6 }, 512); rcSign.position.set(-104, 1.6, -46.3); rcSign.rotation.y = Math.PI; z.g.add(rcSign);
+  for (const s of [-1, 1]) box(0.04, 1.4, 0.04, M(0x555555), -104 + s * 0.6, 0.7, -46.3, z.m);
+  addIL({ pos: V(-104, 1, -46.2), r: 2.6, prio: 2, label: () => RCC.on ? null : '🎮 Drive the RC car', use: startRC }, 0);
+  addI({ posFn: () => player.pos, r: 1, prio: 9, label: () => RCC.on ? '🛑 Stop driving the RC car' : null, use: stopRC });
+  // toy train table
+  const tt = cyl(1.05, 1.05, 0.06, M(0x2e7d32), 20, z.m); tt.position.set(-108.8, 0.75, -57); const tl = cyl(0.1, 0.1, 0.72, M(0x5d4037), 8, z.m); tl.position.set(-108.8, 0.36, -57);
+  const trk = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.03, 4, LOW ? 20 : 40), M(0x795548)); trk.rotation.x = Math.PI / 2; trk.position.set(-108.8, 0.79, -57); z.g.add(trk);
+  const tr = new THREE.Group(); tr.position.set(-108.8, 0.8, -57); z.g.add(tr); TOY.train = tr;
+  [[0xd50000, 0.16], [0x1565c0, 0.13], [0xffc107, 0.13], [0x43a047, 0.13]].forEach(([c, l], i) => { const a = -i * 0.26; const car = box(0.12, 0.1, l, M(c), Math.cos(a) * 0.75, 0.06, Math.sin(a) * 0.75, tr); car.rotation.y = -a; if (!i) { const ch = cyl(0.025, 0.025, 0.08, M(0x111111), 6, tr); ch.position.set(Math.cos(a) * 0.75, 0.15, Math.sin(a) * 0.75); } });
+  const sm = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.4, 8), M(0x8d6e63)); sm.position.set(-108.8, 0.98, -57); z.g.add(sm); const st = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.2, 8), M(0xffffff)); st.position.set(-108.8, 1.22, -57); z.g.add(st);
+  addColL(-108.8, -57, 2.1, 2.1, 0);
+  addIL({ pos: V(-108.8, 1, -55.4), r: 1.8, prio: 1, label: () => '🚂 Toy train – toot toot!', use: () => { TOY.trainV = TOY.trainV > 1.5 ? 0.8 : TOY.trainV * 1.6; tone(880, 0.25, 'sine', 0.07); tone(740, 0.35, 'sine', 0.07, 0.25); say(`🚂 Toot toot! Train speed ${TOY.trainV > 1.5 ? 'FAST 💨' : 'up'}`); } }, 0);
+  // keyboard + drum table
+  box(1.6, 0.75, 0.7, M(0x90caf9), -108.8, 0.375, -45.6, z.m); addColL(-108.8, -45.6, 1.7, 0.8, 0);
+  const kt = canvasTex(256, 64, (gg, w, h) => { gg.fillStyle = '#fff'; gg.fillRect(0, 0, w, h); gg.fillStyle = '#111'; for (let i = 0; i < 16; i++) { gg.fillRect(i * 16, 0, 1, h); if (![2, 6, 9, 13].includes(i % 14) && i % 7 !== 2 && i % 7 !== 6) gg.fillRect(i * 16 + 11, 0, 9, h * 0.6); } });
+  const kb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.05, 0.25), [M(0xe53935), M(0xe53935), new THREE.MeshBasicMaterial({ map: kt }), M(0xe53935), M(0xe53935), M(0xe53935)]); kb.position.set(-109.2, 0.78, -45.6); z.g.add(kb);
+  const dr = cyl(0.17, 0.17, 0.18, M(0x1e88e5), 12, z.m); dr.position.set(-108.3, 0.84, -45.6); const dt2 = cyl(0.17, 0.17, 0.01, M(0xffffff), 12, z.m); dt2.position.set(-108.3, 0.935, -45.6);
+  const duck = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), M(0xffeb3b)); duck.position.set(-108.0, 0.83, -45.45); z.g.add(duck);
+  addIL({ pos: V(-109.2, 1, -44.6), r: 1.4, prio: 1, label: () => '🎹 Play the toy keyboard', use: () => { const sc = [523, 587, 659, 698, 784, 880, 988, 1046]; const tune = [0, 2, 4, 5, 4, 2, 0, 7].map(i => sc[i]); tune.forEach((f, i) => tone(f, 0.16, 'square', 0.05, i * 0.18)); say('🎹 Plink plonk! 🎶'); } }, 0);
+  addIL({ pos: V(-108.2, 1, -44.6), r: 1.4, prio: 1, label: () => '🥁 Bang the drum & squeak the duck', use: () => { for (let i = 0; i < 6; i++) setTimeout(() => noise(0.08, 0.12), i * 160); tone(1400, 0.12, 'sine', 0.06, 1.0); tone(1700, 0.12, 'sine', 0.06, 1.15); say('🥁 Ba-dum-tss! 🦆 Squeak!'); } }, 0);
+  dest('RC car test track 🎮', -104, -45.2, 0, 0, 'Zones');
+  zoneDone(z);
+}
+function startRC() {
+  if (X.drone) return; RCC.on = true; RCC.v = 0; RCC.saved = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, pitch: player.pitch };
+  tone(400, 0.1, 'square', 0.05); tone(800, 0.1, 'square', 0.05, 0.1); say('🎮 Joystick / WASD to drive · knock the balls about! Tap 🛑 to stop', 3600); task('rc');
+}
+function stopRC() { RCC.on = false; tone(600, 0.1, 'square', 0.05); tone(300, 0.12, 'square', 0.05, 0.1); if (RCC.saved) { player.yaw = RCC.saved.yaw; player.pitch = RCC.saved.pitch; } }
+const _rcFwd = new THREE.Vector3();
+function driveRC(dt) {
+  const k = player.keys; let fx = -player.joy.y, sx = player.joy.x;
+  if (k.KeyW || k.ArrowUp) fx += 1; if (k.KeyS || k.ArrowDown) fx -= 1; if (k.KeyD || k.ArrowRight) sx += 1; if (k.KeyA || k.ArrowLeft) sx -= 1;
+  fx = clamp(fx, -1, 1); sx = clamp(sx, -1, 1); const st = Math.min(dt, 0.05);
+  RCC.v += (fx * (k.ShiftLeft ? 4.5 : 3.2) - RCC.v) * Math.min(1, st * 2.5);
+  RCC.yaw -= sx * 2.6 * st * Math.sign(RCC.v || 1) * Math.min(1, Math.abs(RCC.v) / 1.2 + 0.25);
+  const fwX = -Math.sin(RCC.yaw), fwZ = -Math.cos(RCC.yaw); RCC.x += fwX * RCC.v * st; RCC.z += fwZ * RCC.v * st;
+  const b = RCC.b; if (RCC.x < b.x0 || RCC.x > b.x1 || RCC.z < b.z0 || RCC.z > b.z1) { RCC.x = clamp(RCC.x, b.x0, b.x1); RCC.z = clamp(RCC.z, b.z0, b.z1); RCC.v *= -0.4; tone(160, 0.08, 'square', 0.05); }
+  for (const [cx, cz] of RCC.cones) { const dx = RCC.x - cx, dz = RCC.z - cz, d = Math.hypot(dx, dz); if (d < 0.32) { RCC.x = cx + dx / d * 0.32; RCC.z = cz + dz / d * 0.32; RCC.v *= 0.6; } }
+  for (const bl of MEGA.balls) { const dx = bl.x - RCC.x, dz = bl.z - RCC.z, d = Math.hypot(dx, dz); if (d < 0.5 && bl.y < 0.6 && d > 0.01) { bl.vx = dx / d * (Math.abs(RCC.v) + 1); bl.vz = dz / d * (Math.abs(RCC.v) + 1); bl.vy = 2.5; tone(320, 0.06, 'sine', 0.05); } }
+  RCC.g.position.set(RCC.x, 0.01, RCC.z); RCC.g.rotation.y = RCC.yaw; for (const w of RCC.wheels) w.rotation.x -= RCC.v * st * 12;
+  RCC.snd -= st; if (RCC.snd <= 0 && Math.abs(RCC.v) > 0.2) { RCC.snd = 0.12; tone(140 + Math.abs(RCC.v) * 70, 0.11, 'sawtooth', 0.012); }
+  camera.position.set(RCC.x - fwX * 1.5, 0.95, RCC.z - fwZ * 1.5); _rcFwd.set(RCC.x + fwX * 0.8, 0.15, RCC.z + fwZ * 0.8); camera.lookAt(_rcFwd);
+}
+const _uw74 = updateWalk;
+updateWalk = function (dt) { if (RCC.on && !X.drone) return driveRC(dt); return _uw74(dt); };
+
+// ---------- staff break room & manager's office (mezzanine, STAFF ONLY) ----------
+const CLK = { in: null, vend: null };
+function staffOnly() { return X.cmode && !X.free; }
+function buildStaffRoom() {
+  const z = mzone('staffroom', -48, -55, 11, 1), wall = M(0xdfe3e8), H = 2.8, zf = -47;
+  const W = (x0, x1, zz) => { box(x1 - x0, H, 0.2, wall, (x0 + x1) / 2, H / 2, zz, z.m); addColL((x0 + x1) / 2, zz, x1 - x0, 0.3, 1); };
+  const Wz = (xx, z0, z1) => { box(0.2, H, z1 - z0, wall, xx, H / 2, (z0 + z1) / 2, z.m); addColL(xx, (z0 + z1) / 2, 0.3, z1 - z0, 1); };
+  W(-57.2, -50.6, zf); W(-48.9, -38.4, zf); Wz(-57.2, -62, zf); Wz(-46, -62, -50.2); Wz(-46, -48.4, zf);
+  box(1.7, 0.5, 0.2, wall, -49.75, H - 0.25, zf, z.m);
+  box(18.8, 0.02, 15, M(0x8d9aa5), -47.8, 0.012, -54.5, z.m);
+  // door: shut for shoppers
+  const door = box(1.6, 2.25, 0.06, M(0x546e7a), -49.75, 1.125, zf, z.g); CLK.door = door;
+  colliders.push({ x0: -50.6, x1: -48.9, z0: zf - 0.15, z1: zf + 0.15, lvl: 1, active: staffOnly });
+  const so = textPanel(1.3, 0.3, 'STAFF ONLY', { bg: '#c62828', px: 0.7 }, 256); so.position.set(-49.75, 2.05, zf + 0.12); z.g.add(so);
+  const bn = textPanel(2.4, 0.4, '☕ BREAK ROOM · OFFICE', { bg: '#0b1f5c', px: 0.6 }, 512); bn.position.set(-53.8, 2.35, zf + 0.12); z.g.add(bn);
+  // clock-in machine (landing side)
+  box(0.45, 0.6, 0.18, M(0x37474f), -52.6, 1.45, zf + 0.2, z.m); box(0.32, 0.14, 0.02, B(0x76ff03), -52.6, 1.6, zf + 0.3, z.m); box(0.1, 0.3, 0.05, M(0xffe082), -52.3, 1.35, zf + 0.32, z.m);
+  const ck = textPanel(0.55, 0.14, '⏰ CLOCK IN / OUT', { bg: '#111', fg: '#76ff03', px: 0.7 }, 256); ck.position.set(-52.6, 1.88, zf + 0.12); z.g.add(ck);
+  addIL({ pos: V(-52.6, 1, zf + 1.1), r: 1.7, prio: 1, label: () => staffOnly() ? null : CLK.in ? '⏰ Clock OUT (end your shift)' : '⏰ Clock IN for your shift', use: clockInOut }, 1);
+  addIL({ pos: V(-49.75, 1, zf + 1.0), r: 1.5, label: () => staffOnly() ? '🚫 Staff only – sorry, no customers past here!' : null, use: () => say('🚫 STAFF ONLY – the toilets and café are this way 👉') }, 1);
+  // break room
+  box(1.6, 0.05, 0.9, M(0xffffff), -52.5, 0.74, -56, z.m); const tl = cyl(0.06, 0.06, 0.72, M(0x777777), 8, z.m); tl.position.set(-52.5, 0.36, -56);
+  for (const [dx, dz] of [[-0.6, -0.75], [0.6, -0.75], [-0.6, 0.75], [0.6, 0.75]]) { box(0.42, 0.05, 0.42, M(0x1e88e5), -52.5 + dx, 0.45, -56 + dz, z.m); box(0.42, 0.45, 0.05, M(0x1e88e5), -52.5 + dx, 0.7, -56 + dz + Math.sign(dz) * 0.2, z.m); }
+  addColL(-52.5, -56, 2.0, 2.2, 1);
+  const mug = cyl(0.04, 0.035, 0.09, M(0xffc20e), 8, z.m); mug.position.set(-52.2, 0.81, -55.9);
+  box(2.6, 0.42, 0.8, M(0x5d4037), -53, 0.25, -61.4, z.m); box(2.6, 0.6, 0.18, M(0x6d4c41), -53, 0.6, -61.8, z.m); addColL(-53, -61.4, 2.7, 0.9, 1);
+  for (let k = 0; k < 5; k++) { box(0.45, 1.9, 0.5, M(k % 2 ? 0x90a4ae : 0x78909c), -56.8, 0.95, -60.6 + k * 0.5, z.m); box(0.02, 0.12, 0.02, M(0x222222), -56.55, 1.1, -60.45 + k * 0.5, z.m); }
+  addColL(-56.8, -59.6, 0.6, 2.6, 1);
+  box(2.4, 0.9, 0.6, M(0xeceff1), -48.4, 0.45, -61.6, z.m); box(0.5, 0.3, 0.35, M(0x212121), -47.6, 1.05, -61.6, z.m); const kt = cyl(0.09, 0.1, 0.22, M(0xbdbdbd), 10, z.m); kt.position.set(-49.1, 1.01, -61.6); addColL(-48.4, -61.6, 2.5, 0.7, 1);
+  const nb = textPanel(1.4, 0.9, 'NOTICEBOARD', { bg: '#a1887f', sub: 'Rota · Christmas party 🎉 · Cake Friday 🍰', px: 0.35 }, 512); nb.position.set(-46.12, 1.6, -55); nb.rotation.y = -Math.PI / 2; z.g.add(nb);
+  if (!LOW) { const sp = buildPerson(); sp.position.set(-53.4, -0.35, -61.1); z.g.add(sp); const sp2 = buildPerson(); sp2.position.set(-51.9, -0.35, -56.75); sp2.rotation.y = Math.PI; z.g.add(sp2); }
+  const clk = textPanel(0.5, 0.5, '🕒', { bg: '#ffffff', fg: '#111', px: 0.8 }, 128); clk.position.set(-52.5, 2.2, -61.88); z.g.add(clk);
+  // vending machine
+  const vt = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); const cs = ['#e53935', '#fdd835', '#1e88e5', '#43a047', '#8e24aa', '#ff7043']; for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) { g.fillStyle = '#333'; g.fillRect(6 + c * 30, 10 + r * 46, 26, 40); g.fillStyle = cs[(r + c) % 6]; g.fillRect(10 + c * 30, 16 + r * 46, 18, 26); g.fillStyle = '#aaa'; g.fillRect(8 + c * 30, 44 + r * 46, 22, 3); } });
+  const vm = new THREE.Group(); box(0.9, 1.9, 0.8, M(0xc62828), 0, 0.95, 0, vm); const win = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 1.3), new THREE.MeshBasicMaterial({ map: vt })); win.position.set(-0.1, 1.15, 0.401); vm.add(win);
+  box(0.16, 0.6, 0.02, M(0x212121), 0.3, 1.2, 0.41, vm); box(0.5, 0.16, 0.04, M(0x111111), -0.1, 0.3, 0.41, vm);
+  const vl = textPanel(0.8, 0.16, 'SNACKS & DRINKS', { bg: '#fff', fg: '#c62828', px: 0.7 }, 256); vl.position.set(0, 1.97, 0.41); vm.add(vl);
+  vm.position.set(-56.6, 0, -52.4); vm.rotation.y = Math.PI / 2; z.g.add(vm); addColL(-56.6, -52.4, 0.9, 1.0, 1); CLK.vm = vm;
+  addIL({ pos: V(-55.5, 1, -52.4), r: 1.6, prio: 1, label: () => '🥤 Vending machine', use: openVending }, 1);
+  addIL({ pos: V(-48.4, 1, -60.6), r: 1.5, label: () => '☕ Make a brew', use: () => { noise(1.5, 0.03); setTimeout(() => { tone(900, 0.3, 'sine', 0.04); say('☕ Proper builder’s tea. Ahh. 😌'); task('kettle'); }, 1500); } }, 1);
+  addIL({ pos: V(-53, 1, -60.4), r: 1.6, label: () => '🛋 Sit on the sofa for a breather', use: () => say('🛋 Feet up for a minute… back to it! 💪') }, 1);
+  // manager's office
+  box(1.8, 0.75, 0.8, M(0x8d6e63), -42.2, 0.375, -57.5, z.m); addColL(-42.2, -57.5, 1.9, 0.9, 1);
+  const pc = canvasTex(256, 160, () => {}); CLK.pcT = pc; drawOfficePC();
+  box(0.6, 0.4, 0.04, M(0x111111), -42.2, 1.0, -57.75, z.m); const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.35), new THREE.MeshBasicMaterial({ map: pc })); scr.position.set(-42.2, 1.0, -57.72); z.g.add(scr);
+  box(0.5, 0.06, 0.5, M(0x263238), -42.2, 0.5, -56.6, z.m); box(0.5, 0.6, 0.06, M(0x263238), -42.2, 0.85, -56.35, z.m);
+  box(0.8, 0.9, 0.7, M(0x616161), -39.2, 0.45, -61.2, z.m); const dial = cyl(0.09, 0.09, 0.03, M(0xbdbdbd), 12, z.m); dial.rotation.x = Math.PI / 2; dial.position.set(-39.2, 0.55, -60.84); addColL(-39.2, -61.2, 0.9, 0.8, 1);
+  for (let k = 0; k < 2; k++) { box(0.5, 1.3, 0.6, M(0x9e9e9e), -45.4, 0.65, -60.8 + k * 0.62, z.m); } addColL(-45.4, -60.5, 0.6, 1.3, 1);
+  const of = textPanel(1.2, 0.26, 'MANAGER', { bg: '#0b1f5c', px: 0.7 }, 256); of.position.set(-45.88, 2.1, -49.3); of.rotation.y = Math.PI / 2; z.g.add(of);
+  addIL({ pos: V(-42.2, 1, -55.8), r: 1.6, prio: 1, label: () => '🖥 Check today’s store figures', use: () => { drawOfficePC(); showInfo('🖥 Store figures · today', `<p>👥 Customers served: <b>${S.stats.served}</b><br>📦 Items scanned: <b>${S.stats.scanned}</b><br>🎟 Coupons taken: <b>${V74.coupons}</b><br>💷 Cash in Till 3 drawer: <b>${money(PICK.drawer)}</b><br>🟡 Yellow-sticker items: <b>${RED.items.length}</b><br>🪙 Your coins: <b>${X.coins}</b></p>`); } }, 1);
+  addIL({ pos: V(-39.8, 1, -59.9), r: 1.4, label: () => '🔒 The safe (time-locked)', use: () => { tone(300, 0.05, 'square', 0.05); tone(300, 0.05, 'square', 0.05, 0.12); say('🔒 Time-locked. Even the manager has to wait 10 minutes! ⏳'); } }, 1);
+  area('STAFF ROOM', -57.2, -62, -46, -47, '#cfd8dc', 1); area('OFFICE', -46, -62, -38.4, -47, '#b0bec5', 1);
+  dest('Staff room & clock-in ⏰', -52.6, -45.4, 1, Math.PI, 'Upstairs');
+  zoneDone(z);
+}
+function drawOfficePC() {
+  const t = CLK.pcT; if (!t) return; const g = t.userData.g || t.image.getContext('2d'), w = 256, h = 160;
+  g.fillStyle = '#0b1f5c'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffc20e'; g.font = 'bold 18px Arial'; g.fillText('STORE 0427 · TODAY', 10, 24);
+  g.fillStyle = '#fff'; g.font = '15px Arial'; g.fillText(`Served: ${S.stats.served}`, 10, 54); g.fillText(`Scanned: ${S.stats.scanned}`, 10, 78); g.fillText(`Coupons: ${V74.coupons}`, 10, 102); g.fillText(`Drawer: ${money(PICK.drawer)}`, 10, 126);
+  g.fillStyle = '#76ff03'; for (let i = 0; i < 6; i++) g.fillRect(150 + i * 16, 140 - (20 + ((i * 37) % 70)), 10, 20 + ((i * 37) % 70)); t.needsUpdate = true;
+}
+const hhmm = d => d.toTimeString().slice(0, 5);
+function clockInOut() {
+  tone(1500, 0.05, 'square', 0.05); noise(0.15, 0.05);
+  if (!CLK.in) {
+    CLK.in = new Date();
+    showInfo('⏰ Clocked IN', `<div class="timecard"><b>TIMECARD · DOMINIK</b><br>Store 0427 · ${CLK.in.toLocaleDateString('en-GB')}<br>IN&nbsp;&nbsp; <b>${hhmm(CLK.in)}</b><br>OUT&nbsp; --:--</div><p>Have a good shift! Clock out here when you’re done to get paid 🪙</p>`);
+    return;
+  }
+  const out = new Date(), secs = Math.max(1, Math.round((out - CLK.in) / 1000)), pay = Math.min(20, Math.max(1, Math.floor(secs / 30)));
+  showInfo('⏰ Clocked OUT', `<div class="timecard"><b>TIMECARD · DOMINIK</b><br>Store 0427 · ${out.toLocaleDateString('en-GB')}<br>IN&nbsp;&nbsp; <b>${hhmm(CLK.in)}</b><br>OUT&nbsp; <b>${hhmm(out)}</b><br>Shift: ${Math.floor(secs / 60)}m ${secs % 60}s</div><p>Wages: <b>+${pay} 🪙</b> · Thanks for your hard work! 👏</p>`);
+  CLK.in = null; addCoins(pay); task('clock');
+}
+const VEND = [['Ready Salted Crisps', '🥔', 0xfdd835], ['Choc Bar', '🍫', 0x6d4c41], ['Cola', '🥤', 0xc62828], ['Still Water', '💧', 0x4fc3f7], ['Flapjack', '🍪', 0xd7a65f], ['Orange Juice', '🍊', 0xff9800]];
+function openVending() {
+  const cust = X.cmode && !X.free;
+  showInfo('🥤 Vending machine', `<p>${cust ? 'Pay from your wallet – 80p each.' : 'Staff price: 1 🪙 each.'}</p><div class="drinkGrid">${VEND.map(([n, e], i) => `<button data-v="${i}">${e} ${n}<br><b>${cust ? '80p' : '1 🪙'}</b></button>`).join('')}</div>`, 'Close');
+  $('#infoB').querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+    const [n, e, c] = VEND[+b.dataset.v];
+    if (cust) { if (CUST.wallet < 80) return say('💸 Not enough money'); CUST.wallet -= 80; } else { if (X.coins < 1) return say('🪙 Not enough coins – do some tasks!'); addCoins(-1); }
+    closeModal(); S.paused = false; tone(600, 0.3, 'sawtooth', 0.02); vendDrop(c);
+    setTimeout(() => { noise(0.2, 0.08); say(`${e} *clunk* – ${n}. Enjoy your break!`, 2600); }, 900);
+  });
+}
+function vendDrop(col) {
+  if (!CLK.vm) return; const m = box(0.12, 0.16, 0.06, M(col), -0.15 + rand(-0.15, 0.15), 1.5, 0.3, CLK.vm);
+  tween(0.8, k => { m.position.y = 1.5 - k * k * 1.2; m.rotation.z = k * 2; }, () => setTimeout(() => CLK.vm.remove(m), 1500));
+}
+
+// ---------- price gun: printed labels pop on the shelf + a second gun by the reduced shelf ----------
+const _relabel74 = relabel;
+relabel = function (def) {
+  _relabel74(def);
+  if (!target || !target.pos) return;
+  const red = !!def.reduced, p = textPanel(0.26, 0.1, red ? `REDUCED ${money(def.p)}` : def.loose ? `${money(def.perKg)}/kg` : money(def.p), { bg: red ? '#ffeb3b' : '#fff', fg: red ? '#d50000' : '#111', px: 0.75 }, 128);
+  p.material.transparent = true; p.position.set(target.pos.x, (target.lvl ? MZ.y : 0) + 1.25, target.pos.z); p.lookAt(camera.position.x, p.position.y, camera.position.z); scene.add(p);
+  tween(2.4, k => { p.position.y += 0.002; p.material.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3; }, () => scene.remove(p));
+};
+function buildGun2() {
+  const z = mzone('gun2', -40, -11.5, 3);
+  box(0.5, 1.0, 0.5, M(0x0b1f5c), -39.2, 0.5, -11.6, z.m); addColL(-39.2, -11.6, 0.6, 0.6, 0);
+  const gun = new THREE.Group(); box(0.07, 0.09, 0.2, M(0xffc20e), 0, 0, 0, gun); box(0.05, 0.12, 0.05, M(0x333333), 0, -0.07, 0.06, gun); gun.position.set(-39.2, 1.1, -11.6); gun.rotation.y = 0.6; z.g.add(gun); world.gun2 = gun;
+  const l = textPanel(0.5, 0.12, 'PRICE GUN', { bg: '#ffc20e', fg: '#0b1f5c', px: 0.7 }, 128); l.position.set(-39.2, 0.8, -11.3 - 0.05); l.rotation.y = -Math.PI / 2; l.position.x = -39.47; z.g.add(l);
+  addIL({ pos: V(-40.2, 1, -11.6), r: 1.4, label: () => staffOnly() ? null : inv.carry === 'pricegun' ? 'Put the price gun back' : inv.carry ? null : 'Take the price gun 🔫', use: () => {
+    if (inv.carry === 'pricegun') return dropCarry();
+    gun.visible = false; X.gun2Out = true; takeCarry('pricegun', camTool('pricegun')); say('🔫 Price gun! Tap shelf products to print labels · use it while date-checking for yellow stickers 🟡', 3200);
+  } }, 0);
+  zoneDone(z);
+}
+const _dropCarry74 = dropCarry;
+dropCarry = function (...a) { const was = inv.carry; const r = _dropCarry74(...a); if (was === 'pricegun' && X.gun2Out && inv.carry !== 'pricegun') { X.gun2Out = false; if (world.gun2) world.gun2.visible = true; } return r; };
+
+// ---------- v7.4 wiring ----------
+TASKS.push(['coupon', 'Accept 3 coupons or vouchers', 3, 10], ['pickup', 'Do a manager cash pickup', 1, 10], ['datecheck', 'Date-check 10 items correctly', 10, 15],
+  ['santa', 'Visit Santa in his grotto', 1, 5], ['rc', 'Drive the RC car in the toy aisle', 1, 5], ['clock', 'Clock in and out of a shift', 1, 5]);
+TRV.speed = 1.45;
+buildPickMix(); buildGrotto(); buildReduced(); buildToys74(); buildStaffRoom(); buildGun2();
+addDateStation('Dairy chiller', V(STORE.x1 - 1.8, 1, -25), ['dairy', 'meat']);
+addDateStation('Fresh & chilled', V(EX.x1 - 1.7, 1, -9.5), ['dairy', 'meat']);
+addDateStation('Aisle 38 · Dairy & eggs', V(-69.3, 1, -17.2), ['dairy']);
+addDateStation('In-store bakery', V(-104, 1, -31.2), ['bakery']);
+buildMapCanvas();
+const _umV74 = updateMore;
+updateMore = dt => {
+  _umV74(dt);
+  updatePickup(dt);
+  GROT.t += dt; if (GROT.mats && GROT.t > 0.45) { GROT.t = 0; const c = GROT.mats[0].color.getHex(); GROT.mats[0].color.setHex(GROT.mats[1].color.getHex()); GROT.mats[1].color.setHex(c); }
+  if (GROT.santa) { const sa = GROT.santa; sa.rotation.y = Math.sin(now() / 1400) * 0.15; if (GROT.wave > 0) { GROT.wave -= dt; sa.position.y = 0.08 + Math.abs(Math.sin(GROT.wave * 8)) * 0.06; } }
+  for (const st of RED.stations) if (st.cool > 0) st.cool -= dt;
+  if (TOY.train && TOY.train.parent && TOY.train.parent.visible) TOY.train.rotation.y -= dt * TOY.trainV;
+  if (CLK.door) CLK.door.visible = staffOnly();
+  if (PICK.chip) PICK.chip.classList.toggle('hidden', !PICK.pending || S.mode === 'walk' || !!S.modal);
+};
+Object.assign(window.__game, { startCustomer, custTill, dropCarry, v74: { V74, PICK, RED, RC: RCC, CLK, GROT, VOUCH, TRV, couponDef, COUPONS, openPickup, pickupRequest, openPickMix, visitSanta, openDateCheck, startRC, stopRC, openVending, clockInOut, addReduced, reducedDef, walk: dt => updateWalk(dt), scan: it => doScan(it), current: () => current() } });
