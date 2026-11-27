@@ -34,7 +34,7 @@ scene.background = new THREE.Color(0xe9eef2);
 if (!LOW) scene.fog = new THREE.Fog(0xe9eef2, 9, 22);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 40);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa3ad, 2.2));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9aa3ad, 2.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(1.5, 5, 1.5);
 sun.target.position.set(-0.3, 0.8, -1.2);
@@ -951,7 +951,11 @@ function closeModal() { S.modal = null; document.querySelectorAll('.modal').forE
 // =====================================================================
 const colliders = [];
 const addCol = (cx, cz, w, d) => colliders.push({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2 });
-const STORE = { x0: -14, x1: 14, z0: -30, z1: 5 };
+const STORE = { x0: -14, x1: 14, z0: -42, z1: 5 };
+const SHOP_Z0 = -30; // partition between shop floor and back-of-house
+const DOCK = { x: -8, w: 3.2, h: 3.4 };
+const world = { trolleys: [] };
+const aisleInst = {};
 const DOOR = { x: -8.8, z: 5, w: 2.4 };
 const doors = { L: null, R: null, open: 0 };
 const mtx = new THREE.Matrix4(), qI = new THREE.Quaternion(), V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -983,9 +987,10 @@ function buildWorld() {
     for (let i = 0; i < 1400; i++) { g.fillStyle = pick(cols); g.fillRect(Math.random() * w, Math.random() * h, rand(1, 3.5), rand(1, 3.5)); }
     g.strokeStyle = 'rgba(120,110,95,0.25)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h);
   });
-  terr.wrapS = terr.wrapT = THREE.RepeatWrapping; terr.repeat.set(14, 17.5);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 35), new THREE.MeshLambertMaterial({ map: terr }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.002, -12.5); floor.receiveShadow = !LOW; scene.add(floor);
+  terr.wrapS = terr.wrapT = THREE.RepeatWrapping; terr.repeat.set(14, 15);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 30), new THREE.MeshLambertMaterial({ map: terr }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.002, -10);
+  const conc = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), M(0xa9adb1)); conc.rotation.x = -Math.PI / 2; conc.position.set(0, 0.002, -36); conc.receiveShadow = !LOW; scene.add(conc); floor.receiveShadow = !LOW; scene.add(floor);
   const tarmacT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#4b4e53'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = pick(['#3e4146', '#575a60', '#45484d']); g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
   tarmacT.wrapS = tarmacT.wrapT = THREE.RepeatWrapping; tarmacT.repeat.set(40, 40);
   const tarmac = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshLambertMaterial({ map: tarmacT }));
@@ -994,13 +999,14 @@ function buildWorld() {
 
   // ---- ceiling: white tiles + long strip lights ----
   const tileT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#f7f8f9'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d5d9dd'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.04)'; for (let i = 0; i < 80; i++) g.fillRect(Math.random() * w, Math.random() * h, 2, 2); });
-  tileT.wrapS = tileT.wrapT = THREE.RepeatWrapping; tileT.repeat.set(23, 29);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(28, 35), new THREE.MeshBasicMaterial({ map: tileT, color: 0xe8eaec }));
-  ceil.rotation.x = Math.PI / 2; ceil.position.set(0, CEIL, -12.5); scene.add(ceil);
+  tileT.wrapS = tileT.wrapT = THREE.RepeatWrapping; tileT.repeat.set(23, 39);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(28, 47), new THREE.MeshBasicMaterial({ map: tileT, color: 0xe8eaec }));
+  ceil.rotation.x = Math.PI / 2; ceil.position.set(0, CEIL, -18.5); world.ceil = ceil; scene.add(ceil);
   const lx = LOW ? [-10, -2, 6] : [-11.5, -6, -2, 2, 6, 10, 12.5];
   const lightsArr = [];
   for (const x of lx) for (let z = -28; z < 3; z += 6.5) lightsArr.push([x, z]);
-  const strip = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.05, 5.6), B(0xffffff), lightsArr.length);
+  for (const x of [-10, -5, 0, 7, 11]) for (const z of [-33, -39]) lightsArr.push([x, z]);
+  const strip = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.05, 5.6), B(0xffffff), lightsArr.length); world.strip = strip;
   lightsArr.forEach(([x, z], i) => { mtx.makeTranslation(x, CEIL - 0.03, z); strip.setMatrixAt(i, mtx); });
   scene.add(strip);
 
@@ -1010,9 +1016,14 @@ function buildWorld() {
   const wallM = new THREE.MeshLambertMaterial({ map: clad });
   const WH = 4.6, T = 0.3;
   const wall = (cx, cz, w, d, h = WH, y = h / 2) => { box(w, h, d, wallM, cx, y, cz, scene); addCol(cx, cz, w, d); };
-  wall(0, STORE.z0 - T / 2, 28.6, T);                 // back
-  wall(STORE.x0 - T / 2, -12.5, T, 35.6);             // left
-  wall(STORE.x1 + T / 2, -12.5, T, 35.6);             // right
+  // back wall with the delivery dock opening
+  const DK = DOCK; const bz = STORE.z0 - T / 2;
+  wall((STORE.x0 - T + DK.x - DK.w / 2) / 2, bz, DK.x - DK.w / 2 - STORE.x0 + T, T);
+  wall((DK.x + DK.w / 2 + STORE.x1 + T) / 2, bz, STORE.x1 + T - DK.x - DK.w / 2, T);
+  box(DK.w, WH - DK.h, T, wallM, DK.x, DK.h + (WH - DK.h) / 2, bz, scene);
+  world.wallM = wallM;
+  wall(STORE.x0 - T / 2, -18.5, T, 47.6);             // left
+  wall(STORE.x1 + T / 2, -18.5, T, 47.6);             // right
   // front: glass left of door, door gap, solid right
   const gx0 = STORE.x0, gx1 = DOOR.x - DOOR.w / 2 - 0.15;
   const glassM = new THREE.MeshLambertMaterial({ color: 0x9fc4d6, transparent: true, opacity: 0.35, depthWrite: false });
@@ -1032,7 +1043,7 @@ function buildWorld() {
     d.position.set(DOOR.x + (s === 'L' ? -1 : 1) * DOOR.w / 4, 0, STORE.z1); scene.add(d); doors[s] = d;
   }
   // roof
-  box(28.8, 0.4, 35.8, M(0x5a5f66), 0, WH + 0.0, -12.5, scene);
+  box(28.8, 0.4, 47.8, M(0x5a5f66), 0, WH + 0.0, -18.5, scene);
   // wavy dark grey roof edge along the front
   const sh = new THREE.Shape(); const X0 = -14.6, X1 = 14.6;
   sh.moveTo(X0, 0);
@@ -1040,7 +1051,7 @@ function buildWorld() {
   sh.lineTo(X1, 0); sh.lineTo(X0, 0);
   const wave = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.6, bevelEnabled: false }), M(0x3b4047));
   wave.position.set(0, WH - 0.4, STORE.z1 - 0.1); scene.add(wave);
-  const wave2 = wave.clone(); wave2.rotation.y = Math.PI / 2; wave2.position.set(STORE.x1 + 0.2, WH - 0.4, -12.5); wave2.scale.x = 35.8 / 29.2; scene.add(wave2);
+  const wave2 = wave.clone(); wave2.rotation.y = Math.PI / 2; wave2.position.set(STORE.x1 + 0.2, WH - 0.4, -18.5); wave2.scale.x = 47.8 / 29.2; scene.add(wave2);
   const wave3 = wave2.clone(); wave3.position.x = STORE.x0 - 0.8; scene.add(wave3);
   // square logo panel (recreated with shapes)
   const logoT = canvasTex(256, 256, (g, w, h) => {
@@ -1064,6 +1075,7 @@ function buildWorld() {
   buildFrozen();
   buildHangingSigns();
   buildOutside();
+  buildBackOfHouse();
 }
 
 function buildTills() {
@@ -1079,7 +1091,7 @@ function buildTills() {
       box(0.6, 0.7, 2.4, M(0xb9bfc6), x + 0.55, 0.35, -2.1, scene);
     }
     addCol(x - 0.46, -2.65, 0.62, 3.3); addCol(x, -0.55, 1.5, 0.85); addCol(x + 0.55, -2.1, 0.6, 2.4);
-    makeSign(n, open, V(x - 0.46, 2.25, -2.3));
+    const sg = makeSign(n, open, V(x - 0.46, 2.25, -2.3)); sg.x = x;
   }
 }
 
@@ -1087,15 +1099,15 @@ function buildTills() {
 function buildAisles() {
   const Z0 = -26, Z1 = -8, LEN = Z1 - Z0, ZC = (Z0 + Z1) / 2;
   const G = [
-    { x: -8, h: ['VEGETABLES', 'READY TO COOK', 'TINS'] },
-    { x: -4, h: ['PASTA', 'RICE', 'WORLD FOODS'] },
-    { x: 0, h: ['MORNING', 'CEREAL', 'BAKERY'] },
-    { x: 4, h: ['WINE', 'SOFT DRINKS', 'WATER'], wine: true },
-    { x: 8, h: ['SPECIALBUYS', 'SPECIALBUYS', 'SPECIALBUYS'], special: true },
+    { x: -8, h: ['VEGETABLES', 'READY TO COOK', 'TINS'], cats: ['cupboard'] },
+    { x: -4, h: ['PASTA', 'RICE', 'WORLD FOODS'], cats: ['cupboard', 'snacks'] },
+    { x: 0, h: ['MORNING', 'CEREAL', 'BAKERY'], cats: ['bakery', 'dairy', 'cupboard'] },
+    { x: 4, h: ['WINE', 'SOFT DRINKS', 'WATER'], wine: true, cats: ['drinks'] },
+    { x: 8, h: ['SPECIALBUYS', 'SPECIALBUYS', 'SPECIALBUYS'], special: true, cats: ['special', 'xmas', 'house'] },
   ];
   const levels = LOW ? [0.12, 0.72, 1.32] : [0.1, 0.48, 0.86, 1.24, 1.62];
   const frameM = M(0x7a8087);
-  const boxes = [], bottles = [];
+  const boxes = [], bottles = [], trays = [];
   const pal = [0xe3203a, 0xff7a00, 0xffc20e, 0x2ab4ea, 0x18b85a, 0xffffff, 0x7b3fa0, 0x8b5a2b, 0x0b1f5c, 0xf06292, 0xd7ccc8, 0x00897b];
   for (const gd of G) {
     box(0.5, 1.95, LEN, frameM, gd.x, 0.975, ZC, scene); addCol(gd.x, ZC, 0.95, LEN + 0.1);
@@ -1111,7 +1123,9 @@ function buildAisles() {
             const w = gd.special ? rand(0.4, 0.8) : LOW ? rand(0.35, 0.6) : rand(0.14, 0.34);
             const hh = gd.special ? rand(0.2, 0.34) : rand(0.14, 0.32), dd = gd.special ? 0.4 : rand(0.18, 0.3);
             const c = pick(pal); const rep = gd.special ? 1 : randi(1, 4);
-            for (let k = 0; k < rep && z + w < Z1 - 0.05; k++, z += w + 0.01) boxes.push([gd.x + side * (0.25 + dd / 2), y + hh / 2 + 0.03, z + w / 2, w, hh, dd, c]);
+            const zs = z; let cnt = 0;
+            for (let k = 0; k < rep && z + w < Z1 - 0.05; k++, z += w + 0.01) { boxes.push([gd.x + side * (0.25 + dd / 2), y + hh / 2 + 0.03, z + w / 2, w, hh, dd, c, gd.x, side]); cnt++; }
+            if (cnt && !gd.special) trays.push([gd.x + side * (0.25 + dd / 2), y + 0.045, (zs + z) / 2, z - zs, dd + 0.03]);
           }
           z += 0.02;
         }
@@ -1142,6 +1156,11 @@ function buildAisles() {
   const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), boxes.length);
   boxes.forEach(([x, y, z, w, h, d, c], i) => { mtx.compose(V(x, y, z), qI, V(d, h, w)); bm.setMatrixAt(i, mtx); bm.setColorAt(i, tmpC.setHex(c)); });
   scene.add(bm);
+  const tr = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), M(0xa47a4a), Math.max(1, trays.length));
+  trays.forEach(([x, y, z, l, d], i) => { mtx.compose(V(x, y, z), qI, V(d, 0.07, l)); tr.setMatrixAt(i, mtx); });
+  tr.count = trays.length; scene.add(tr);
+  aisleInst.bm = bm; aisleInst.boxes = boxes; aisleInst.G = G;
+  for (const gd of G) for (const side of [-1, 1]) for (let z = Z0 + 1; z < Z1 - 0.5; z += 1.6) addPickPoint(V(gd.x + side * 0.72, 1.0, z), gd.cats, side);
   if (bottles.length) {
     const bt = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.036, 0.036, 0.3, 8), M(0xffffff), bottles.length);
     bottles.forEach(([x, y, z, c], i) => { mtx.makeTranslation(x, y + 0.17, z); bt.setMatrixAt(i, mtx); bt.setColorAt(i, tmpC.setHex(c)); });
@@ -1208,8 +1227,9 @@ function buildFrozen() {
   lidT.wrapS = THREE.RepeatWrapping; lidT.repeat.set(LEN / 1.6, 1);
   box(1.6, 0.85, LEN - 2, M(0xf0f2f4), 10.4, 0.425, ZC, scene); addCol(10.4, ZC, 1.7, LEN - 2);
   const lid = new THREE.Mesh(new THREE.PlaneGeometry(LEN - 2, 1.5), new THREE.MeshBasicMaterial({ map: lidT }));
-  lid.rotation.set(-Math.PI / 2, 0, Math.PI / 2); lid.position.set(10.4, 0.86, ZC); scene.add(lid);
+  lid.rotation.set(-Math.PI / 2, 0, Math.PI / 2); lid.position.set(10.4, 0.8, ZC); scene.add(lid);
   box(1.62, 0.12, LEN - 2, M(0x1f4fbf), 10.4, 0.1, ZC, scene);
+  buildFreezerParts(Z0, Z1);
 }
 
 function arrowSign(text, sub) {
@@ -1221,7 +1241,7 @@ function arrowSign(text, sub) {
     g.font = 'italic bold 58px Arial'; g.fillText(text, 22, H * 0.4);
     g.font = 'bold 24px Arial'; g.fillText(sub, 22, H * 0.74);
   });
-  return new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
 }
 function buildHangingSigns() {
   // big blue welcome banner with red circle
@@ -1241,7 +1261,10 @@ function buildHangingSigns() {
   for (const [x, z] of [[-6, -14], [2, -19], [6, -12]]) hang(arrowSign('LIKE', "award winning quality. You'll like ALDI."), x, 3.15, z, Math.PI / 2);
   // fruit & veg signs
   hang(textPanel(2.6, 0.6, 'FRUIT & VEG', { bg: '#2f3338' }), -11.2, 3.2, -9.5);
-  hang(textPanel(3.0, 0.8, 'SUPER 6', { bg: '#2f3338', sub: 'FRESH OFFERS EVERY FORTNIGHT', px: 0.6 }), -11.2, 3.1, -16);
+  hang(textPanel(3.0, 0.8, 'SUPER 6', { bg: '#e8501a', sub: 'FRESH OFFERS EVERY FORTNIGHT', subFg: '#fff', px: 0.6 }), -11.2, 3.1, -16);
+  hang(textPanel(2.6, 0.75, 'PRICE MATCH', { bg: '#d7141a', sub: 'Big brands at matched prices', subFg: '#ffe0a0', px: 0.6 }), -2, 3.15, -11.5, Math.PI / 2);
+  hang(textPanel(2.6, 0.75, 'PRICE MATCH', { bg: '#d7141a', sub: 'Big brands at matched prices', subFg: '#ffe0a0', px: 0.6 }), 2, 3.15, -23, Math.PI / 2);
+  hang(textPanel(2.4, 0.7, 'SUPER 6', { bg: '#ff7a00', sub: 'Fresh fruit & veg deals', subFg: '#fff', px: 0.6 }), -11.2, 3.1, -23);
   hang(textPanel(2.2, 0.55, 'FROZEN', { bg: '#2f3338' }), 11.6, 3.2, -9.5);
   hang(textPanel(2.4, 0.55, 'SPECIALBUYS', { bg: '#2f3338', fg: '#5cc8f5' }), 6, 3.2, -7.2);
   // Christmas banners near the tills
@@ -1311,9 +1334,9 @@ function buildOutside() {
   const roof = box(4.4, 0.06, 2.8, new THREE.MeshLambertMaterial({ color: 0x9fc4d6, transparent: true, opacity: 0.5 }), sx, 2.32, sz, scene); roof.castShadow = false;
   box(4.4, 0.25, 0.1, M(0x0b1f5c), sx, 2.2, sz + 1.4, scene);
   addCol(sx, sz, 4.3, 2.6);
-  for (let k = 0; k < (LOW ? 3 : 7); k++) { const t = buildTrolley(); t.position.set(sx - 1.5 + k * 0.42, 0, sz); t.rotation.y = Math.PI / 2; scene.add(t); }
+  for (let k = 0; k < (LOW ? 3 : 7); k++) { const t = buildTrolley(); t.position.set(sx - 1.5 + k * 0.42, 0, sz); t.rotation.y = Math.PI / 2; scene.add(t); world.trolleys.push(t); }
   // trolleys in a line by the entrance too
-  if (!LOW) for (let k = 0; k < 4; k++) { const t = buildTrolley(); t.position.set(-12.5 + k * 0.35, 0, 7.5); t.rotation.y = Math.PI / 2; scene.add(t); }
+  for (let k = 0; k < (LOW ? 2 : 4); k++) { const t = buildTrolley(); t.position.set(-12.5 + k * 0.6, 0, 7.5); t.rotation.y = Math.PI / 2; scene.add(t); world.trolleys.push(t); }
   // a few trees / hedges
   for (const [x, z] of [[-24, 6], [22, 6], [-24, 33], [24, 33]]) {
     const tr = cyl(0.15, 0.2, 2, M(0x6d4c41), 8, scene); tr.position.set(x, 1, z);
@@ -1412,7 +1435,7 @@ function setNDC(e) { ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / inn
 canvas.addEventListener('pointerdown', e => {
   if (!S.started || S.paused || S.modal) return;
   e.preventDefault(); ac();
-  if (S.mode === 'walk') { if (!look) { look = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); } return; }
+  if (S.mode === 'walk') { if (!look) { look = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: now() }; canvas.setPointerCapture(e.pointerId); } return; }
   setNDC(e);
   if (ray.intersectObject(mySign.panel, false).length) { setOpen(!S.open); return; }
   const cands = S.items.filter(i => i.state === 'belt' && !i.divider);
@@ -1445,7 +1468,7 @@ canvas.addEventListener('pointermove', e => {
   }
 });
 const endPointer = e => {
-  if (look && e.pointerId === look.id) { look = null; return; }
+  if (look && e.pointerId === look.id) { const tap = Math.hypot(e.clientX - look.x0, e.clientY - look.y0) < 10 && now() - look.t0 < 350; look = null; if (tap) useTarget(); return; }
   if (!drag || e.pointerId !== drag.id) return;
   const it = drag.it; const tap = drag.moved < 12 && now() - drag.t0 < 450; drag = null;
   if (tap && settings.tap) {
@@ -1472,12 +1495,13 @@ joy.addEventListener('pointerdown', e => { e.preventDefault(); joyId = e.pointer
 joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
 const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; player.joy.x = player.joy.y = 0; knob.style.transform = ''; };
 joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
-addEventListener('keydown', e => { player.keys[e.code] = true; if (e.code === 'Space' && S.mode === 'till') pressTotal(); });
+addEventListener('keydown', e => { player.keys[e.code] = true; if (e.code === 'Space' && S.mode === 'till') pressTotal(); if (S.mode === 'walk' && e.code === 'KeyE') useTarget(); if (S.mode === 'walk' && e.code === 'KeyQ') dropCarry(); });
 addEventListener('keyup', e => { player.keys[e.code] = false; });
 addEventListener('blur', () => { player.keys = {}; });
 
 function collide(p, r = 0.3) {
   for (const c of colliders) {
+    if (c.active && !c.active()) continue;
     const nx = clamp(p.x, c.x0, c.x1), nz = clamp(p.z, c.z0, c.z1);
     const dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
     if (d2 < r * r) {
@@ -1529,7 +1553,7 @@ $('#bOpen').onclick = () => { ac(); setOpen(!S.open); };
 $('#bVoid').onclick = () => voidLast();
 $('#bView').onclick = () => { view = view === 'pov' ? 'over' : 'pov'; layout(); };
 $('#bWalk').onclick = () => { ac(); if (drag) { returnToBelt(drag.it); drag = null; } setMode('walk'); };
-$('#bSit').onclick = () => { setMode('till'); say('Back at Till 3 💺'); };
+$('#bSit').onclick = () => sitDown();
 $('#bMenu').onclick = () => { S.paused = true; $('#mLow').checked = LOW; $('#mSound').checked = settings.sound; $('#mTap').checked = settings.tap; openModal('menu'); };
 $('#mResume').onclick = () => { S.paused = false; closeModal(); };
 $('#mLow').onchange = e => { settings.low = e.target.checked; saveSettings(); location.reload(); };
@@ -1553,6 +1577,7 @@ function update(dt) {
   }
   updateShoppers(dt);
   updateDoors(dt);
+  updateWorld(dt);
   if (!S.started || S.paused) return;
   if (S.mode === 'walk') updateWalk(dt);
 
@@ -1616,15 +1641,505 @@ function loop() {
   renderer.render(scene, camera);
 }
 
+
+// =====================================================================
+// ---------- interaction system (walk mode) ----------
+// =====================================================================
+// each: { pos: Vector3 | posFn(), r, label(): string|null, use() }
+const interactables = [];
+const addI = o => { o.r = o.r || 1.5; interactables.push(o); return o; };
+const inv = { carry: null, carryObj: null, bag: [], stock: 0, cardboard: 0, bales: 0, restocked: 0, gapsMade: 0 };
+const needContainer = () => { say('Grab a 🧺 basket or 🛒 trolley by the entrance first!'); sfx.buzz(); };
+function addToBag(def) {
+  inv.bag.push(def); sfx.coin(); vib(10);
+  if (inv.carryObj && inv.carryObj.userData.fill) inv.carryObj.userData.fill(inv.bag.length);
+  updateInvHUD();
+}
+const containerOK = () => inv.carry === 'basket' || inv.carry === 'trolley';
+
+// ---- shelf gaps + restocking ----
+const gaps = [];
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function makeGap(idx, silent) {
+  const bm = aisleInst.bm; if (!bm) return;
+  if (gaps.some(g => g.idx === idx && !g.filled)) return;
+  const m = new THREE.Matrix4(); bm.getMatrixAt(idx, m);
+  bm.setMatrixAt(idx, ZERO); bm.instanceMatrix.needsUpdate = true;
+  const b = aisleInst.boxes[idx];
+  const g = { idx, m, filled: false, pos: V(b[7] + b[8] * 0.72, b[1], b[2]) };
+  gaps.push(g);
+  addI({ pos: g.pos, r: 1.4, prio: () => inv.stock > 0 ? 0.6 : -0.6,
+    label: () => g.filled ? null : inv.stock > 0 ? `Restock shelf gap (📦 ${inv.stock})` : 'Empty shelf gap – get stock from a roll cage',
+    use: () => {
+      if (inv.stock <= 0) { say('Get stock from the roll cages in the warehouse (through STAFF ONLY doors at the back) 📦'); return; }
+      inv.stock--; inv.cardboard++; inv.restocked++;
+      bm.setMatrixAt(g.idx, g.m); bm.instanceMatrix.needsUpdate = true; g.filled = true;
+      sfx.coin(); vib(15);
+      const left = gaps.filter(x => !x.filled).length;
+      say(left ? `Shelf restocked ✔ (${left} gaps left) – flatten the cardboard in the baler!` : 'All shelves full! Great job 🌟');
+      updateInvHUD();
+    } });
+}
+function nearestBoxIdx(x, y, z, side) {
+  const bx = aisleInst.boxes; let best = -1, bd = 1e9;
+  for (let i = 0; i < bx.length; i++) { const b = bx[i]; if (b[8] !== side || Math.abs(b[7] + side * 0.7 - x) > 0.4) continue; const d = Math.abs(b[2] - z) + Math.abs(b[1] - y) * 1.5; if (d < bd && !gaps.some(g => g.idx === i && !g.filled)) { bd = d; best = i; } }
+  return best;
+}
+function addPickPoint(pos, cats, side) {
+  const pool = cats.flatMap(c => BY_CAT[c] || []).filter(p => !p.loose);
+  let def = pick(pool);
+  addI({ pos, r: 1.3,
+    label: () => `Pick up ${def.name.replace(/ \S+$/, '')}`,
+    use: () => {
+      if (!containerOK()) return needContainer();
+      addToBag(def); say(`🧺 ${def.name} – ${money(def.p)}`);
+      const idx = nearestBoxIdx(pos.x, rand(0.3, 1.6), pos.z + rand(-0.6, 0.6), side);
+      if (idx >= 0) makeGap(idx);
+      def = pick(pool);
+    } });
+}
+function seedGaps() {
+  const bx = aisleInst.boxes; if (!bx) return;
+  let n = 0, tries = 0;
+  while (n < 10 && tries++ < 400) { const i = randi(0, bx.length - 1); if (bx[i][7] === 8) continue; makeGap(i, true); n++; }
+}
+
+// ---- freezer doors and chest freezer lids ----
+const openers = []; // things that auto-close
+function buildFreezerParts(Z0, Z1) {
+  const frameT = canvasTex(128, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(190,225,255,0.18)'; g.fillRect(0, 0, w, h); g.strokeStyle = '#9aa3ab'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = '#d5dbe0'; g.fillRect(w - 26, h * 0.35, 8, h * 0.3); });
+  const doorMat = new THREE.MeshBasicMaterial({ map: frameT, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  const DW = 0.76, geo = new THREE.PlaneGeometry(DW - 0.02, 1.85).translate((DW - 0.02) / 2, 0.925, 0);
+  const frozen = BY_CAT.frozen;
+  for (let z = Z0; z + DW <= Z1 + 0.01; z += DW) {
+    const g = new THREE.Group(); const pane = new THREE.Mesh(geo, doorMat); g.add(pane);
+    g.position.set(12.99, 0.12, z + 0.01); g.rotation.y = -Math.PI / 2; scene.add(g);
+    const d = { g, open: 0, target: 0, t: 0 };
+    openers.push({ o: d, apply: k => { g.rotation.y = -Math.PI / 2 - k * 1.45; } });
+    addI({ pos: V(12.6, 1.1, z + DW / 2), r: 1.4,
+      label: () => d.target ? (containerOK() ? 'Take something frozen ❄️' : 'Close freezer door') : 'Open freezer door',
+      use: () => {
+        if (!d.target) { d.target = 1; d.t = 6; tone(300, 0.15, 'sine', 0.05); return; }
+        if (containerOK()) { const p = pick(frozen); addToBag(p); say(`❄️ ${p.name} – ${money(p.p)}`); d.t = 6; return; }
+        d.target = 0;
+      } });
+  }
+  // chest freezer sliding lids (two per section, one each aisle side)
+  const lidT = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(200,230,255,0.25)'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8f99a3'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#5b646d'; g.fillRect(w * 0.4, 10, w * 0.2, 8); });
+  const lidMat = new THREE.MeshBasicMaterial({ map: lidT, transparent: true, depthWrite: false });
+  const CZ0 = -26, CZ1 = -9, SEG = 1.7;
+  for (let z = CZ0; z + SEG <= CZ1 + 0.01; z += SEG) for (const side of [-1, 1]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.78, SEG - 0.04), lidMat);
+    m.rotation.x = -Math.PI / 2; const baseZ = z + SEG / 2, x = 10.4 + side * 0.4;
+    m.position.set(x, 0.87 + (side > 0 ? 0.01 : 0), baseZ); scene.add(m);
+    const d = { open: 0, target: 0, t: 0 };
+    openers.push({ o: d, apply: k => { m.position.z = baseZ + k * (SEG * 0.55); } });
+    addI({ pos: V(10.4 + side * 1.0, 0.9, baseZ), r: 1.3,
+      label: () => d.target ? (containerOK() ? 'Grab something from the chest freezer ❄️' : 'Slide lid shut') : 'Slide chest freezer lid open',
+      use: () => {
+        if (!d.target) { d.target = 1; d.t = 6; tone(500, 0.12, 'triangle', 0.04); return; }
+        if (containerOK()) { const p = pick(frozen); addToBag(p); say(`❄️ ${p.name} – ${money(p.p)}`); d.t = 6; return; }
+        d.target = 0;
+      } });
+  }
+}
+function updateOpeners(dt) {
+  for (const op of openers) {
+    const d = op.o;
+    if (d.target && d.t > 0) { d.t -= dt; if (d.t <= 0 && !d.stay) d.target = 0; }
+    const prev = d.open; d.open = clamp(d.open + (d.target ? 3 : -2.2) * dt, 0, 1);
+    if (d.open !== prev) op.apply(d.open);
+  }
+}
+
+// ---------- back of house: warehouse, staff room, toilet, office ----------
+const staff = [];
+const STAFF_LINES = {
+  Kev: ["Mind the pallet truck, it's got a mind of its own!", 'Delivery lorry is out the back – press the green button for the shutter.', 'Baler needs emptying again… cardboard everywhere!'],
+  Priya: ['Kettle\'s just boiled if you want a brew ☕', 'Only 10 minutes left of my break 😩', 'Have you tried the mince pies? Unreal.'],
+  Tom: ['Gaps on the shelves – grab stock from the roll cages!', 'Specialbuys are flying off today.', 'Face-up the front row, it looks way neater.'],
+  Sue: ['Great scanning today! Keep that speed up 🚀', 'CCTV is on the desk if you want a look.', "If the queue gets long, use the tannoy for another cashier."],
+  Jo: ['Till 2 is open! 👋', 'Phew, busy one!', 'Race you – who scans faster?'],
+};
+function buildStaff(name, x, z, ry = 0) {
+  const p = buildPerson();
+  const fleece = M(0x1f3f9a);
+  box(0.41, 0.62, 0.245, fleece, 0, 1.1, 0, p);
+  box(0.415, 0.05, 0.25, M(0xff7a00), 0, 1.3, 0, p); box(0.415, 0.03, 0.25, M(0xffc20e), 0, 1.26, 0, p);
+  const badge = box(0.08, 0.04, 0.01, M(0xffffff), 0.1, 1.2, 0.125, p);
+  p.position.set(x, 0, z); p.rotation.y = ry; scene.add(p);
+  const s = { name, mesh: p };
+  staff.push(s);
+  addI({ posFn: () => p.position, r: 1.8, label: () => p.visible ? `Talk to ${name} (staff)` : null, use: () => { say(`${name}: ${pick(STAFF_LINES[name] || STAFF_LINES.Tom)}`); tone(700, 0.06, 'sine', 0.05); } });
+  return s;
+}
+
+function buildBackOfHouse() {
+  const wallIn = M(0xe9ecef), WHI = CEIL;
+  const iw = (cx, cz, w, d) => { box(w, WHI, d, wallIn, cx, WHI / 2, cz, scene); addCol(cx, cz, w, d); };
+  // partition between shop & warehouse, gap = STAFF ONLY doors at x -3..-1
+  iw((-14 + -3) / 2, SHOP_Z0, 11, 0.2); iw((-1 + 14) / 2, SHOP_Z0, 15, 0.2);
+  box(2, WHI - 2.4, 0.2, wallIn, -2, 2.4 + (WHI - 2.4) / 2, SHOP_Z0, scene);
+  for (const sd of [1, -1]) { const sp = textPanel(1.6, 0.35, 'STAFF ONLY', { bg: '#c8102e' }, 256); sp.position.set(-2, 2.7, SHOP_Z0 + sd * 0.11); sp.rotation.y = sd > 0 ? 0 : Math.PI; scene.add(sp); }
+  // plastic swing flaps
+  const flapM = new THREE.MeshLambertMaterial({ color: 0x8fa3b5, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
+  world.flaps = [];
+  for (const sd of [-1, 1]) {
+    const g = new THREE.Group(); const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 2.3).translate(-sd * 0.49, 1.15, 0), flapM); g.add(pl);
+    g.position.set(-2 + sd * 1.0, 0.05, SHOP_Z0); scene.add(g); world.flaps.push({ g, sd });
+  }
+  // warehouse / staff room / office walls
+  iw(4, (-30 + -31.5) / 2, 0.2, 1.5); iw(4, (-32.7 + -42) / 2, 0.2, 9.3);
+  iw((4 + 5) / 2, -36, 1, 0.2); iw((6.2 + 14) / 2, -36, 7.8, 0.2);
+  // toilet cubicle
+  iw(11.5, -31.3, 0.15, 2.6); iw((11.5 + 12.1) / 2, -32.6, 0.6, 0.15); iw((13.0 + 14) / 2, -32.6, 1.0, 0.15);
+  for (const [txt, x, z, ry] of [['STAFF ROOM', 4.12, -32.1, Math.PI / 2], ['OFFICE', 5.6, -35.88, 0], ['TOILET', 12.55, -32.5, 0], ['WAREHOUSE', -2, -30.12, Math.PI]]) {
+    const p = textPanel(1.2, 0.28, txt, { bg: '#2f3338' }, 256); p.position.set(x, 2.5, z); p.rotation.y = ry; scene.add(p);
+  }
+
+  // ----- warehouse -----
+  const wood = M(0xc19a6b);
+  const pallet = (x, z, h) => {
+    const g = new THREE.Group();
+    box(1.2, 0.14, 1.0, wood, 0, 0.07, 0, g);
+    const stackH = h || rand(0.8, 1.5);
+    box(1.15, stackH, 0.95, M(pick([0xb08a5a, 0xa47a4a, 0x9c7448])), 0, 0.14 + stackH / 2, 0, g);
+    const wrap = new THREE.Mesh(new THREE.BoxGeometry(1.17, stackH, 0.97), clearMat(0xffffff, 0.25)); wrap.position.y = 0.14 + stackH / 2; g.add(wrap);
+    g.position.set(x, 0, z); scene.add(g);
+    const pl = { g, held: false };
+    const col = { x0: 0, x1: 0, z0: 0, z1: 0, active: () => !pl.held };
+    const sync = () => { col.x0 = g.position.x - 0.6; col.x1 = g.position.x + 0.6; col.z0 = g.position.z - 0.5; col.z1 = g.position.z + 0.5; };
+    sync(); pl.sync = sync; colliders.push(col);
+    addI({ posFn: () => g.getWorldPosition(new THREE.Vector3()), r: 1.8,
+      label: () => pl.held ? null : inv.carry === 'pallettruck' && !inv.carryObj.userData.load ? 'Lift this pallet with the truck' : 'Pallet of stock (grab the pallet truck to move it)',
+      use: () => {
+        if (inv.carry !== 'pallettruck' || inv.carryObj.userData.load) { say('Grab the yellow pallet truck first 🚜'); return; }
+        pl.held = true; inv.carryObj.userData.load = pl; inv.carryObj.add(g); g.position.set(0, 0.08, 1.0); g.rotation.set(0, 0, 0);
+        tone(180, 0.4, 'sawtooth', 0.05); say('Pallet lifted – push it around! Tap “Lower pallet” to put it down.'); updateCarryUI();
+      } });
+    return pl;
+  };
+  for (const [x, z] of [[-12.4, -32], [-12.4, -34], [-12.4, -36.2], [-12.4, -38.4], [-5, -40.8]]) pallet(x, z);
+  // roll cages full of stock
+  for (const [x, z] of [[-0.5, -32.2], [1.0, -32.2], [2.5, -32.2], [-0.5, -34]]) {
+    const g = new THREE.Group(); const metal = M(0xb0b6bc);
+    box(0.8, 0.06, 0.7, metal, 0, 0.12, 0, g);
+    for (const [a, b] of [[-0.38, -0.33], [0.38, -0.33], [-0.38, 0.33], [0.38, 0.33]]) box(0.03, 1.7, 0.03, metal, a, 0.95, b, g);
+    const grid = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1.6, 0.68), new THREE.MeshBasicMaterial({ color: 0x8a9096, wireframe: true })); grid.position.y = 0.95; g.add(grid);
+    for (let k = 0; k < 6; k++) box(0.34, 0.3, 0.3, M(pick([0xb08a5a, 0xe3203a, 0x1f8fd6, 0xffc20e, 0x18b85a])), (k % 2 ? 0.18 : -0.18), 0.32 + Math.floor(k / 2) * 0.32, 0, g);
+    g.position.set(x, 0, z); scene.add(g); addCol(x, z, 0.85, 0.75);
+    addI({ pos: V(x, 1, z), r: 1.6, label: () => inv.stock >= 6 ? 'Your arms are full of stock 📦' : `Grab stock from roll cage (📦 ${inv.stock}/6)`,
+      use: () => { if (inv.stock >= 6) return say('You can only carry 6 boxes at once!'); inv.stock = 6; sfx.coin(); updateInvHUD(); const left = gaps.filter(g2 => !g2.filled).length; say(left ? `Got 6 boxes 📦 – ${left} shelf gaps need filling out front!` : 'Got stock 📦 (shelves look full right now)'); } });
+  }
+  // pallet truck
+  const pt = new THREE.Group(); const yel = M(0xffc20e), blk = M(0x222222);
+  box(0.16, 0.08, 1.15, yel, -0.2, 0.06, 0.65, pt); box(0.16, 0.08, 1.15, yel, 0.2, 0.06, 0.65, pt);
+  box(0.6, 0.35, 0.22, yel, 0, 0.2, 0, pt);
+  const handle = box(0.05, 1.0, 0.05, blk, 0, 0.75, -0.2, pt); handle.rotation.x = -0.35;
+  box(0.32, 0.05, 0.05, blk, 0, 1.2, -0.37, pt);
+  pt.position.set(-6.5, 0, -34.5); scene.add(pt); world.palletTruck = pt;
+  addI({ posFn: () => pt.position, r: 1.6, label: () => inv.carry ? null : 'Grab the pallet truck', use: () => takeCarry('pallettruck', pt) });
+  // cardboard baler
+  const bal = new THREE.Group();
+  box(1.6, 2.6, 1.1, M(0x2e7d32), 0, 1.3, 0, bal);
+  box(1.3, 0.9, 0.04, M(0x1b1d21), 0, 1.0, 0.56, bal);
+  const press = box(1.2, 0.12, 0.9, M(0x9e9e9e), 0, 2.2, 0, bal); world.balerPress = press;
+  const bp = textPanel(1.2, 0.3, 'CARDBOARD BALER', { bg: '#ffc20e', fg: '#111' }, 256); bp.position.set(0, 2.3, 0.56); bal.add(bp);
+  bal.position.set(2.9, 0, -40.8); scene.add(bal); addCol(2.9, -40.8, 1.7, 1.2);
+  world.bales = 0;
+  addI({ pos: V(2.9, 1.2, -40.1), r: 1.8, label: () => inv.cardboard ? `Put ${inv.cardboard} flattened box${inv.cardboard > 1 ? 'es' : ''} in the baler` : 'Run the cardboard baler',
+    use: () => {
+      if (world.balerBusy) return;
+      world.balerBusy = true; const had = inv.cardboard; inv.cardboard = 0; updateInvHUD();
+      for (let k = 0; k < 6; k++) tone(90 + k * 6, 0.25, 'sawtooth', 0.06, k * 0.25);
+      tween(0.9, q => press.position.y = 2.2 - q * 1.4, () => tween(0.9, q => press.position.y = 0.8 + q * 1.4, () => {
+        world.balerBusy = false;
+        if (had) { inv.bales++; const b = box(0.9, 0.7, 0.7, M(0xa47a4a), 1.3 - ((inv.bales - 1) % 4) * 1.0, 0.35 + Math.floor((inv.bales - 1) / 4) * 0.7, -41.4, scene); say(`Cardboard bale made! 🧱 (${inv.bales} total)`); }
+        else say('The baler crunched… nothing. Restock shelves to get cardboard!');
+      }));
+    } });
+  // dock shutter + button + lorry
+  const shT = canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#9aa1a8'; g.fillRect(0, 0, w, h); g.fillStyle = '#7d848b'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 3); });
+  shT.wrapT = THREE.RepeatWrapping; shT.repeat.set(1, 4);
+  const shutter = new THREE.Mesh(new THREE.BoxGeometry(DOCK.w, DOCK.h, 0.08), new THREE.MeshLambertMaterial({ map: shT }));
+  shutter.position.set(DOCK.x, DOCK.h / 2, STORE.z0 - 0.15); scene.add(shutter);
+  const dock = { open: 0, target: 0, t: 0, stay: true };
+  openers.push({ o: dock, apply: k => { shutter.scale.y = 1 - k * 0.92; shutter.position.y = DOCK.h / 2 + k * DOCK.h * 0.46; } });
+  colliders.push({ x0: DOCK.x - DOCK.w / 2, x1: DOCK.x + DOCK.w / 2, z0: STORE.z0 - 0.3, z1: STORE.z0, active: () => dock.open < 0.8 });
+  const btn = new THREE.Group(); box(0.25, 0.4, 0.08, M(0xffc20e), 0, 0, 0, btn);
+  const gB = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10), B(0x18b85a)); gB.rotation.x = Math.PI / 2; gB.position.set(0, 0.08, 0.05); btn.add(gB);
+  const rB = gB.clone(); rB.material = B(0xe3203a); rB.position.y = -0.08; btn.add(rB);
+  btn.position.set(DOCK.x - DOCK.w / 2 - 0.5, 1.3, STORE.z0 + 0.05); scene.add(btn);
+  addI({ pos: btn.position, r: 2.0, label: () => dock.target ? 'Press button: close the dock door' : 'Press button: open the delivery dock door',
+    use: () => { dock.target = dock.target ? 0 : 1; for (let k = 0; k < 8; k++) tone(70, 0.3, 'square', 0.03, k * 0.28); say(dock.target ? 'Shutter going up… delivery’s here! 🚚' : 'Shutter coming down 🔒'); } });
+  const lorry = new THREE.Group();
+  box(2.5, 3.0, 10, M(0xf5f5f5), 0, 2.0, 0, lorry); box(2.52, 0.35, 10, M(0x0b1f5c), 0, 1.2, 0, lorry); box(2.52, 0.12, 10, M(0xff7a00), 0, 1.45, 0, lorry);
+  box(2.4, 2.5, 2.2, M(0x0b1f5c), 0, 1.7, -6.2, lorry);
+  const wg = new THREE.CylinderGeometry(0.5, 0.5, 0.3, 12);
+  for (const [x, z] of [[-1.2, 3.5], [1.2, 3.5], [-1.2, 2.3], [1.2, 2.3], [-1.2, -6], [1.2, -6]]) { const w = new THREE.Mesh(wg, blk); w.rotation.z = Math.PI / 2; w.position.set(x, 0.5, z); lorry.add(w); }
+  lorry.position.set(DOCK.x, 0, STORE.z0 - 5.6); scene.add(lorry); addCol(DOCK.x, STORE.z0 - 7.5, 2.6, 13);
+  // warehouse light switch (on shop side by the staff doors)
+  const sw = box(0.12, 0.18, 0.03, M(0xffffff), -3.4, 1.3, SHOP_Z0 + 0.12, scene);
+  world.lightsOn = true;
+  addI({ pos: V(-3.4, 1.3, SHOP_Z0 + 0.3), r: 1.4, label: () => world.lightsOn ? 'Turn the store lights OFF 💡' : 'Turn the store lights ON 💡', use: () => setLights(!world.lightsOn) });
+
+  // ----- staff room -----
+  box(4, 0.9, 0.6, M(0xd7ccc8), 6.6, 0.45, -30.45, scene); addCol(6.6, -30.45, 4, 0.6);
+  box(4, 0.04, 0.62, M(0x6d4c41), 6.6, 0.92, -30.45, scene);
+  const kettle = new THREE.Group(); const kb = cyl(0.08, 0.1, 0.22, M(0xf5f5f5), 14, kettle); kb.position.y = 0.11; const kh = box(0.03, 0.15, 0.1, M(0xf5f5f5), 0.1, 0.15, 0, kettle);
+  const kl = box(0.04, 0.02, 0.02, B(0x333333), -0.06, 0.04, 0.09, kettle); world.kettleLight = kl;
+  kettle.position.set(5.4, 0.94, -30.4); scene.add(kettle);
+  addI({ pos: V(5.4, 1.1, -30.4), r: 1.5, label: () => world.boiling ? 'Kettle is boiling…' : 'Boil the kettle ☕', use: () => {
+    if (world.boiling) return; world.boiling = true; kl.material.color.setHex(0x2196f3);
+    for (let k = 0; k < 12; k++) tone(200 + k * 40, 0.25, 'sine', 0.025, k * 0.25);
+    const puffs = setInterval(() => { const pf = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })); pf.position.set(5.32, 1.2, -30.4); scene.add(pf); tween(1.2, q => { pf.position.y = 1.2 + q * 0.5; pf.scale.setScalar(1 + q * 2); pf.material.opacity = 0.7 * (1 - q); }, () => scene.remove(pf)); }, 250);
+    setTimeout(() => { clearInterval(puffs); world.boiling = false; kl.material.color.setHex(0x333333); tone(1200, 0.2, 'triangle', 0.1); say('Click! Kettle boiled – cup of tea made ☕'); if (!world.mug) { world.mug = cyl(0.04, 0.035, 0.09, M(0x1f4fbf), 10, scene); world.mug.position.set(5.75, 0.985, -30.35); } }, 3200);
+  } });
+  const mw = box(0.5, 0.3, 0.38, M(0x37474f), 7.9, 1.09, -30.5, scene);
+  const mwd = box(0.32, 0.22, 0.01, B(0x111111), 7.85, 1.09, -30.3, scene);
+  addI({ pos: V(7.9, 1.1, -30.1), r: 1.3, label: () => world.mw ? 'Microwave running…' : 'Use the microwave 🍝', use: () => {
+    if (world.mw) return; world.mw = true; mwd.material.color.setHex(0xffcc66);
+    for (let k = 0; k < 10; k++) tone(120, 0.3, 'sine', 0.03, k * 0.3);
+    setTimeout(() => { world.mw = false; mwd.material.color.setHex(0x111111); tone(1500, 0.15, 'sine', 0.12); tone(1500, 0.15, 'sine', 0.12, 0.25); say('Ping! Lunch is ready 🍝'); }, 3000);
+  } });
+  box(1.6, 0.05, 0.9, M(0xeeeeee), 7.8, 0.75, -33.6, scene); box(0.08, 0.75, 0.08, M(0x777777), 7.8, 0.375, -33.6, scene); addCol(7.8, -33.6, 1.7, 1.0);
+  for (const [x, z] of [[7.2, -32.9], [8.4, -32.9], [7.2, -34.3], [8.4, -34.3]]) { box(0.42, 0.05, 0.42, M(0x1f4fbf), x, 0.45, z, scene); box(0.42, 0.45, 0.05, M(0x1f4fbf), x, 0.7, z + (z > -33.6 ? 0.2 : -0.2), scene); }
+  const nb = textPanel(1.4, 0.9, 'STAFF NOTICES', { bg: '#f5e6c8', fg: '#0b1f5c', sub: 'Christmas rota is up! 🎄', subFg: '#c8102e', px: 0.5 }, 256);
+  nb.position.set(4.12, 1.6, -34.2); nb.rotation.y = Math.PI / 2; scene.add(nb);
+  const notes = ['Christmas rota is up – check your shifts! 🎄', 'Fastest scanner this week wins a box of mince pies 🥧', 'Please wash your mugs!! – Sue', 'Reminder: Specialbuys delivery Thursday 6am 🚚', 'Lost: blue fleece, size M. Ask Kev.'];
+  addI({ pos: V(4.5, 1.5, -34.2), r: 1.4, label: () => 'Read the notice board 📌', use: () => say('📌 ' + pick(notes), 3500) });
+  // lockers
+  const lockerDoorT = canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#8e99a4'; g.fillRect(0, 0, w, h); g.fillStyle = '#6f7a85'; for (let y = 20; y < 60; y += 8) g.fillRect(10, y, w - 20, 3); g.fillStyle = '#333'; g.fillRect(w - 16, h * 0.45, 6, 24); });
+  const ldGeo = new THREE.PlaneGeometry(0.42, 1.8).translate(0.21, 0.9, 0);
+  const ldMat = new THREE.MeshLambertMaterial({ map: lockerDoorT, side: THREE.DoubleSide });
+  const contents = ["Someone's lunch 🥪", 'A spare blue fleece', 'A Christmas jumper 🎄', '…empty', "A mug: WORLD'S FASTEST SCANNER", 'Phone charger 🔌', 'Car keys 🔑 – oops!'];
+  box(0.5, 1.95, 2.8, M(0x6f7a85), 13.7, 0.975, -34.4, scene); addCol(13.7, -34.4, 0.55, 2.85);
+  for (let k = 0; k < 6; k++) {
+    const z0 = -33.05 - k * 0.45;
+    const g = new THREE.Group(); g.add(new THREE.Mesh(ldGeo, ldMat)); g.position.set(13.44, 0.08, z0); g.rotation.y = Math.PI / 2; scene.add(g);
+    const d = { open: 0, target: 0, t: 0, stay: true }; const what = pick(contents);
+    openers.push({ o: d, apply: q => { g.rotation.y = Math.PI / 2 + q * 1.7; } });
+    addI({ pos: V(13.1, 1.2, z0 - 0.22), r: 1.0, label: () => d.target ? `Close locker ${k + 1}` : `Open locker ${k + 1}`, use: () => { d.target = d.target ? 0 : 1; tone(d.target ? 400 : 250, 0.08, 'square', 0.05); if (d.target) say(`Locker ${k + 1}: ${what}`); } });
+  }
+  // toilet + sink
+  box(0.4, 0.42, 0.6, M(0xffffff), 13.4, 0.21, -30.6, scene); box(0.42, 0.04, 0.55, M(0xffffff), 13.4, 0.44, -30.6, scene);
+  box(0.45, 0.4, 0.18, M(0xffffff), 13.4, 0.75, -30.2, scene); addCol(13.4, -30.5, 0.5, 0.8);
+  addI({ pos: V(13.4, 0.8, -30.6), r: 1.6, label: () => 'Flush the toilet 🚽', use: () => { noise(1.6, 0.25); say('*FWOOSH* 🚽'); } });
+  box(0.5, 0.15, 0.4, M(0xffffff), 12.1, 0.85, -30.25, scene); box(0.08, 0.8, 0.08, M(0xdddddd), 12.1, 0.4, -30.25, scene);
+  const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.6), new THREE.MeshBasicMaterial({ color: 0xc9dbe6 })); mirror.position.set(12.1, 1.45, -30.09); scene.add(mirror);
+  const water = cyl(0.012, 0.012, 0.25, new THREE.MeshBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.8 }), 6, scene); water.position.set(12.1, 1.05, -30.2); water.visible = false;
+  addI({ pos: V(12.1, 1.0, -30.3), r: 1.4, label: () => 'Wash your hands 🧼', use: () => { water.visible = true; noise(2, 0.06); setTimeout(() => { water.visible = false; say('Hands washed! 🧼✨'); }, 2000); } });
+
+  // ----- office: CCTV -----
+  box(2.2, 0.06, 0.8, M(0x8d6e63), 9, 0.75, -40.6, scene); box(0.1, 0.75, 0.7, M(0x6d4c41), 8.0, 0.375, -40.6, scene); box(0.1, 0.75, 0.7, M(0x6d4c41), 10, 0.375, -40.6, scene); addCol(9, -40.6, 2.3, 0.9);
+  box(0.95, 0.65, 0.06, M(0x1b1d21), 9, 1.15, -40.85, scene);
+  const RT = LOW ? [160, 120] : [320, 240];
+  world.cctvRT = new THREE.WebGLRenderTarget(RT[0], RT[1]);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.58), new THREE.MeshBasicMaterial({ map: world.cctvRT.texture })); scr.position.set(9, 1.15, -40.81); scene.add(scr);
+  world.cctvLabel = canvasTex(256, 32, () => {}); const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.11), new THREE.MeshBasicMaterial({ map: world.cctvLabel })); lab.position.set(9, 0.86, -40.8); scene.add(lab);
+  world.cctvCam = new THREE.PerspectiveCamera(70, RT[0] / RT[1], 0.1, 120);
+  world.cctvViews = [['CAM 1 – TILLS', [-4, 3.8, 3.5], [0, 0.8, -2]], ['CAM 2 – AISLES', [-12, 3.8, -6.5], [2, 0.8, -22]], ['CAM 3 – FROZEN', [12.6, 3.8, -7], [10.5, 0.3, -26]], ['CAM 4 – CAR PARK', [-13, 6.5, 6], [6, 0, 24]], ['CAM 5 – WAREHOUSE', [3.5, 3.8, -30.6], [-10, 0.3, -40]], ['CAM 6 – STAFF ROOM', [13.5, 3.8, -30.4], [6, 0.5, -35]]];
+  world.cctvIdx = 0; setCCTV(0);
+  addI({ pos: V(9, 1.1, -40.0), r: 1.6, label: () => `Switch CCTV camera (now ${world.cctvViews[world.cctvIdx][0]})`, use: () => { setCCTV((world.cctvIdx + 1) % world.cctvViews.length); tone(900, 0.05, 'square', 0.05); } });
+  box(0.5, 0.45, 0.5, M(0x1f4fbf), 9, 0.45, -39.7, scene);
+  box(0.7, 0.9, 0.6, M(0x455a64), 13.4, 0.45, -41.4, scene); addCol(13.4, -41.4, 0.75, 0.65);
+  addI({ pos: V(13.4, 0.8, -40.9), r: 1.2, label: () => 'Try the safe 🔐', use: () => { sfx.buzz(); say('🔐 Locked! Only the manager knows the code.'); } });
+
+  // staff members
+  buildStaff('Kev', -7.5, -37.5, Math.PI / 2);
+  buildStaff('Priya', 9.5, -31.8, -Math.PI / 2);
+  buildStaff('Tom', -2.4, -17.5, -Math.PI / 2);
+  buildStaff('Sue', 11.2, -38.6, -Math.PI / 2 - 0.4);
+}
+function setCCTV(i) {
+  world.cctvIdx = i; const [name, p, t] = world.cctvViews[i];
+  world.cctvCam.position.set(...p); world.cctvCam.lookAt(...t);
+  const c = world.cctvLabel.userData.canvas, g = world.cctvLabel.userData.g;
+  g.fillStyle = '#111'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#5dff9a'; g.font = 'bold 20px monospace'; g.textBaseline = 'middle'; g.fillText('● REC  ' + name, 8, 17);
+  world.cctvLabel.needsUpdate = true; world.cctvT = 0;
+}
+function setLights(on) {
+  world.lightsOn = on;
+  hemi.intensity = on ? 2.2 : 0.35; sun.intensity = on ? 1.6 : 0.15;
+  world.strip.material.color.setHex(on ? 0xffffff : 0x555555);
+  world.ceil.material.color.setHex(on ? 0xe8eaec : 0x55585c);
+  tone(on ? 900 : 300, 0.05, 'square', 0.08);
+  say(on ? 'Lights on! 💡' : 'Lights off! 😱 Customers: “Who turned the lights off?!”');
+}
+let _noiseBuf;
+function noise(dur, vol) {
+  const a = ac(); if (!a) return;
+  if (!_noiseBuf) { _noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = _noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = a.createBufferSource(); s.buffer = _noiseBuf; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+  const g = a.createGain(); const t = a.currentTime; g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + dur);
+}
+
+// ---------- carrying (basket / trolley / pallet truck) ----------
+function makeBasketMesh() {
+  const g = new THREE.Group(); const blue = M(0x1f4fbf);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.3), new THREE.MeshLambertMaterial({ color: 0x1f4fbf, transparent: true, opacity: 0.85 })); g.add(b);
+  box(0.03, 0.18, 0.03, blue, -0.12, 0.18, 0, g); box(0.03, 0.18, 0.03, blue, 0.12, 0.18, 0, g); box(0.27, 0.03, 0.03, blue, 0, 0.27, 0, g);
+  const items = new THREE.Group(); g.add(items);
+  g.userData.fill = n => { while (items.children.length < Math.min(n, 8)) { const k = items.children.length; const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.08), M(pick([0xe3203a, 0xffc20e, 0x18b85a, 0x2ab4ea, 0xff7a00]))); m.position.set(-0.13 + (k % 4) * 0.09, 0.08, k < 4 ? -0.06 : 0.06); items.add(m); } };
+  return g;
+}
+function fillTrolley(t) {
+  const items = new THREE.Group(); t.add(items);
+  t.userData.fill = n => { while (items.children.length < Math.min(n, 18)) { const k = items.children.length; const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, rand(0.1, 0.22), 0.14), M(pick([0xe3203a, 0xffc20e, 0x18b85a, 0x2ab4ea, 0xff7a00, 0xffffff]))); m.position.set(-0.17 + (k % 3) * 0.17, 0.62 + Math.floor(k / 9) * 0.18, -0.3 + (Math.floor(k / 3) % 3) * 0.3); items.add(m); } };
+}
+let handBasket = null;
+function takeCarry(kind, obj) {
+  if (inv.carry) { say('Your hands are full – let go first!'); return; }
+  inv.carry = kind; inv.carryObj = obj;
+  if (kind === 'trolley' && !obj.userData.fill) fillTrolley(obj);
+  if (obj.userData.fill) obj.userData.fill(inv.bag.length);
+  tone(500, 0.06, 'triangle', 0.06);
+  say(kind === 'basket' ? 'Got a basket 🧺 – tap products on the shelves to pick them up' : kind === 'trolley' ? 'Pushing a trolley 🛒 – walk to the shelves and pick things up' : 'Pallet truck 🚜 – walk up to a pallet to lift it');
+  updateCarryUI();
+}
+function dropCarry() {
+  const c = inv.carry; if (!c) return;
+  if (c === 'pallettruck' && inv.carryObj.userData.load) {
+    const pl = inv.carryObj.userData.load; const wp = pl.g.getWorldPosition(new THREE.Vector3());
+    scene.add(pl.g); pl.g.position.set(wp.x, 0, wp.z); pl.g.rotation.y = inv.carryObj.rotation.y; pl.held = false; pl.sync();
+    inv.carryObj.userData.load = null; tone(150, 0.4, 'sawtooth', 0.05); say('Pallet lowered ⬇️'); updateCarryUI(); return;
+  }
+  if (c === 'basket') { handBasket.visible = false; say('Basket put back 🧺'); }
+  else say(c === 'trolley' ? 'Let go of the trolley 🛒' : 'Parked the pallet truck');
+  inv.carry = null; inv.carryObj = null; updateCarryUI();
+}
+function updateCarryUI() {
+  const b = $('#bDrop');
+  if (!inv.carry) { b.classList.add('hidden'); return; }
+  b.classList.remove('hidden');
+  b.textContent = inv.carry === 'basket' ? '🧺 Put basket back' : inv.carry === 'trolley' ? '🛒 Let go' : inv.carryObj.userData.load ? '⬇️ Lower pallet' : '🚜 Let go';
+}
+function updateInvHUD() {
+  const el = $('#invChip'); const parts = [];
+  if (inv.bag.length) parts.push(`🧺 ${inv.bag.length} · ${money(inv.bag.reduce((s, d) => s + (d.p || 0), 0))}`);
+  if (inv.stock) parts.push(`📦 ${inv.stock}`);
+  if (inv.cardboard) parts.push(`♻️ ${inv.cardboard}`);
+  const left = gaps.filter(g => !g.filled).length; if (inv.restocked || left) parts.push(`🧱 gaps ${left}`);
+  el.innerHTML = parts.join(' &nbsp; '); el.classList.toggle('hidden', !parts.length);
+}
+
+// ---------- misc interactables ----------
+function sitDown() {
+  if (inv.carry) dropCarry();
+  if (inv.carry) dropCarry();
+  setMode('till'); say(inv.bag.length ? `Back at Till 3 💺 (your ${inv.bag.length} items are safe in your locker 😉)` : 'Back at Till 3 💺');
+}
+function tannoy() {
+  ac(); tone(659, 0.35, 'sine', 0.15); tone(523, 0.5, 'sine', 0.15, 0.38);
+  const msg = 'Can another cashier come to the tills please.';
+  try { if ('speechSynthesis' in window && settings.sound) { const u = new SpeechSynthesisUtterance(msg); u.lang = 'en-GB'; u.rate = 0.95; setTimeout(() => speechSynthesis.speak(u), 900); } } catch {}
+  say('📢 “' + msg + '”', 3500);
+  const t2 = signs.find(s => s.n === 2);
+  if (t2 && !t2.open) setTimeout(() => { setOtherTill(t2, true); say('Jo: “On my way! Till 2 is opening 👋”'); }, 4000);
+}
+function setOtherTill(sg, open) {
+  sg.set(open);
+  if (open && !sg.staff) sg.staff = buildStaff(sg.n === 2 ? 'Jo' : pick(['Jo', 'Ali', 'Beth', 'Mo']), sg.x + 0.05, 0.4, Math.PI);
+  if (sg.staff) sg.staff.mesh.visible = open;
+}
+function buildInteractables() {
+  // our chair
+  addI({ pos: V(0.05, 1, 0.4), r: 1.3, label: () => 'Sit down at Till 3 💺', use: sitDown, prio: 1 });
+  // our till open/close sign (via desk)
+  addI({ pos: V(-0.8, 1.2, -0.2), r: 1.1, label: () => S.open ? 'Close Till 3' : 'Open Till 3', use: () => setOpen(!S.open) });
+  // tannoy
+  const tp = box(0.08, 0.16, 0.05, M(0x222222), 1.12, 1.25, -0.35, scene); const post = cyl(0.02, 0.02, 1.2, M(0x9ba2aa), 6, scene); post.position.set(1.12, 0.6, -0.4);
+  addI({ pos: V(1.12, 1.2, -0.3), r: 1.3, label: () => 'Use the tannoy 📢', use: tannoy });
+  // other tills
+  for (const sg of signs) if (sg.x !== undefined) addI({ pos: V(sg.x, 1, 0.35), r: 1.4, label: () => sg.open ? `Close till ${sg.n}` : `Open till ${sg.n}`, use: () => { setOtherTill(sg, !sg.open); tone(sg.open ? 900 : 400, 0.08, 'square', 0.06); } });
+  // basket stack by the entrance
+  for (let k = 0; k < 6; k++) { const b = makeBasketMesh(); b.position.set(-11, 0.12 + k * 0.08, 3.6); scene.add(b); }
+  addCol(-11, 3.6, 0.5, 0.4);
+  addI({ pos: V(-11, 0.6, 3.6), r: 1.4, label: () => inv.carry === 'basket' ? 'Put basket back on the stack' : inv.carry ? null : 'Pick up a basket 🧺', use: () => { if (inv.carry === 'basket') return dropCarry(); handBasket.visible = true; takeCarry('basket', handBasket); } });
+  // trolleys
+  for (const t of world.trolleys) addI({ posFn: () => t.position, r: 1.4, label: () => inv.carry ? null : 'Push this trolley 🛒', use: () => takeCarry('trolley', t) });
+  // fruit & veg
+  const fv = BY_CAT.fruit.concat(BY_CAT.loose);
+  for (let z = -25; z < -9; z += 1.8) for (const x of [-12.75, -11.75, -10.65]) {
+    let def = pick(fv);
+    addI({ pos: V(x, 0.9, z), r: 1.2, label: () => `Pick up ${def.name}`, use: () => { if (!containerOK()) return needContainer(); addToBag(def.loose ? Object.assign({}, def, { p: Math.round(def.perKg * rand(def.kg[0], def.kg[1])) }) : def); say(`🧺 ${def.name}`); def = pick(fv); } });
+  }
+  // customers + shoppers: chat
+  const custLines = ['Lovely weather for Christmas shopping!', 'Do you sell batteries?', 'Where are the mince pies? 🥧', 'This queue is moving fast!', 'Have you got any more Specialbuys?', 'My kids want everything in the middle aisle 😂', 'Is it true you scan really fast?'];
+  for (const sh of shoppers) addI({ posFn: () => sh.mesh.position, r: 1.8, label: () => 'Talk to shopper 💬', use: () => { sh.pause = 3; say('Shopper: ' + pick(custLines)); } });
+  for (const k of [0, 1]) addI({ posFn: () => (S.customers[k] ? S.customers[k].mesh.position : V(999, 0, 999)), r: 1.8, label: () => S.customers[k] ? 'Talk to customer 💬' : null, use: () => say('Customer: ' + pick(world.lightsOn ? custLines.concat(WAIT_LINES) : ['Who turned the lights off?!', "I can't see a thing! 😱"])) });
+}
+
+// ---------- per-frame world updates ----------
+let target = null, targetT = 0;
+const fwdV = new THREE.Vector3();
+function findTarget() {
+  fwdV.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  let best = null, bs = 1e9;
+  for (const it of interactables) {
+    const p = it.posFn ? it.posFn() : it.pos;
+    const dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz);
+    if (d > it.r) continue;
+    const dot = d < 0.01 ? 1 : (dx * fwdV.x + dz * fwdV.z) / d;
+    if (dot < 0.35 && d > 0.6) continue;
+    const lab = it.label(); if (!lab) continue;
+    const sc = d * (1.6 - dot) - (typeof it.prio === 'function' ? it.prio() : it.prio || 0);
+    if (sc < bs) { bs = sc; best = it; }
+  }
+  return best;
+}
+function useTarget() { if (S.mode !== 'walk' || !target) return; ac(); target.use(); targetT = 0; }
+function updateWorld(dt) {
+  updateOpeners(dt);
+  // staff door flaps swing when someone's close
+  if (world.flaps) {
+    const near = S.mode === 'walk' && Math.hypot(player.pos.x + 2, player.pos.z - SHOP_Z0) < 1.8;
+    for (const f of world.flaps) { const tgt = near ? f.sd * (player.pos.z < SHOP_Z0 ? 1.3 : -1.3) : 0; f.g.rotation.y = lerp(f.g.rotation.y, tgt, 0.15); }
+  }
+  if (S.mode !== 'walk') { if (handBasket) handBasket.visible = false; return; }
+  // carried things
+  if (inv.carry === 'basket') handBasket.visible = true;
+  if (inv.carry === 'trolley' || inv.carry === 'pallettruck') {
+    const o = inv.carryObj, d = inv.carry === 'trolley' ? 0.95 : (o.userData.load ? 1.1 : 0.8);
+    o.position.set(player.pos.x - Math.sin(player.yaw) * d, 0, player.pos.z - Math.cos(player.yaw) * d);
+    o.rotation.y = player.yaw + Math.PI;
+  }
+  // nearest interactable
+  targetT -= dt;
+  if (targetT <= 0) {
+    targetT = 0.12; target = findTarget();
+    const b = $('#bUse');
+    if (target) { b.textContent = '✋ ' + target.label(); b.classList.remove('hidden'); } else b.classList.add('hidden');
+  }
+  // CCTV only renders when you're in the office
+  if (world.cctvRT && Math.hypot(player.pos.x - 9, player.pos.z + 39.5) < 6) {
+    world.cctvT -= dt;
+    if (world.cctvT <= 0) {
+      world.cctvT = LOW ? 0.6 : 0.25;
+      const bv = handBasket.visible; handBasket.visible = false;
+      renderer.setRenderTarget(world.cctvRT); renderer.render(scene, world.cctvCam); renderer.setRenderTarget(null);
+      handBasket.visible = bv;
+    }
+  }
+}
 // ---------- boot ----------
 if (!LOW) scene.fog = new THREE.Fog(0xdde8f1, 30, 150); else scene.fog = null;
 buildCheckout();
 buildWorld();
 spawnShoppers();
+scene.add(camera);
+handBasket = makeBasketMesh(); handBasket.position.set(0.3, -0.55, -0.75); handBasket.rotation.set(0.25, -0.3, 0); handBasket.visible = false; camera.add(handBasket);
+buildInteractables();
+seedGaps();
+updateInvHUD();
 layout();
 drawScreen(); drawTerm('idle');
 updateHUD();
 loop();
-window.__game = { S, player, setMode, layout, setOpen, pressTotal, camera, colliders, PRODUCTS,
+window.__game = { S, player, inv, gaps, interactables, useTarget, findTarget, getTarget: () => target, dropCarry, setMode, layout, setOpen, pressTotal, camera, colliders, PRODUCTS,
   scanFront: () => { const it = beltItems().find(i => !i.divider && canScan(i) === true); if (it) doScan(it); return !!it; },
   teleport: (x, z, yaw = 0, pitch = 0) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; } };
+$('#bUse').onclick = () => useTarget();
+$('#bDrop').onclick = () => dropCarry();
+$('#bTannoy').onclick = () => tannoy();

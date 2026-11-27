@@ -22,7 +22,7 @@ button{font:inherit;cursor:pointer;border:0;touch-action:manipulation}
 .total:disabled{background:#8a93a6;box-shadow:0 4px 0 #5f6677;opacity:.85}
 .total.pulse{animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.05)}}
-.say{position:absolute;left:50%;top:calc(var(--st) + 62px);transform:translateX(-50%);background:#fff;color:#111;border-radius:14px;padding:7px 12px;font-size:15px;font-weight:600;max-width:86%;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.25);opacity:0;transition:opacity .25s}
+.say{position:absolute;left:50%;top:calc(var(--st) + 118px);z-index:2;transform:translateX(-50%);background:#fff;color:#111;border-radius:14px;padding:7px 12px;font-size:15px;font-weight:600;max-width:86%;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.25);opacity:0;transition:opacity .25s}
 .say.on{opacity:1}
 .hint{position:absolute;left:50%;bottom:calc(var(--sb) + 84px);transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;border-radius:10px;padding:6px 10px;font-size:13px;white-space:nowrap;transition:opacity .4s}
 .hint.off{opacity:0}
@@ -78,5 +78,10 @@ button{font:inherit;cursor:pointer;border:0;touch-action:manipulation}
 .knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,122,0,.95);box-shadow:0 3px 8px rgba(0,0,0,.35)}
 .walkbtns{position:absolute;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 26px);pointer-events:auto}
 .sit{height:54px;padding:0 16px;border-radius:16px;background:var(--orange);color:#fff;font-weight:800;font-size:17px;box-shadow:0 4px 0 #b65400}
-.lookhint{position:absolute;left:50%;top:calc(var(--st) + 64px);transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;border-radius:10px;padding:5px 10px;font-size:12px;white-space:nowrap;transition:opacity .5s}
+.lookhint{position:absolute;left:50%;top:calc(var(--st) + 170px);transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;border-radius:10px;padding:5px 10px;font-size:12px;white-space:nowrap;transition:opacity .5s}
 .lookhint.off{opacity:0}
+.walkbtns{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.use{max-width:min(78vw,340px);min-height:54px;padding:8px 14px;border-radius:16px;background:#fff;color:#0b1f5c;font-weight:800;font-size:16px;box-shadow:0 4px 0 #9aa6c0,0 6px 14px rgba(0,0,0,.3);text-align:left;border:3px solid #2ab4ea;animation:pop .2s}
+.drop{height:44px;padding:0 14px;border-radius:14px;background:#0b1f5c;color:#fff;font-weight:700;font-size:15px;box-shadow:0 3px 0 #000}
+@keyframes pop{from{transform:scale(.9)}}
+.chip.inv{font-size:13px;font-weight:700;border-bottom-color:#2ab4ea}

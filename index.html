@@ -24,6 +24,7 @@
       <div class="chip"><span>🛒</span><b id="sItems">0</b><small>scanned</small></div>
       <div class="chip"><span>🙂</span><b id="sCust">0</b><small>served</small></div>
       <div class="chip spm"><span>⚡</span><b id="sSpm">–</b><small>scans/min</small></div>
+      <div class="chip inv hidden" id="invChip"></div>
     </div>
     <div class="right">
       <button id="bOpen" class="open">OPEN</button>
@@ -35,12 +36,12 @@
   <div class="bottom">
     <div class="stack"><button id="bWalk" class="round" aria-label="Get up and walk">🚶</button><button id="bView" class="round" aria-label="Change view">🎥</button></div>
     <button id="bTotal" class="total" disabled>TOTAL</button>
-    <button id="bVoid" class="round" aria-label="Void last item">↩︎</button>
+    <div class="stack"><button id="bTannoy" class="round" aria-label="Tannoy">📢</button><button id="bVoid" class="round" aria-label="Void last item">↩︎</button></div>
   </div>
   <div class="walkui">
     <div id="joy" class="joy"><div class="knob"></div></div>
-    <div class="walkbtns"><button id="bSit" class="sit">🪑 Back to till</button></div>
-    <div class="lookhint" id="lookHint">Stick: walk · drag the screen: look around</div>
+    <div class="walkbtns"><button id="bDrop" class="drop hidden">Let go</button><button id="bUse" class="use hidden">✋</button><button id="bSit" class="sit">🪑 Back to till</button></div>
+    <div class="lookhint" id="lookHint">Stick: walk · drag: look · tap ✋ to use things</div>
   </div>
 </div>
 
@@ -61,7 +62,7 @@
         <li>Loose fruit &amp; veg: pick the right item on the till.</li>
         <li>Press <b>TOTAL</b>, then take card or give the right change.</li>
         <li>Tap the green sign to <b>open/close</b> your till.</li>
-        <li>Press <b>🚶</b> to get up and explore the shop and car park, then <b>🪑 Back to till</b>.</li>
+        <li>Press <b>🚶</b> to get up and explore – shop, warehouse, staff room, office &amp; car park. Walk up to things and tap <b>✋</b> to use them. <b>🪑 Back to till</b> to sit down.</li>
       </ol>
     </div>
     <p class="best" id="best"></p>
