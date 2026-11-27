@@ -2030,7 +2030,7 @@ function updateOpeners(dt) {
   for (const op of openers) {
     const d = op.o;
     if (d.target && d.t > 0) { d.t -= dt; if (d.t <= 0 && !d.stay) d.target = 0; }
-    const prev = d.open; d.open = clamp(d.open + (d.target ? 3 : -2.2) * dt, 0, 1);
+    const prev = d.open; d.open = clamp(d.open + (d.target ? (d.sp || 3) : -(d.sp || 2.2)) * dt, 0, 1);
     if (d.open !== prev) op.apply(d.open);
   }
 }
@@ -2147,7 +2147,7 @@ function buildBackOfHouse() {
   shT.wrapT = THREE.RepeatWrapping; shT.repeat.set(1, 4);
   const shutter = new THREE.Mesh(new THREE.BoxGeometry(DOCK.w, DOCK.h, 0.08), new THREE.MeshLambertMaterial({ map: shT }));
   shutter.position.set(DOCK.x, DOCK.h / 2, STORE.z0 - 0.15); scene.add(shutter);
-  const dock = { open: 0, target: 0, t: 0, stay: true };
+  const dock = { open: 0, target: 0, t: 0, stay: true, sp: 0.3 }; world.dock = dock; world.dockShutter = shutter;
   openers.push({ o: dock, apply: k => { shutter.scale.y = 1 - k * 0.92; shutter.position.y = DOCK.h / 2 + k * DOCK.h * 0.46; } });
   colliders.push({ x0: DOCK.x - DOCK.w / 2, x1: DOCK.x + DOCK.w / 2, z0: STORE.z0 - 0.3, z1: STORE.z0, active: () => dock.open < 0.8 });
   const btn = new THREE.Group(); box(0.25, 0.4, 0.08, M(0xffc20e), 0, 0, 0, btn);
@@ -3372,7 +3372,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.0 · Bakery, Specialbuys, day/night, weather, shifts · 27 Nov 2026';
+const VERSION = 'v7.1 · Shutters, bakery, Specialbuys, day/night, weather · 27 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -3414,13 +3414,13 @@ function closeStore() {
     if (S.open) setOpen(false);
     for (const s of shoppers) { s.path = [V(s.mesh.position.x, 0, -6.8), V(-8.8, 0, -6.8), V(-8.8, 0, 3), V(-8.8, 0, 9)]; s.evac = true; }
     for (const st of stations) { if (st.cust) releaseCust(st); }
-    hemi.intensity = 1.1; world.strip.material.color.setHex(0x9a9a9a);
+    hemi.intensity = 1.1; world.strip.material.color.setHex(0x9a9a9a); if (X.ready6) setTimeout(() => setShutters(true), 4000);
     const bn = $('#banner'); bn.textContent = '🌙 Store closed for the night – 🧰 Controls → Open store'; bn.classList.remove('hidden');
     say('🌙 Doors locked – goodnight! Open again from 🧰 → Controls.', 4000); task('close');
   }, 12000);
 }
 function openStore() {
-  X.closed = false; X.doorMode = 'auto'; hemi.intensity = world.lightsOn ? 2.2 : 0.35; world.strip.material.color.setHex(0xffffff);
+  if (X.ready6) setShutters(false); X.closed = false; X.doorMode = 'auto'; hemi.intensity = world.lightsOn ? 2.2 : 0.35; world.strip.material.color.setHex(0xffffff);
   for (const s of shoppers) { s.evac = false; s.mesh.visible = true; s.path = []; s.mesh.position.set(pick(LANES), 0, rand(-25, -9)); }
   $('#banner').classList.add('hidden'); say('☀️ Good morning! The store is open – scan your staff card to open Till 3 🪪');
 }
@@ -4472,3 +4472,56 @@ $('#tabCtrl').addEventListener('click', e => { const b = e.target.closest('butto
 }
 buildBakery(); buildLeafletStands(); X.ready5 = true;
 Object.assign(window.__game, { SHIFT, startShift, endShift, BK, ovenUse, bayUse, openLeaflet, flipLeaflet, LF });
+
+// ===================== ROLLER SHUTTERS (entrance/exit + dock) =====================
+const SH = { list: [], k: 0, target: 0, rattleT: 0 };
+function ribTex() { return canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#a7aeb5'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { g.fillStyle = '#c3c9cf'; g.fillRect(0, y, w, 4); g.fillStyle = '#7f868d'; g.fillRect(0, y + 11, w, 4); g.fillStyle = '#6b7178'; g.fillRect(0, y + 15, w, 1); } g.fillStyle = 'rgba(0,0,0,0.15)'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 1, h); }); }
+function buildShutters() {
+  const g = new THREE.Group(), H = 2.62, Z = STORE.z1 + 0.24;
+  for (const D of [DOOR, DOOR2]) {
+    const W = D.w + 0.4;
+    const t = ribTex(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(W / 0.5, H / 0.25);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.04), new THREE.MeshLambertMaterial({ map: t })); m.position.set(D.x, H, Z); scene.add(m);
+    const bar = box(W, 0.06, 0.07, M(0x5a5f66), D.x, H, Z, scene);
+    box(W + 0.2, 0.36, 0.36, M(0x8d9399), D.x, H + 0.18, Z + 0.06, g); box(W + 0.22, 0.04, 0.38, M(0x6b7178), D.x, H + 0.37, Z + 0.06, g);
+    for (const sx of [-1, 1]) box(0.08, H, 0.1, M(0x6b7178), D.x + sx * (W / 2 + 0.04), H / 2, Z, g);
+    const sh = { m, bar, t, W, H, x: D.x, z: Z, rep: H / 0.25 };
+    SH.list.push(sh);
+    colliders.push({ x0: D.x - W / 2, x1: D.x + W / 2, z0: Z - 0.1, z1: Z + 0.1, active: () => SH.k > 0.55 });
+  }
+  // key switches by the doors (outside on the pier between the doors, and inside)
+  const ksT = canvasTex(64, 96, (c, w, h) => { c.fillStyle = '#d6dade'; c.fillRect(0, 0, w, h); c.fillStyle = '#222'; c.font = 'bold 11px Arial'; c.textAlign = 'center'; c.fillText('SHUTTER', w / 2, 14); c.fillStyle = '#1b5e20'; c.fillRect(10, 22, 18, 14); c.fillStyle = '#b71c1c'; c.fillRect(36, 22, 18, 14); c.fillStyle = '#fff'; c.font = 'bold 9px Arial'; c.fillText('UP', 19, 32); c.fillText('DN', 45, 32); c.fillStyle = '#ffc20e'; c.beginPath(); c.arc(w / 2, 62, 14, 0, 7); c.fill(); c.fillStyle = '#333'; c.fillRect(w / 2 - 2, 52, 4, 20); });
+  const ksm = new THREE.MeshLambertMaterial({ map: ksT });
+  for (const [x, z, ry] of [[-7.35, STORE.z1 + 0.32, 0], [-10.6, STORE.z1 - 0.18, Math.PI]]) {
+    const k = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.05), [M(0x8d9399), M(0x8d9399), M(0x8d9399), M(0x8d9399), ksm, ksm]); k.position.set(x, 1.35, z); k.rotation.y = ry; scene.add(k);
+    addI({ pos: V(x, 1.3, z + Math.cos(ry) * 0.6), r: 1.3, label: () => `🔑 Shutter key switch – ${SH.target ? 'RAISE' : 'LOWER'} the shutters`, use: () => setShutters(!SH.target) });
+  }
+  // dock: shutter box + guide rails
+  if (world.dockShutter) { const d = world.dockShutter.position; box(DOCK.w + 0.3, 0.45, 0.45, M(0x8d9399), DOCK.x, DOCK.h + 0.22, d.z + 0.05, g); for (const sx of [-1, 1]) box(0.1, DOCK.h, 0.14, M(0x6b7178), DOCK.x + sx * (DOCK.w / 2 + 0.05), DOCK.h / 2, d.z, g); }
+  scene.add(mergeGroup(g));
+  applyShutters();
+}
+function setShutters(down) {
+  SH.target = down ? 1 : 0; ac();
+  say(down ? '🔻 Shutters coming down…' : '🔺 Shutters going up…'); tone(down ? 300 : 420, 0.12, 'square', 0.04);
+  if (down && world.dock) world.dock.target = 0;
+  if (!down && !X.closed) setTimeout(() => { if (!SH.target) X.doorMode = 'auto'; }, 4500);
+}
+function applyShutters() {
+  for (const s of SH.list) { const h = Math.max(0.02, SH.k) * s.H; s.m.scale.y = h / s.H; s.m.position.y = s.H - h / 2; s.t.repeat.y = s.rep * (h / s.H); s.bar.position.y = s.H - h; s.m.visible = SH.k > 0.01; }
+}
+function updateShutters(dt) {
+  let moving = false;
+  if (Math.abs(SH.k - SH.target) > 0.001) { SH.k += clamp(SH.target - SH.k, -dt * 0.22, dt * 0.22); applyShutters(); moving = true; if (Math.abs(SH.k - SH.target) <= 0.001) { SH.k = SH.target; tone(120, 0.18, 'square', 0.05); say(SH.k ? '🔒 Shutters down' : '🔓 Shutters up'); } }
+  const dk = world.dock; if (dk) { const d = Math.abs((dk.open || 0) - (SH.lastDock ?? 0)); SH.lastDock = dk.open || 0; if (d > 0.0005) moving = true; }
+  if (moving && settings.sound) { SH.rattleT -= dt; if (SH.rattleT <= 0) { SH.rattleT = 0.055; const v = 0.012 + 0.03 * (settings.vol ?? 0.8); tone(rand(70, 150), 0.04, 'square', v); if (Math.random() < 0.3) tone(rand(900, 1400), 0.02, 'triangle', v * 0.4); } }
+  if (SH.k > 0.5 && X.doorMode !== 'locked') X.doorMode = 'locked';
+}
+{
+  const _x = extraCtrlRows; extraCtrlRows = row => row('🪟 Roller shutters', `<button data-c="shut">${SH.target ? 'RAISE' : 'LOWER'}</button>`) + row('🚚 Dock shutter', `<button data-c="dockshut">${world.dock && world.dock.target ? 'CLOSE' : 'OPEN'}</button>`) + _x(row);
+  $('#tabCtrl').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const c = b.dataset.c; if (c === 'shut') { setShutters(!SH.target); renderCtrl(); } if (c === 'dockshut' && world.dock) { world.dock.target = world.dock.target ? 0 : 1; world.dock.t = 999; renderCtrl(); } });
+  const _um = updateMore; updateMore = dt => { _um(dt); updateShutters(dt); };
+}
+buildShutters(); X.ready6 = true;
+Object.assign(window.__game, { SH, setShutters, applyShutters });
+Object.assign(window.__game, { world });
