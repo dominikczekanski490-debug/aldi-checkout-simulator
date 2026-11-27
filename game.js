@@ -12,6 +12,10 @@ if (settings.low === null) {
 const LOW = !!settings.low;
 const saveSettings = () => SS('settings', settings);
 const lifetime = Object.assign({ best: 0, served: 0, scanned: 0 }, LS('life') || {});
+// progress: coins, upgrades, daily tasks + runtime switches
+const X = Object.assign({ coins: 0, owned: {}, equip: { uniform: 'blue' }, day: '', prog: {}, claimed: {} }, LS('prog') || {});
+Object.assign(X, { ready: false, signedOn: true, qty: 1, beltOn: true, estop: false, doorMode: 'auto', music: false, xmasLights: true, ringing: false, lost: null });
+const saveProg = () => SS('prog', { coins: X.coins, owned: X.owned, equip: X.equip, day: X.day, prog: X.prog, claimed: X.claimed });
 
 // ---------- helpers ----------
 const $ = s => document.querySelector(s);
@@ -677,7 +681,7 @@ function tone(f, dur, type = 'square', vol = 0.12, delay = 0) {
   o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.02);
 }
 const sfx = {
-  beep: () => tone(2100, 0.09, 'square', 0.08),
+  beep: () => tone(2100, 0.09, 'square', 0.002 + 0.1 * (settings.vol ?? 0.8)),
   buzz: () => tone(140, 0.28, 'sawtooth', 0.12),
   ok: () => { tone(880, 0.1, 'sine', 0.2); tone(1320, 0.18, 'sine', 0.2, 0.1); },
   till: () => { tone(1568, 0.08, 'triangle', 0.15); tone(2093, 0.3, 'triangle', 0.15, 0.08); },
@@ -694,6 +698,7 @@ function canScan(it) {
   return true;
 }
 function doScan(it) {
+  if (!tillSignedOn()) { sfx.buzz(); say('Till is signed off – press SIGN ON on the keypad ⌨️'); returnToBelt(it); return; }
   const ok = canScan(it);
   if (ok !== true) {
     sfx.buzz(); vib(80);
@@ -705,6 +710,8 @@ function doScan(it) {
 }
 function finishScan(it, name, price) {
   const c = current();
+  const q = takeQty(); if (q > 1) { name = `${q} x ${name}`; price *= q; }
+  task('scan', q);
   sfx.beep(); vib(15);
   S.flash = 1;
   const t = now();
@@ -836,7 +843,7 @@ function completeSale(c) {
   const n = custCount(c);
   const secs = c.firstScan && c.lastScan ? (c.lastScan - c.firstScan) / 1000 : 0;
   const spm = n > 1 && secs > 0 ? Math.round((n - 1) / secs * 60) : 30;
-  S.stats.served++; lifetime.served++; S.lastSale = c.total$;
+  S.stats.served++; lifetime.served++; S.lastSale = c.total$; task('serve'); addCoins(2);
   if (spm > lifetime.best && n >= 3) lifetime.best = spm;
   SS('life', lifetime);
   const stars = spm >= 40 ? '⭐⭐⭐' : spm >= 22 ? '⭐⭐' : '⭐';
@@ -1438,6 +1445,7 @@ canvas.addEventListener('pointerdown', e => {
   if (S.mode === 'walk') { if (!look) { look = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: now() }; canvas.setPointerCapture(e.pointerId); } return; }
   setNDC(e);
   if (ray.intersectObject(mySign.panel, false).length) { setOpen(!S.open); return; }
+  if (world.estop && ray.intersectObject(world.estop, true).length) { toggleEstop(); return; }
   const cands = S.items.filter(i => i.state === 'belt' && !i.divider);
   const hits = ray.intersectObjects(cands.map(i => i.mesh.userData.hit), false);
   let it = hits.length ? cands.find(i => i.mesh.userData.hit === hits[0].object) : null;
@@ -1522,14 +1530,14 @@ function updateWalk(dt) {
   if (k.ArrowLeft) player.yaw += 1.8 * dt; if (k.ArrowRight) player.yaw -= 1.8 * dt;
   const mag = Math.min(1, Math.hypot(fx, sx));
   if (mag > 0.05) {
-    const sp = (k.ShiftLeft ? 4 : 2.4) * dt;
+    const sp = (k.ShiftLeft ? 4 : 2.4) * walkMul() * dt;
     const fwd = V(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), right = V(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
     const mv = fwd.multiplyScalar(fx).add(right.multiplyScalar(sx)); if (mv.length() > 1) mv.normalize();
     player.pos.addScaledVector(mv, sp);
     collide(player.pos);
   }
   const bob = mag > 0.05 ? Math.sin(now() / 140) * 0.025 : 0;
-  camera.position.set(player.pos.x, 1.62 + bob, player.pos.z);
+  camera.position.set(player.pos.x, 1.62 + bob + (inv.carry === 'scrubber' ? 0.4 : 0), player.pos.z);
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
 }
 
@@ -1538,6 +1546,7 @@ function updateDoors(dt) {
   const near = p => Math.hypot(p.x - DOOR.x, p.z - DOOR.z) < 3.2;
   let want = S.mode === 'walk' && near(player.pos);
   for (const c of S.customers.concat(S.leaving)) if (near(c.mesh.position)) want = true;
+  if (X.doorMode === 'open') want = true; if (X.doorMode === 'locked') want = false;
   const prev = doors.open;
   doors.open = clamp(doors.open + (want ? 1.6 : -1.0) * dt, 0, 1);
   if (prev === 0 && doors.open > 0 && S.mode === 'walk') sfx.door();
@@ -1578,6 +1587,7 @@ function update(dt) {
   updateShoppers(dt);
   updateDoors(dt);
   updateWorld(dt);
+  updateExtras(dt);
   if (!S.started || S.paused) return;
   if (S.mode === 'walk') updateWalk(dt);
 
@@ -1612,10 +1622,10 @@ function update(dt) {
   }
   if (S.mode === 'walk' && current()) { waitSayT -= dt; if (waitSayT <= 0) { waitSayT = 14; if (Math.hypot(player.pos.x, player.pos.z) < 12) say('Customer: ' + pick(WAIT_LINES)); } }
 
-  const bis = beltItems(); let moving = bis.length === 0, limit = BELT.zEnd;
+  const bis = beltItems(); const run = beltRunning(); let moving = run && bis.length === 0, limit = BELT.zEnd;
   for (const it of bis) {
     const maxZ = limit - it.depth / 2;
-    if (it.z < maxZ - 0.001) { it.z = Math.min(maxZ, it.z + 0.45 * dt); moving = true; }
+    if (run && it.z < maxZ - 0.001) { it.z = Math.min(maxZ, it.z + 0.45 * beltMul() * dt); moving = true; }
     it.mesh.position.set(it.x, BELT.y, it.z);
     limit = it.z - it.depth / 2 - 0.03;
   }
@@ -1672,7 +1682,7 @@ function makeGap(idx, silent) {
     label: () => g.filled ? null : inv.stock > 0 ? `Restock shelf gap (📦 ${inv.stock})` : 'Empty shelf gap – get stock from a roll cage',
     use: () => {
       if (inv.stock <= 0) { say('Get stock from the roll cages in the warehouse (through STAFF ONLY doors at the back) 📦'); return; }
-      inv.stock--; inv.cardboard++; inv.restocked++;
+      inv.stock--; inv.cardboard++; inv.restocked++; task('restock');
       bm.setMatrixAt(g.idx, g.m); bm.instanceMatrix.needsUpdate = true; g.filled = true;
       sfx.coin(); vib(15);
       const left = gaps.filter(x => !x.filled).length;
@@ -1689,8 +1699,9 @@ function addPickPoint(pos, cats, side) {
   const pool = cats.flatMap(c => BY_CAT[c] || []).filter(p => !p.loose);
   let def = pick(pool);
   addI({ pos, r: 1.3,
-    label: () => `Pick up ${def.name.replace(/ \S+$/, '')}`,
+    label: () => inv.carry === 'pricegun' ? 'Print a new price label 🔫' : `Pick up ${def.name.replace(/ \S+$/, '')}`,
     use: () => {
+      if (inv.carry === 'pricegun') return relabel(def);
       if (!containerOK()) return needContainer();
       addToBag(def); say(`🧺 ${def.name} – ${money(def.p)}`);
       const idx = nearestBoxIdx(pos.x, rand(0.3, 1.6), pos.z + rand(-0.6, 0.6), side);
@@ -1854,7 +1865,7 @@ function buildBackOfHouse() {
       for (let k = 0; k < 6; k++) tone(90 + k * 6, 0.25, 'sawtooth', 0.06, k * 0.25);
       tween(0.9, q => press.position.y = 2.2 - q * 1.4, () => tween(0.9, q => press.position.y = 0.8 + q * 1.4, () => {
         world.balerBusy = false;
-        if (had) { inv.bales++; const b = box(0.9, 0.7, 0.7, M(0xa47a4a), 1.3 - ((inv.bales - 1) % 4) * 1.0, 0.35 + Math.floor((inv.bales - 1) / 4) * 0.7, -41.4, scene); say(`Cardboard bale made! 🧱 (${inv.bales} total)`); }
+        if (had) { inv.bales++; task('bale'); const b = box(0.9, 0.7, 0.7, M(0xa47a4a), 1.3 - ((inv.bales - 1) % 4) * 1.0, 0.35 + Math.floor((inv.bales - 1) / 4) * 0.7, -41.4, scene); say(`Cardboard bale made! 🧱 (${inv.bales} total)`); }
         else say('The baler crunched… nothing. Restock shelves to get cardboard!');
       }));
     } });
@@ -1893,7 +1904,7 @@ function buildBackOfHouse() {
     if (world.boiling) return; world.boiling = true; kl.material.color.setHex(0x2196f3);
     for (let k = 0; k < 12; k++) tone(200 + k * 40, 0.25, 'sine', 0.025, k * 0.25);
     const puffs = setInterval(() => { const pf = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })); pf.position.set(5.32, 1.2, -30.4); scene.add(pf); tween(1.2, q => { pf.position.y = 1.2 + q * 0.5; pf.scale.setScalar(1 + q * 2); pf.material.opacity = 0.7 * (1 - q); }, () => scene.remove(pf)); }, 250);
-    setTimeout(() => { clearInterval(puffs); world.boiling = false; kl.material.color.setHex(0x333333); tone(1200, 0.2, 'triangle', 0.1); say('Click! Kettle boiled – cup of tea made ☕'); if (!world.mug) { world.mug = cyl(0.04, 0.035, 0.09, M(0x1f4fbf), 10, scene); world.mug.position.set(5.75, 0.985, -30.35); } }, 3200);
+    setTimeout(() => { clearInterval(puffs); world.boiling = false; kl.material.color.setHex(0x333333); tone(1200, 0.2, 'triangle', 0.1); task('kettle'); say('Click! Kettle boiled – cup of tea made ☕'); if (!world.mug) { world.mug = cyl(0.04, 0.035, 0.09, M(0x1f4fbf), 10, scene); world.mug.position.set(5.75, 0.985, -30.35); } }, 3200);
   } });
   const mw = box(0.5, 0.3, 0.38, M(0x37474f), 7.9, 1.09, -30.5, scene);
   const mwd = box(0.32, 0.22, 0.01, B(0x111111), 7.85, 1.09, -30.3, scene);
@@ -1924,7 +1935,7 @@ function buildBackOfHouse() {
   // toilet + sink
   box(0.4, 0.42, 0.6, M(0xffffff), 13.4, 0.21, -30.6, scene); box(0.42, 0.04, 0.55, M(0xffffff), 13.4, 0.44, -30.6, scene);
   box(0.45, 0.4, 0.18, M(0xffffff), 13.4, 0.75, -30.2, scene); addCol(13.4, -30.5, 0.5, 0.8);
-  addI({ pos: V(13.4, 0.8, -30.6), r: 1.6, label: () => 'Flush the toilet 🚽', use: () => { noise(1.6, 0.25); say('*FWOOSH* 🚽'); } });
+  addI({ pos: V(13.4, 0.8, -30.6), r: 1.6, label: () => 'Flush the toilet 🚽', use: () => { noise(1.6, 0.25); say('*FWOOSH* 🚽'); task('loo'); } });
   box(0.5, 0.15, 0.4, M(0xffffff), 12.1, 0.85, -30.25, scene); box(0.08, 0.8, 0.08, M(0xdddddd), 12.1, 0.4, -30.25, scene);
   const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.6), new THREE.MeshBasicMaterial({ color: 0xc9dbe6 })); mirror.position.set(12.1, 1.45, -30.09); scene.add(mirror);
   const water = cyl(0.012, 0.012, 0.25, new THREE.MeshBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.8 }), 6, scene); water.position.set(12.1, 1.05, -30.2); water.visible = false;
@@ -1940,7 +1951,7 @@ function buildBackOfHouse() {
   world.cctvCam = new THREE.PerspectiveCamera(70, RT[0] / RT[1], 0.1, 120);
   world.cctvViews = [['CAM 1 – TILLS', [-4, 3.8, 3.5], [0, 0.8, -2]], ['CAM 2 – AISLES', [-12, 3.8, -6.5], [2, 0.8, -22]], ['CAM 3 – FROZEN', [12.6, 3.8, -7], [10.5, 0.3, -26]], ['CAM 4 – CAR PARK', [-13, 6.5, 6], [6, 0, 24]], ['CAM 5 – WAREHOUSE', [3.5, 3.8, -30.6], [-10, 0.3, -40]], ['CAM 6 – STAFF ROOM', [13.5, 3.8, -30.4], [6, 0.5, -35]]];
   world.cctvIdx = 0; setCCTV(0);
-  addI({ pos: V(9, 1.1, -40.0), r: 1.6, label: () => `Switch CCTV camera (now ${world.cctvViews[world.cctvIdx][0]})`, use: () => { setCCTV((world.cctvIdx + 1) % world.cctvViews.length); tone(900, 0.05, 'square', 0.05); } });
+  addI({ pos: V(9, 1.1, -40.0), r: 1.6, label: () => `Switch CCTV camera (now ${world.cctvViews[world.cctvIdx][0]})`, use: () => { setCCTV((world.cctvIdx + 1) % world.cctvViews.length); task('cctv'); tone(900, 0.05, 'square', 0.05); } });
   box(0.5, 0.45, 0.5, M(0x1f4fbf), 9, 0.45, -39.7, scene);
   box(0.7, 0.9, 0.6, M(0x455a64), 13.4, 0.45, -41.4, scene); addCol(13.4, -41.4, 0.75, 0.65);
   addI({ pos: V(13.4, 0.8, -40.9), r: 1.2, label: () => 'Try the safe 🔐', use: () => { sfx.buzz(); say('🔐 Locked! Only the manager knows the code.'); } });
@@ -2000,6 +2011,7 @@ function takeCarry(kind, obj) {
 }
 function dropCarry() {
   const c = inv.carry; if (!c) return;
+  if (dropExtra(c)) { inv.carry = null; inv.carryObj = null; updateCarryUI(); return; }
   if (c === 'pallettruck' && inv.carryObj.userData.load) {
     const pl = inv.carryObj.userData.load; const wp = pl.g.getWorldPosition(new THREE.Vector3());
     scene.add(pl.g); pl.g.position.set(wp.x, 0, wp.z); pl.g.rotation.y = inv.carryObj.rotation.y; pl.held = false; pl.sync();
@@ -2013,7 +2025,7 @@ function updateCarryUI() {
   const b = $('#bDrop');
   if (!inv.carry) { b.classList.add('hidden'); return; }
   b.classList.remove('hidden');
-  b.textContent = inv.carry === 'basket' ? '🧺 Put basket back' : inv.carry === 'trolley' ? '🛒 Let go' : inv.carryObj.userData.load ? '⬇️ Lower pallet' : '🚜 Let go';
+  b.textContent = extraDropLabel() || (inv.carry === 'basket' ? '🧺 Put basket back' : inv.carry === 'trolley' ? '🛒 Let go' : inv.carryObj.userData.load ? '⬇️ Lower pallet' : '🚜 Let go');
 }
 function updateInvHUD() {
   const el = $('#invChip'); const parts = [];
@@ -2031,7 +2043,7 @@ function sitDown() {
   setMode('till'); say(inv.bag.length ? `Back at Till 3 💺 (your ${inv.bag.length} items are safe in your locker 😉)` : 'Back at Till 3 💺');
 }
 function tannoy() {
-  ac(); tone(659, 0.35, 'sine', 0.15); tone(523, 0.5, 'sine', 0.15, 0.38);
+  ac(); task('tannoy'); tone(659, 0.35, 'sine', 0.15); tone(523, 0.5, 'sine', 0.15, 0.38);
   const msg = 'Can another cashier come to the tills please.';
   try { if ('speechSynthesis' in window && settings.sound) { const u = new SpeechSynthesisUtterance(msg); u.lang = 'en-GB'; u.rate = 0.95; setTimeout(() => speechSynthesis.speak(u), 900); } } catch {}
   say('📢 “' + msg + '”', 3500);
@@ -2067,7 +2079,7 @@ function buildInteractables() {
   }
   // customers + shoppers: chat
   const custLines = ['Lovely weather for Christmas shopping!', 'Do you sell batteries?', 'Where are the mince pies? 🥧', 'This queue is moving fast!', 'Have you got any more Specialbuys?', 'My kids want everything in the middle aisle 😂', 'Is it true you scan really fast?'];
-  for (const sh of shoppers) addI({ posFn: () => sh.mesh.position, r: 1.8, label: () => 'Talk to shopper 💬', use: () => { sh.pause = 3; say('Shopper: ' + pick(custLines)); } });
+  for (const sh of shoppers) addI({ posFn: () => sh.mesh.position, r: 1.8, label: () => 'Talk to shopper 💬', use: () => { sh.pause = 3; if (lostCheck()) return; say('Shopper: ' + pick(custLines)); } });
   for (const k of [0, 1]) addI({ posFn: () => (S.customers[k] ? S.customers[k].mesh.position : V(999, 0, 999)), r: 1.8, label: () => S.customers[k] ? 'Talk to customer 💬' : null, use: () => say('Customer: ' + pick(world.lightsOn ? custLines.concat(WAIT_LINES) : ['Who turned the lights off?!', "I can't see a thing! 😱"])) });
 }
 
@@ -2142,4 +2154,509 @@ window.__game = { S, player, inv, gaps, interactables, useTarget, findTarget, ge
   teleport: (x, z, yaw = 0, pitch = 0) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; } };
 $('#bUse').onclick = () => useTarget();
 $('#bDrop').onclick = () => dropCarry();
-$('#bTannoy').onclick = () => tannoy();
+
+// =====================================================================
+// ---------- extras: tasks, coins, shop, till keypad & more ----------
+// =====================================================================
+function beltRunning() { return X.beltOn && !X.estop; }
+function beltMul() { return X.owned.belt && X.equip.belt !== false ? 1.6 : 1; }
+function walkMul() { return (inv.carry === 'scrubber' ? 1.5 : 1) * (X.owned.shoes && X.equip.shoes !== false ? 1.4 : 1); }
+function tillSignedOn() { return X.signedOn; }
+function takeQty() { const q = X.qty; X.qty = 1; return q; }
+
+// ---- daily tasks + coins ----
+const TASKS = [
+  ['serve', 'Serve 3 customers', 3, 20], ['scan', 'Scan 40 items', 40, 20], ['restock', 'Restock 5 shelf gaps', 5, 25],
+  ['spill', 'Clean up 2 spills', 2, 15], ['trolley', 'Return 3 trolleys to the shelter', 3, 20], ['label', 'Relabel 5 prices with the price gun', 5, 15],
+  ['temp', 'Check 2 freezer temperatures', 2, 10], ['phone', 'Answer the phone', 1, 10], ['lost', 'Return lost property to its owner', 1, 15],
+  ['bale', 'Make a cardboard bale', 1, 10], ['bag', 'Sell a carrier bag', 1, 5], ['scrub', 'Ride the floor scrubber', 1, 10],
+  ['kettle', 'Make a cup of tea', 1, 5], ['tannoy', 'Use the tannoy', 1, 5], ['cctv', 'Check the CCTV', 1, 5], ['loo', 'Flush the staff toilet', 1, 5],
+];
+function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+if (X.day !== today()) { X.day = today(); X.prog = {}; X.claimed = {}; if (!X.started) { X.started = 1; X.coins += 10; } saveProg(); }
+function addCoins(n) { X.coins += n; saveProg(); const el = $('#sCoins'); if (el) el.textContent = X.coins; }
+function task(id, n = 1) {
+  const t = TASKS.find(t => t[0] === id); if (!t) return;
+  X.prog[id] = Math.min(t[2], (X.prog[id] || 0) + n);
+  if (X.prog[id] >= t[2] && !X.claimed[id]) {
+    X.claimed[id] = 1; addCoins(t[3]);
+    setTimeout(() => { say(`✅ Task done: ${t[1]}  +${t[3]} 🪙`, 3000); tone(1046, 0.1, 'triangle', 0.12); tone(1318, 0.1, 'triangle', 0.12, 0.1); tone(1568, 0.2, 'triangle', 0.12, 0.2); }, 400);
+  }
+  saveProg();
+}
+function renderTasks() {
+  const done = TASKS.filter(t => X.claimed[t[0]]).length;
+  $('#tabTasks').innerHTML = `<div class="coinsTop">🪙 ${X.coins} coins · ${done}/${TASKS.length} done today</div>` + TASKS.map(([id, label, goal, rew]) => {
+    const p = X.prog[id] || 0, ok = !!X.claimed[id];
+    return `<div class="task ${ok ? 'done' : ''}"><span>${ok ? '✅' : '⬜'}</span><span class="t">${label} <small>(${p}/${goal})</small></span><span class="bar"><i style="width:${p / goal * 100}%"></i></span><span class="r">+${rew}🪙</span></div>`;
+  }).join('');
+}
+
+// ---- upgrades shop ----
+const UPGRADES = [
+  { id: 'u_blue', name: 'Blue uniform', sub: 'the classic', cost: 0, uniform: 0x1f3f9a },
+  { id: 'u_green', name: 'Green uniform', sub: 'whole team', cost: 30, uniform: 0x1b7a3a },
+  { id: 'u_red', name: 'Red uniform', sub: 'festive!', cost: 30, uniform: 0xb71c1c },
+  { id: 'u_purple', name: 'Purple uniform', sub: 'fancy', cost: 30, uniform: 0x6a1b9a },
+  { id: 'u_black', name: 'Black uniform', sub: 'ninja cashier', cost: 40, uniform: 0x222222 },
+  { id: 'hat', name: 'Santa hat 🎅', sub: 'see it in 🎥 view', cost: 25, toggle: true },
+  { id: 'belt', name: 'Turbo belt', sub: '+60% belt speed', cost: 60, toggle: true },
+  { id: 'zone', name: 'Big scan zone', sub: 'easier drag-scans', cost: 50, toggle: true },
+  { id: 'disco', name: 'Disco scanner', sub: 'rainbow scan lights', cost: 40, toggle: true },
+  { id: 'shoes', name: 'Turbo trainers', sub: 'walk 40% faster', cost: 40, toggle: true },
+];
+X.owned.u_blue = 1;
+function applyUpgrades() {
+  const u = UPGRADES.find(u => u.id === X.equip.uniform) || UPGRADES[0];
+  M(0x1f3f9a).color.setHex(u.uniform);
+  if (world.santa) world.santa.visible = !!(X.owned.hat && X.equip.hat !== false);
+  SCAN.r = X.owned.zone && X.equip.zone !== false ? 0.3 : 0.19;
+}
+function renderShop() {
+  $('#tabShop').innerHTML = `<div class="coinsTop">🪙 ${X.coins} coins</div>` + UPGRADES.map(u => {
+    const own = X.owned[u.id];
+    let btn;
+    if (!own) btn = `<button data-buy="${u.id}" ${X.coins < u.cost ? 'disabled' : ''}>🪙 ${u.cost}</button>`;
+    else if (u.uniform) btn = X.equip.uniform === u.id ? `<button class="eq" disabled>Wearing</button>` : `<button class="own" data-eq="${u.id}">Wear</button>`;
+    else btn = `<button class="${X.equip[u.id] === false ? 'own' : 'eq'}" data-tog="${u.id}">${X.equip[u.id] === false ? 'OFF' : 'ON'}</button>`;
+    return `<div class="shopItem"><span class="t">${u.name}<small>${u.sub}</small></span>${btn}</div>`;
+  }).join('') + '<p class="fine">Earn coins by doing the daily tasks ✅ and serving customers.</p>';
+}
+$('#tabShop').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.buy) { const u = UPGRADES.find(u => u.id === b.dataset.buy); if (X.coins < u.cost) return; X.coins -= u.cost; X.owned[u.id] = 1; if (u.uniform) X.equip.uniform = u.id; else X.equip[u.id] = true; sfx.till(); say(`Bought: ${u.name} 🎉`); }
+  if (b.dataset.eq) X.equip.uniform = b.dataset.eq;
+  if (b.dataset.tog) X.equip[b.dataset.tog] = X.equip[b.dataset.tog] === false;
+  saveProg(); applyUpgrades(); renderShop(); $('#sCoins').textContent = X.coins;
+});
+
+// ---- controls tab ----
+function renderCtrl() {
+  const row = (label, btn) => `<div class="ctrl"><span>${label}</span>${btn}</div>`;
+  $('#tabCtrl').innerHTML =
+    row('📻 Store radio', `<button data-c="music">${X.music ? 'ON' : 'OFF'}</button>`) +
+    row('🎄 Christmas lights', `<button data-c="xmas">${X.xmasLights ? 'ON' : 'OFF'}</button>`) +
+    row('💡 Store lights', `<button data-c="lights">${world.lightsOn ? 'ON' : 'OFF'}</button>`) +
+    row('🚪 Entrance doors', `<button data-c="doors">${X.doorMode.toUpperCase()}</button>`) +
+    row('🔊 Scanner volume', `<input type="range" min="0" max="100" value="${Math.round((settings.vol ?? 0.8) * 100)}" id="volR">`) +
+    row('🟢 Till 3', `<button data-c="till">${S.open ? 'OPEN' : 'CLOSED'}</button>`) +
+    row('🦶 Belt (foot pedal)', `<button data-c="pedal">${X.beltOn ? 'RUNNING' : 'STOPPED'}</button>`) +
+    row('⛔ Emergency stop', `<button data-c="estop">${X.estop ? 'RESET' : 'PRESS'}</button>`) +
+    row('🔔 Call supervisor', `<button data-c="bell">RING</button>`) +
+    row('📢 Tannoy', `<button data-c="tannoy">ANNOUNCE</button>`) +
+    row('⌨️ Till keypad', `<button data-c="keypad">OPEN</button>`);
+  $('#volR').oninput = e => { settings.vol = e.target.value / 100; saveSettings(); };
+  $('#volR').onchange = () => sfx.beep();
+}
+$('#tabCtrl').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; ac();
+  const c = b.dataset.c;
+  if (c === 'music') setMusic(!X.music);
+  if (c === 'xmas') setXmas(!X.xmasLights);
+  if (c === 'lights') setLights(!world.lightsOn);
+  if (c === 'doors') cycleDoors();
+  if (c === 'till') setOpen(!S.open);
+  if (c === 'pedal') togglePedal();
+  if (c === 'estop') toggleEstop();
+  if (c === 'bell') callSupervisor();
+  if (c === 'tannoy') tannoy();
+  if (c === 'keypad') { closeModal(); openKeypad(); return; }
+  renderCtrl();
+});
+function openTools(tab = 'tasks') {
+  renderTasks(); renderShop(); renderCtrl();
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  ['tasks', 'shop', 'ctrl'].forEach(t => $('#tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab));
+  openModal('tools');
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => openTools(b.dataset.tab));
+$('#bTools').onclick = () => { ac(); openTools(); };
+$('#toolsClose').onclick = () => closeModal();
+
+// ---- till keypad ----
+const PLU = { '4011': 'bananas', '4015': 'apples', '4093': 'onions', '4562': 'carrots', '4072': 'potatoes', '4053': 'lemons' };
+const kp = { buf: '' };
+function kpShow(t) { $('#kpDisp').textContent = t; }
+function openKeypad() { $('#keypad').classList.remove('hidden'); kpShow(X.signedOn ? 'TILL 3 READY' : 'SIGNED OFF – press SIGN ON'); updSignBtn(); }
+function updSignBtn() { const b = document.querySelector('[data-k="sign"]'); if (b) b.textContent = X.signedOn ? 'SIGN OFF' : 'SIGN ON'; }
+function addManualLine(name, price) {
+  const c = current();
+  if (!c || c.phase === 'paying' || c.phase === 'leaving' || c.phase === 'walkIn') { sfx.buzz(); kpShow('NO CUSTOMER AT TILL'); return false; }
+  if (!X.signedOn) { sfx.buzz(); kpShow('SIGNED OFF'); return false; }
+  const q = takeQty(); if (q > 1) { name = `${q} x ${name}`; price *= q; }
+  sfx.beep(); S.flash = 1; const t = now();
+  c.lines.push({ name, price }); if (!c.firstScan) c.firstScan = t; c.lastScan = t;
+  S.stats.scanned++; lifetime.scanned++; S.stats.scans.push(t); task('scan', q);
+  drawScreen(); updateHUD(); kpShow(`${name}  ${money(price)}`);
+  return true;
+}
+function frontItem() { return beltItems().find(i => !i.divider); }
+$('#keypad').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; ac();
+  const k = b.dataset.k; tone(1500, 0.03, 'square', 0.04);
+  if (/^\d+$/.test(k)) { kp.buf = (kp.buf + k).slice(0, 6); kpShow(kp.buf); return; }
+  const code = kp.buf; kp.buf = '';
+  switch (k) {
+    case 'clear': kpShow('CLEARED'); X.qty = 1; break;
+    case 'plu': case 'enter': {
+      const id = PLU[code];
+      if (!code) { kpShow('ENTER A CODE FIRST'); break; }
+      if (!id) { sfx.buzz(); kpShow(`UNKNOWN CODE ${code}`); break; }
+      const d = LOOSE.find(p => p.id === id); const kg = Math.round(rand(d.kg[0], d.kg[1]) * 1000) / 1000;
+      addManualLine(`${d.name} ${kg.toFixed(3)}kg (PLU ${code})`, Math.max(1, Math.round(kg * d.perKg)));
+      break;
+    }
+    case 'qty': { const n = parseInt(code, 10); if (!n || n < 2) { kpShow('TYPE A NUMBER, THEN QTY ×'); break; } X.qty = Math.min(n, 99); kpShow(`QTY ${X.qty} × – SCAN NEXT ITEM`); break; }
+    case 'price': {
+      const id = PLU[code];
+      if (id) { const d = LOOSE.find(p => p.id === id); kpShow(`${d.name}: ${money(d.perKg)}/kg`); break; }
+      const it = frontItem(); kpShow(it ? `${it.def.name}: ${it.def.loose ? money(it.def.perKg) + '/kg' : money(it.def.p)}` : 'NOTHING ON THE BELT');
+      break;
+    }
+    case 'nosale': kpShow('NO SALE – DRAWER OPEN 💷'); sfx.till(); noise(0.3, 0.1); break;
+    case 'refund':
+      if (!S.lastSale) { sfx.buzz(); kpShow('NO SALE TO REFUND'); break; }
+      kpShow('REFUND – NEEDS SUPERVISOR 🔔'); X.pendingRefund = S.lastSale; callSupervisor(); break;
+    case 'void': voidLast(); kpShow('VOID LAST ITEM'); break;
+    case 'sign': X.signedOn = !X.signedOn; updSignBtn(); kpShow(X.signedOn ? 'SIGNED ON – HELLO! 👋' : 'SIGNED OFF'); say(X.signedOn ? 'Signed on to Till 3' : 'Signed off – scanning is locked'); drawScreen(); break;
+    case 'total': pressTotal(); kpShow('TOTAL'); break;
+    case 'bag': if (addManualLine('Carrier bag', 10)) { task('bag'); say('Customer: “Yes please, a bag!” 🛍'); } break;
+    case 'round': {
+      const c = current(); if (!c || !c.lines.length) { sfx.buzz(); kpShow('NOTHING TO ROUND UP'); break; }
+      const r = (100 - (custTotal(c) % 100)) % 100; if (!r) { kpShow('ALREADY A ROUND POUND'); break; }
+      if (addManualLine('Charity round-up 💝', r)) say('Customer: “Happy to round up for charity!” 💝');
+      break;
+    }
+    case 'receipt': printReceipt(); break;
+  }
+});
+$('#kpClose').onclick = () => $('#keypad').classList.add('hidden');
+function printReceipt() {
+  kpShow(S.lastSale ? `RECEIPT PRINTED ${money(S.lastSale)} 🧾` : 'RECEIPT PRINTED 🧾'); noise(0.5, 0.08);
+  const r = box(0.06, 0.002, 0.12, M(0xffffff), 0.72, DESK_Y + 0.12, -0.22, scene);
+  tween(0.6, q => { r.scale.z = 1 + q * 2; r.position.y = DESK_Y + 0.12 + q * 0.05; }, () => setTimeout(() => scene.remove(r), 1500));
+}
+
+// ---- supervisor bell, pedal, e-stop ----
+function callSupervisor() {
+  if (X.bell) return; X.bell = true; ac();
+  for (let k = 0; k < 3; k++) tone(1800, 0.12, 'sine', 0.12, k * 0.35);
+  say('🔔 Till 3 light on – calling a supervisor…');
+  setTimeout(() => say('Sue: “On my way to Till 3!”'), 2200);
+  setTimeout(() => {
+    X.bell = false;
+    if (X.pendingRefund) { say(`Sue: “Refund approved ✔” (${money(X.pendingRefund)} back to the customer)`, 3000); kpShow(`REFUND APPROVED -${money(X.pendingRefund)}`); S.lastSale = 0; X.pendingRefund = 0; sfx.till(); }
+    else say('Sue: “All sorted – carry on scanning! 👍”');
+  }, 5000);
+}
+function togglePedal() { X.beltOn = !X.beltOn; $('#qPedal').classList.toggle('on', !X.beltOn); tone(X.beltOn ? 600 : 300, 0.08, 'square', 0.06); say(X.beltOn ? 'Belt running ▶' : 'Belt stopped with the foot pedal ⏸'); }
+function toggleEstop() {
+  X.estop = !X.estop; $('#qEstop').classList.toggle('on', X.estop);
+  const bn = $('#banner'); bn.textContent = '⛔ EMERGENCY STOP – press ⛔ again to reset'; bn.classList.toggle('hidden', !X.estop);
+  if (X.estop) { for (let k = 0; k < 4; k++) tone(k % 2 ? 700 : 500, 0.2, 'square', 0.08, k * 0.2); } else tone(900, 0.15, 'sine', 0.1);
+  if (world.estop) world.estop.userData.cap.position.y = X.estop ? 0.035 : 0.06;
+}
+$('#bMore').onclick = () => { $('#drawer').classList.toggle('hidden'); $('#bMore').textContent = $('#drawer').classList.contains('hidden') ? '➕' : '✖'; };
+$('#drawer').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; ac();
+  const q = b.dataset.q;
+  if (q === 'keypad') openKeypad(); if (q === 'bell') callSupervisor(); if (q === 'tannoy') tannoy(); if (q === 'pedal') togglePedal(); if (q === 'estop') toggleEstop();
+});
+
+// ---------- music (store radio) ----------
+const TUNE = [64, 64, 64, 0, 64, 64, 64, 0, 64, 67, 60, 62, 64, 0, 0, 0, 65, 65, 65, 65, 65, 64, 64, 64, 64, 62, 62, 64, 62, 0, 67, 0];
+let musicTimer = null, musicStep = 0;
+function setMusic(on) {
+  X.music = on; clearInterval(musicTimer); musicTimer = null;
+  if (on) {
+    ac();
+    musicTimer = setInterval(() => {
+      if (document.hidden) return;
+      const n = TUNE[musicStep % TUNE.length], v = 0.03 * (settings.vol ?? 0.8);
+      if (n) tone(440 * Math.pow(2, (n - 69) / 12), 0.2, 'triangle', v);
+      if (musicStep % 4 === 0) tone(440 * Math.pow(2, ([48, 53, 55, 48][(musicStep >> 3) % 4] - 69) / 12), 0.3, 'sine', v * 1.4);
+      musicStep++;
+    }, 210);
+    say('📻 Store radio on – festive tunes!');
+  } else say('📻 Store radio off');
+}
+
+// ---------- Christmas lights ----------
+function setXmas(on) {
+  X.xmasLights = on; if (world.xmas) world.xmas.visible = on;
+  tone(on ? 1000 : 350, 0.06, 'square', 0.06); say(on ? '🎄 Christmas lights on!' : 'Christmas lights off');
+}
+function cycleDoors() {
+  X.doorMode = { auto: 'open', open: 'locked', locked: 'auto' }[X.doorMode];
+  tone(700, 0.06, 'square', 0.07);
+  say({ auto: '🚪 Doors on AUTO (sensor)', open: '🚪 Doors held OPEN', locked: '🔒 Doors LOCKED – nobody in or out!' }[X.doorMode]);
+}
+
+// ---------- carried tools (price gun, mop, box, scrubber) ----------
+function camTool(kind) {
+  const g = new THREE.Group();
+  if (kind === 'pricegun') {
+    box(0.07, 0.09, 0.2, M(0xffc20e), 0, 0, 0, g); box(0.05, 0.14, 0.05, M(0x333333), 0, -0.09, 0.06, g);
+    box(0.06, 0.03, 0.06, B(0xfff59d), 0, 0.03, -0.11, g);
+    g.position.set(0.25, -0.3, -0.5); g.rotation.set(0.15, -0.2, 0);
+  } else if (kind === 'mop') {
+    const st = cyl(0.015, 0.015, 1.3, M(0x1e88e5), 6, g); st.position.y = 0.4;
+    box(0.35, 0.06, 0.1, M(0xeeeeee), 0, -0.25, 0, g);
+    g.position.set(0.3, -0.5, -0.75); g.rotation.set(-0.6, 0, -0.3);
+  }
+  camera.add(g); return g;
+}
+function dropExtra(c) {
+  const o = inv.carryObj;
+  if (c === 'pricegun' || c === 'mop') {
+    camera.remove(o);
+    const home = c === 'pricegun' ? world.gunHome : world.mopHome; home.visible = true;
+    say(c === 'pricegun' ? 'Price gun put back 🔫' : 'Mop back in the bucket 🪣'); return true;
+  }
+  if (c === 'box') {
+    camera.remove(o); scene.add(o);
+    o.position.set(player.pos.x - Math.sin(player.yaw) * 0.8, 0.2, player.pos.z - Math.cos(player.yaw) * 0.8);
+    o.rotation.set(0, player.yaw + o.userData.rot, 0); tone(120, 0.15, 'sine', 0.1); say('Box put down 📦'); return true;
+  }
+  if (c === 'scrubber') { say('Got off the scrubber 🧽'); tone(200, 0.3, 'sawtooth', 0.04); return true; }
+  if (c === 'trolley') {
+    const d = Math.hypot(o.position.x + 17.5, o.position.z - 10);
+    if (d < 4 && !o.userData.returned) {
+      o.userData.returned = true; const n = world.returned = (world.returned || 0) + 1;
+      o.position.set(-17.5 + 1.5 - (n % 8) * 0.42, 0, 10.9); o.rotation.y = Math.PI / 2;
+      sfx.coin(); task('trolley'); say('Trolley returned to the shelter 🛒✔'); return true;
+    }
+    if (!o.userData.returned && o.position.z > 5.5) say('Push it into the trolley shelter by the car park 🛒');
+    return false;
+  }
+  return false;
+}
+function extraDropLabel() {
+  return { pricegun: '🔫 Put price gun back', mop: '🧽 Put mop back', box: '📦 Put box down', scrubber: '🧽 Get off scrubber' }[inv.carry] || null;
+}
+function relabel(def) {
+  tone(2400, 0.04, 'square', 0.06); tone(2400, 0.04, 'square', 0.06, 0.08); noise(0.12, 0.05);
+  say(`🔫 New label: ${def.name} – ${def.loose ? money(def.perKg) + '/kg' : money(def.p)}`); task('label');
+}
+const LOST = ['a blue umbrella ☂️', 'a set of car keys 🔑', 'a teddy bear 🧸', 'a pair of glasses 👓', 'a scarf 🧣', 'a phone 📱', 'a woolly hat 🧢'];
+function lostCheck() {
+  if (!X.lost) return false;
+  if (Math.random() < 0.4) { say(`Shopper: “That's my ${X.lost.replace(/^an? /, '')}! Thank you so much!” 😊`, 3000); X.lost = null; sfx.coin(); task('lost'); }
+  else say(`Shopper: “Not mine, sorry – maybe ask someone else?”`);
+  return true;
+}
+
+// ---------- build the extra props ----------
+function buildExtras() {
+  const vol = LOW ? 0.9 : 0.5;
+  // santa hat on the cashier (shop upgrade)
+  const hat = new THREE.Group();
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 10), M(0xd32f2f)); cone.position.y = 0.12; cone.rotation.z = -0.3; hat.add(cone);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.03, 6, 14), M(0xffffff)); rim.rotation.x = Math.PI / 2; hat.add(rim);
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), M(0xffffff)); pom.position.set(0.08, 0.23, 0); hat.add(pom);
+  hat.position.set(0, 1.36, -0.02); cashierMesh.userData.body.add(hat); world.santa = hat;
+
+  // belt emergency stop button on the desk
+  const es = new THREE.Group(); box(0.08, 0.04, 0.08, M(0xffc20e), 0, 0.02, 0, es);
+  const cap = cyl(0.03, 0.03, 0.03, M(0xd50000), 12, es); cap.position.y = 0.06; es.userData.cap = cap;
+  es.position.set(-0.74, DESK_Y, -0.98); scene.add(es); world.estop = es;
+  // till help light on our sign pole
+  world.tillLight = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), B(0x553300)); world.tillLight.position.set(BELT.x, 2.62, -2.3); scene.add(world.tillLight);
+
+  // ---- customer service desk (front right) ----
+  const CX = 10.6, CZ = 3.1;
+  box(2.6, 1.0, 0.75, M(0xd7dbe0), CX, 0.5, CZ, scene); box(2.62, 0.05, 0.8, M(0x2f3338), CX, 1.02, CZ, scene);
+  box(2.62, 0.18, 0.01, M(0x1f3f9b), CX, 0.75, CZ - 0.38, scene); addCol(CX, CZ, 2.7, 0.85);
+  hang(textPanel(2.4, 0.45, 'CUSTOMER SERVICE', { bg: '#1f3f9a', px: 0.55 }), CX, 2.9, CZ - 0.2);
+  // phone
+  const ph = new THREE.Group(); box(0.22, 0.06, 0.16, M(0x222222), 0, 0, 0, ph); world.handset = box(0.24, 0.04, 0.06, M(0x333333), 0, 0.05, -0.03, ph);
+  ph.position.set(CX - 0.9, 1.07, CZ); scene.add(ph); world.phone = ph;
+  X.ringT = rand(30, 60); X.ringFor = 0;
+  addI({ pos: V(CX - 0.9, 1, CZ - 0.5), r: 1.4, prio: () => X.ringing ? 2 : 0, label: () => X.ringing ? 'Answer the phone ☎️' : 'Pick up the phone ☎️', use: answerPhone });
+  // lost property box
+  const lp = box(0.5, 0.35, 0.4, M(0xb58a55), CX + 0.9, 1.22, CZ + 0.05, scene);
+  const lpl = textPanel(0.46, 0.12, 'LOST PROPERTY', { bg: '#fff', fg: '#222' }, 256); lpl.position.set(CX + 0.9, 1.25, CZ - 0.155); lpl.rotation.y = Math.PI; scene.add(lpl);
+  addI({ pos: V(CX + 0.9, 1, CZ - 0.5), r: 1.4, label: () => X.lost ? `Holding ${X.lost} – talk to shoppers to find the owner` : 'Check the lost property box 📦', use: () => {
+    if (X.lost) return say(`Ask shoppers if ${X.lost} is theirs!`);
+    X.lost = pick(LOST); noise(0.3, 0.05); say(`📦 Found ${X.lost}. Talk to shoppers to find who lost it!`, 3200);
+  } });
+  // price gun
+  const gun = new THREE.Group(); box(0.07, 0.09, 0.2, M(0xffc20e), 0, 0, 0, gun); box(0.05, 0.12, 0.05, M(0x333333), 0, -0.07, 0.06, gun);
+  gun.position.set(CX, 1.13, CZ); gun.rotation.y = 0.6; scene.add(gun); world.gunHome = gun;
+  addI({ pos: V(CX, 1, CZ - 0.5), r: 1.3, label: () => inv.carry === 'pricegun' ? 'Put the price gun back' : inv.carry ? null : 'Take the price gun 🔫', use: () => {
+    if (inv.carry === 'pricegun') return dropCarry();
+    gun.visible = false; takeCarry('pricegun', camTool('pricegun')); say('🔫 Price gun! Tap shelf products to print new labels');
+  } });
+  // mop + bucket
+  const mop = new THREE.Group(); const bk = cyl(0.2, 0.17, 0.3, M(0xffc20e), 12, mop); bk.position.y = 0.15;
+  const st = cyl(0.015, 0.015, 1.3, M(0x1e88e5), 6, mop); st.position.set(0, 0.75, 0); st.rotation.z = 0.15;
+  mop.position.set(12.9, 0, 3.9); scene.add(mop); world.mopHome = mop; addCol(12.9, 3.9, 0.45, 0.45);
+  addI({ pos: V(12.9, 0.6, 3.9), r: 1.4, label: () => inv.carry === 'mop' ? 'Put the mop back' : inv.carry ? null : 'Take the mop & bucket 🧽', use: () => {
+    if (inv.carry === 'mop') return dropCarry();
+    mop.visible = false; takeCarry('mop', camTool('mop')); say('🧽 Mop in hand – find the spills (look for the yellow signs)');
+  } });
+
+  // ---- ride-on floor scrubber ----
+  const sc = new THREE.Group();
+  box(0.75, 0.6, 1.1, M(0xffc20e), 0, 0.42, 0, sc); box(0.77, 0.12, 1.12, M(0x333333), 0, 0.1, 0, sc);
+  box(0.4, 0.1, 0.35, M(0x222222), 0, 0.78, 0.25, sc); box(0.4, 0.35, 0.06, M(0x222222), 0, 0.95, 0.42, sc);
+  const sw = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.02, 6, 14), M(0x222222)); sw.position.set(0, 1.05, -0.3); sw.rotation.x = -1.0; sc.add(sw);
+  const brush = cyl(0.3, 0.3, 0.06, M(0x1565c0), 14, sc); brush.position.set(0, 0.05, -0.4); sc.userData.brush = brush;
+  sc.position.set(12.0, 0, -3.2); scene.add(sc); world.scrubber = sc;
+  addI({ posFn: () => sc.position, r: 1.6, label: () => inv.carry === 'scrubber' ? null : inv.carry ? null : 'Ride the floor scrubber 🧽', use: () => { takeCarry('scrubber', sc); task('scrub'); say('🧽 Vroom! Drive over spills to clean them (you move faster too)'); } });
+
+  // ---- spills ----
+  world.spills = []; X.spillT = 8;
+  // ---- freezer temperature panels ----
+  const tempPanel = (x, y, z, ry, label) => {
+    const t = { val: -18 - Math.floor(Math.random() * 4), canvas: null };
+    const tex = canvasTex(160, 72, (g, w, h) => { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); g.fillStyle = '#4cff6a'; g.font = 'bold 44px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.val + '°C', w / 2, h / 2 + 2); });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.135), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m);
+    addI({ pos: V(x + Math.sin(ry) * 0.7, y, z + Math.cos(ry) * 0.7), r: 1.5, label: () => `Check ${label} temperature 🌡`, use: () => {
+      t.val = -17 - Math.floor(Math.random() * 6); const g = tex.image.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, 160, 72); g.fillStyle = '#4cff6a'; g.font = 'bold 44px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.val + '°C', 80, 38); tex.needsUpdate = true;
+      tone(1200, 0.05, 'square', 0.05); say(`🌡 ${label}: ${t.val}°C – all good, logged ✔ (must be -18°C or colder)`.replace('all good', t.val > -18 ? 'a bit warm!' : 'all good')); task('temp');
+    } });
+  };
+  for (const z of [-11, -17.5, -24]) tempPanel(13.03, 2.12, z, -Math.PI / 2, 'freezer');
+  tempPanel(10.4, 0.6, -8.99, 0, 'chest freezer');
+
+  // ---- Christmas lights: garlands across the store ----
+  const pts = [];
+  for (const z of [-3.5, -9, -15, -21, -27]) for (let x = -13.5; x <= 13.5; x += vol) pts.push([x, 3.75 - 0.35 * Math.cos((x / 13.5) * Math.PI / 2) ** 0 * (1 - Math.pow(((x % 4.5) + 4.5) % 4.5 / 2.25 - 1, 2)), z]);
+  const XC = [0xff1744, 0x00e676, 0xffea00, 0x2979ff, 0xff9100, 0xffffff];
+  const lm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), pts.length);
+  pts.forEach(([x, y, z], i) => { mtx.makeTranslation(x, y, z); lm.setMatrixAt(i, mtx); lm.setColorAt(i, tmpC.setHex(XC[i % XC.length])); });
+  lm.userData.n = pts.length; scene.add(lm);
+  const xs = new THREE.Group(); xs.add(lm); scene.add(xs); world.xmas = xs; world.xmasM = lm; X.twinkle = 0;
+  const swb = box(0.14, 0.2, 0.04, M(0xffffff), 13.9, 1.4, 1.0, scene); swb.rotation.y = -Math.PI / 2;
+  const swl = textPanel(0.3, 0.08, '🎄 XMAS LIGHTS', { bg: '#0d6b3a' }, 256); swl.position.set(13.88, 1.62, 1.0); swl.rotation.y = -Math.PI / 2; scene.add(swl);
+  addI({ pos: V(13.2, 1.4, 1.0), r: 1.3, label: () => X.xmasLights ? 'Switch Christmas lights off 🎄' : 'Switch Christmas lights on 🎄', use: () => setXmas(!X.xmasLights) });
+
+  // ---- door manual override panel (inside, by the entrance) ----
+  const dp = textPanel(0.3, 0.4, 'DOORS', { bg: '#37474f', sub: 'AUTO/OPEN/LOCK', px: 0.5 }, 256); dp.position.set(-10.6, 1.4, 4.93); dp.rotation.y = Math.PI; scene.add(dp);
+  addI({ pos: V(-10.6, 1.4, 4.2), r: 1.4, label: () => `Door override: ${X.doorMode.toUpperCase()} → ${{ auto: 'OPEN', open: 'LOCKED', locked: 'AUTO' }[X.doorMode]}`, use: cycleDoors });
+
+  // ---- store radio (on the customer service desk) ----
+  const rad = new THREE.Group(); box(0.3, 0.16, 0.1, M(0xb71c1c), 0, 0, 0, rad); const spk = cyl(0.05, 0.05, 0.01, M(0x222222), 12, rad); spk.rotation.x = Math.PI / 2; spk.position.set(-0.07, 0, -0.055);
+  rad.position.set(CX + 0.35, 1.13, CZ + 0.15); scene.add(rad); world.radio = rad;
+  addI({ pos: V(CX + 0.35, 1, CZ - 0.5), r: 1.2, label: () => X.music ? 'Turn the store radio off 📻' : 'Turn the store radio on 📻', use: () => setMusic(!X.music) });
+
+  // ---- cardboard boxes in the warehouse ----
+  const cbT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#b58a55'; g.fillRect(0, 0, w, h); g.fillStyle = '#c9a26f'; g.fillRect(0, h * 0.42, w, h * 0.16); g.fillStyle = '#5d4037'; g.font = 'bold 22px sans-serif'; g.fillText('THIS WAY UP ↑', 6, 26); });
+  const cbM = new THREE.MeshLambertMaterial({ map: cbT });
+  for (const [x, z] of [[-3, -37.6], [-3, -38.4], [-2.2, -38]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.45), cbM); b.position.set(x, 0.2, z); b.castShadow = !LOW; b.userData.rot = 0; scene.add(b);
+    addI({ posFn: () => b.position, r: 1.3, label: () => inv.carry ? null : 'Lift the cardboard box 📦', use: () => {
+      scene.remove(b); camera.add(b); b.position.set(0, -0.45, -0.85); b.rotation.set(0, b.userData.rot, 0); takeCarry('box', b); say('📦 Lifted! Use ✋ to rotate it, ⬇️ to put it down');
+    } });
+  }
+  addI({ posFn: () => player.pos, r: 1, prio: 3, label: () => inv.carry === 'box' ? 'Rotate the box 🔄' : null, use: () => {
+    const b = inv.carryObj; const r0 = b.userData.rot; b.userData.rot += Math.PI / 2; tween(0.25, k => b.rotation.y = lerp(r0, b.userData.rot, k)); tone(300, 0.05, 'sine', 0.06);
+  } });
+
+  // ---- car park barrier + arriving car ----
+  const BX = 26.0, BZ = 38;
+  box(0.3, 1.1, 0.3, M(0xffc20e), BX, 0.55, BZ, scene); addCol(BX, BZ, 0.35, 0.35);
+  const armT = canvasTex(256, 16, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#d50000' : '#ffffff'; g.fillRect(i * 32, 0, 32, h); } });
+  const arm = new THREE.Group(); const armM = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.1, 0.08), new THREE.MeshLambertMaterial({ map: armT })); armM.position.x = 2.1; arm.add(armM);
+  arm.position.set(BX + 0.15, 1.0, BZ); scene.add(arm); world.barrier = { arm, open: 0, want: false, closeT: 0 };
+  const btn = new THREE.Group(); box(0.12, 1.1, 0.12, M(0x555555), 0, 0.55, 0, btn); box(0.2, 0.2, 0.1, M(0x37474f), 0, 1.15, 0, btn); box(0.08, 0.08, 0.03, B(0x00e676), 0, 1.15, -0.06, btn);
+  btn.position.set(BX - 1.0, 0, BZ - 0.8); scene.add(btn);
+  addI({ pos: V(BX - 1.0, 1, BZ - 0.8), r: 1.6, label: () => world.barrier.want ? 'Lower the car park barrier' : 'Raise the car park barrier 🚧', use: () => { world.barrier.want = !world.barrier.want; world.barrier.closeT = 12; tone(800, 0.1, 'square', 0.06); say(world.barrier.want ? '🚧 Barrier going up – cars can come in' : '🚧 Barrier lowered'); } });
+  const car = buildCar(pick([0x1565c0, 0xc62828, 0x2e7d32, 0xeeeeee, 0x37474f])); car.position.set(BX + 2, 0, 80); car.rotation.y = Math.PI; scene.add(car);
+  world.arrive = { car, st: 'in', wait: 0, honkT: 0 };
+
+  // ---- stray trolleys in the car park ----
+  for (const t of world.trolleys) if (Math.hypot(t.position.x + 17.5, t.position.z - 10) < 4) t.userData.returned = true;
+  for (const [x, z, r] of LOW ? [[-8, 19.5, 0.5], [10, 20.5, 2]] : [[-8, 19.5, 0.5], [10, 20.5, 2], [20, 19.0, -1], [-22, 21.0, 2.6]]) {
+    const t = buildTrolley(); t.position.set(x, 0, z); t.rotation.y = r; scene.add(t); world.trolleys.push(t);
+    addI({ posFn: () => t.position, r: 1.4, label: () => inv.carry ? null : 'Collect this stray trolley 🛒', use: () => takeCarry('trolley', t) });
+  }
+}
+
+function answerPhone() {
+  if (!X.ringing) { tone(425, 0.6, 'sine', 0.05); say('☎️ Just the dial tone…'); return; }
+  X.ringing = false; X.ringT = rand(60, 110);
+  if (world.handset) world.handset.position.y = 0.12;
+  setTimeout(() => world.handset && (world.handset.position.y = 0.05), 4000);
+  say('☎️ ' + pick(['Manager: “Hi, it\'s Sandra. Is Till 3 keeping the queue down? Great work!”', 'Customer: “Do you have any of the Specialbuy air fryers left?” – “Yes, aisle 5!”', 'Head office: “Reminder – price changes go live tomorrow.”', 'Delivery driver: “Running 10 minutes late, sorry!”', 'Customer: “What time do you close?” – “10pm tonight!”']), 4500);
+  task('phone'); sfx.coin();
+}
+function spawnSpill() {
+  if (!world.spills || world.spills.filter(s => !s.done).length >= 3) return;
+  const lanes = [-6, -2.2, 2, 6, 9.0];
+  const x = pick(lanes) + rand(-0.4, 0.4), z = rand(-24, -7);
+  const g = new THREE.Group();
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.5, 16), new THREE.MeshBasicMaterial({ color: pick([0xbfe3ff, 0xfff1a8, 0xffd0d8]), transparent: true, opacity: 0.75, depthWrite: false }));
+  puddle.rotation.x = -Math.PI / 2; puddle.position.y = 0.006; g.add(puddle);
+  const sign = new THREE.Group(); const sm = M(0xffd600);
+  const a = box(0.32, 0.6, 0.02, sm, 0, 0.3, 0.1, sign); a.rotation.x = 0.25; const b2 = box(0.32, 0.6, 0.02, sm, 0, 0.3, -0.1, sign); b2.rotation.x = -0.25;
+  const wl = textPanel(0.26, 0.12, 'WET FLOOR', { bg: '#ffd600', fg: '#111' }, 256); wl.position.set(0, 0.42, 0.18); wl.rotation.x = 0.25; sign.add(wl);
+  sign.position.set(0.55, 0, 0.3); g.add(sign);
+  g.position.set(x, 0, z); scene.add(g);
+  const sp = { g, puddle, done: false };
+  world.spills.push(sp);
+  addI({ pos: V(x, 0.5, z), r: 1.6, prio: 1, label: () => sp.done ? null : inv.carry === 'mop' ? 'Mop up the spill 🧽' : inv.carry === 'scrubber' ? null : 'Spill! Get the mop from by Customer Service 🧽', use: () => {
+    if (inv.carry !== 'mop') return say('🧽 You need the mop (front right, next to Customer Service) or the floor scrubber');
+    cleanSpill(sp);
+  } });
+  if (S.mode === 'walk') say('🫗 Uh-oh, a spill in the aisles! Grab the mop 🧽');
+}
+function cleanSpill(sp) {
+  if (sp.done) return; sp.done = true; noise(0.6, 0.06);
+  tween(0.8, k => { sp.puddle.material.opacity = 0.75 * (1 - k); sp.g.scale.setScalar(1 - k * 0.3); }, () => scene.remove(sp.g));
+  task('spill'); say('✨ Spill cleaned up!');
+}
+
+function updateExtras(dt) {
+  if (!X.ready) return;
+  const t = now() / 1000;
+  // till help light
+  if (world.tillLight) world.tillLight.material.color.setHex(X.bell ? (Math.floor(t * 4) % 2 ? 0xffb300 : 0x553300) : X.estop ? 0xd50000 : 0x553300);
+  // disco scanner upgrade
+  if (X.owned.disco && X.equip.disco !== false) scanLines.material.color.setHSL((t * 0.5) % 1, 1, 0.6); else scanLines.material.color.setHex(0xffffff);
+  // Christmas light twinkle
+  if (world.xmas && X.xmasLights) {
+    X.twinkle -= dt;
+    if (X.twinkle <= 0) { X.twinkle = LOW ? 1.2 : 0.4; const m = world.xmasM, n = m.userData.n; const XC = [0xff1744, 0x00e676, 0xffea00, 0x2979ff, 0xff9100, 0xffffff, 0x333333]; for (let i = 0; i < n; i += 1 + Math.floor(Math.random() * 3)) m.setColorAt(i, tmpC.setHex(pick(XC))); m.instanceColor.needsUpdate = true; }
+  }
+  // phone
+  if (world.phone) {
+    if (!X.ringing) { X.ringT -= dt; if (X.ringT <= 0) { X.ringing = true; X.ringFor = 0; X.ringBeep = 0; if (S.mode === 'walk') say('☎️ The phone is ringing at Customer Service!'); } }
+    else {
+      X.ringFor += dt; X.ringBeep -= dt;
+      if (X.ringBeep <= 0) { X.ringBeep = 2.4; const d = S.mode === 'walk' ? Math.hypot(player.pos.x - 9.7, player.pos.z - 3.1) : 11; const v = clamp(0.1 - d * 0.004, 0.015, 0.1); tone(1300, 0.35, 'sine', v); tone(1100, 0.35, 'sine', v, 0.4); }
+      world.phone.rotation.z = Math.sin(t * 40) * 0.04;
+      if (X.ringFor > 25) { X.ringing = false; X.ringT = rand(50, 90); world.phone.rotation.z = 0; if (S.mode === 'walk') say('☎️ Missed call…'); }
+    }
+  }
+  // spills
+  if (world.spills) { X.spillT -= dt; if (X.spillT <= 0) { X.spillT = rand(40, 75); spawnSpill(); } }
+  // barrier + arriving car
+  const br = world.barrier;
+  if (br) {
+    if (br.want) { br.closeT -= dt; if (br.closeT <= 0 && world.arrive.st !== 'pass') br.want = false; }
+    br.open = clamp(br.open + (br.want ? dt : -dt) * 1.2, 0, 1); br.arm.rotation.z = br.open * 1.45;
+    const a = world.arrive, c = a.car, sp = 6 * dt;
+    if (a.st === 'in') { c.position.z -= sp; if (c.position.z <= 40.6) { a.st = 'wait'; a.honkT = 4; } }
+    else if (a.st === 'wait') {
+      if (br.open > 0.9) a.st = 'pass';
+      else { a.honkT -= dt; if (a.honkT <= 0) { a.honkT = 6; if (S.mode === 'walk' && Math.hypot(player.pos.x - 26, player.pos.z - 38) < 30) { tone(380, 0.3, 'square', 0.05); tone(470, 0.3, 'square', 0.05); say('🚗 Beep beep! A car is waiting at the barrier'); } } }
+    } else if (a.st === 'pass') { c.position.z -= sp; if (c.position.z <= 19.3) { a.st = 'turn'; c.rotation.y = -Math.PI / 2; } }
+    else if (a.st === 'turn') { c.position.x -= sp; if (c.position.x < -45) { a.st = 'gone'; a.wait = rand(15, 30); } }
+    else if (a.st === 'gone') { a.wait -= dt; if (a.wait <= 0) { c.position.set(28, 0, 80); c.rotation.y = Math.PI; a.st = 'in'; } }
+  }
+  if (S.mode !== 'walk') return;
+  // scrubber riding
+  if (inv.carry === 'scrubber') {
+    const sc = inv.carryObj; sc.position.set(player.pos.x - Math.sin(player.yaw) * 0.35, 0, player.pos.z - Math.cos(player.yaw) * 0.35); sc.rotation.y = player.yaw + Math.PI;
+    sc.userData.brush.rotation.y += dt * 20;
+    X.humT = (X.humT || 0) - dt; if (X.humT <= 0) { X.humT = 0.5; tone(90, 0.5, 'sawtooth', 0.015); }
+    for (const s of world.spills) if (!s.done && Math.hypot(s.g.position.x - sc.position.x, s.g.position.z - sc.position.z) < 1.0) cleanSpill(s);
+  }
+}
+buildExtras();
+applyUpgrades();
+$('#sCoins').textContent = X.coins;
+X.ready = true;
+window.__game.X = X; window.__game.task = task; window.__game.spawnSpill = spawnSpill; window.__game.openTools = openTools;
