@@ -24,6 +24,7 @@
       <div class="chip"><span>🛒</span><b id="sItems">0</b><small>scanned</small></div>
       <div class="chip"><span>🙂</span><b id="sCust">0</b><small>served</small></div>
       <div class="chip spm"><span>⚡</span><b id="sSpm">–</b><small>scans/min</small></div>
+      <button class="chip key" id="keyChip" aria-label="Staff key">🔑 <small>staff key</small></button>
       <div class="chip coin" id="coinChip">🪙 <b id="sCoins">0</b></div>
       <div class="chip inv hidden" id="invChip"></div>
     </div>
@@ -35,11 +36,13 @@
   </div>
   <div id="say" class="say"></div>
   <div id="banner" class="banner hidden"></div>
+  <div id="annBanner" class="banner ann hidden"></div>
+  <div id="idCard" class="idCard hidden" title="Drag your staff card over the red scanner"><div class="icStripe"><i></i><i></i><i></i><i></i></div><div class="icBody"><div class="icLogo"></div><div><b>DOMINIK</b><small>Store Colleague</small></div></div><div class="icBar"></div><div class="icNum">0042 1987 3</div></div>
   <div id="hint" class="hint">Drag an item over the red scanner – or just tap it!</div>
   <div class="bottom">
     <div class="stack"><button id="bWalk" class="round" aria-label="Get up and walk">🚶</button><button id="bView" class="round" aria-label="Change view">🎥</button></div>
     <button id="bTotal" class="total" disabled>TOTAL</button>
-    <div class="stack"><div id="drawer" class="drawer hidden"><button class="round" data-q="keypad" aria-label="Till keypad">⌨️</button><button class="round" data-q="bell" aria-label="Call supervisor">🔔</button><button class="round" data-q="tannoy" aria-label="Tannoy">📢</button><button class="round" data-q="pedal" id="qPedal" aria-label="Belt foot pedal">🦶</button><button class="round red" data-q="estop" id="qEstop" aria-label="Emergency stop">⛔</button></div><button id="bMore" class="round" aria-label="More till buttons">➕</button><button id="bVoid" class="round" aria-label="Void last item">↩︎</button></div>
+    <div class="stack"><div id="drawer" class="drawer hidden"><button class="round" data-q="key" aria-label="Staff key">🔑</button><button class="round" data-q="keypad" aria-label="Till keypad">⌨️</button><button class="round" data-q="bell" aria-label="Call supervisor">🔔</button><button class="round" data-q="tannoy" aria-label="Tannoy">📢</button><button class="round" data-q="pedal" id="qPedal" aria-label="Belt foot pedal">🦶</button><button class="round red" data-q="estop" id="qEstop" aria-label="Emergency stop">⛔</button></div><button id="bMore" class="round" aria-label="Zoom to till keyboard">⌨️</button><button id="bVoid" class="round" aria-label="Void last item">↩︎</button></div>
   </div>
   <div class="walkui">
     <div id="joy" class="joy"><div class="knob"></div></div>
@@ -55,6 +58,7 @@
     <h1>Checkout Simulator</h1>
     <p class="sub">Till 3 · Christmas shift 🎄</p>
     <button id="bStart" class="big">Start shift ▶</button>
+    <p class="fine ver" id="verLabel2"></p>
     <label class="tog"><input type="checkbox" id="optLow"> Low graphics <small>(for slow / e-ink phones)</small></label>
     <label class="tog"><input type="checkbox" id="optSound" checked> Sound (scanner beeps)</label>
     <div class="how">
@@ -66,7 +70,8 @@
         <li>Press <b>TOTAL</b>, then take card or give the right change.</li>
         <li>Tap the green sign to <b>open/close</b> your till.</li>
         <li>Press <b>🚶</b> to get up and explore – shop, warehouse, staff room, office &amp; car park. Walk up to things and tap <b>✋</b> to use them. <b>🪑 Back to till</b> to sit down.</li>
-        <li><b>➕</b> opens till extras: keypad ⌨️ (PLU codes, QTY ×, price check, refund, sign on/off), supervisor bell 🔔, tannoy 📢, belt pedal 🦶 &amp; emergency stop ⛔.</li>
+        <li><b>⌨️</b> zooms to the real 3D till keyboard: type numbers then <b>CODE</b> (4011 🍌 · 4015 🍎 · 100+ any product), <b>QUANTITY</b>, <b>VOID</b>, <b>PRICE CHECK</b>, <b>CASH / CARD</b>, <b>ENTER/TOTAL</b>… Tap the key-lock (top right) with your 🔑 staff key for manager keys.</li>
+        <li><b>🔑 Staff key</b> fixes self-checkouts & tills: age checks, unexpected items, frozen kiosks, paper rolls…</li>
         <li><b>🧰</b> = daily tasks ✅ (earn 🪙 coins), upgrades shop 🛍 and store controls (radio, Christmas lights, doors, volume).</li>
       </ol>
     </div>
@@ -84,21 +89,43 @@
     <label class="tog"><input type="checkbox" id="mSound"> Sound</label>
     <label class="tog"><input type="checkbox" id="mTap" checked> Tap an item to auto-scan</label>
     <button id="mReset" class="ghost">Reset stats</button>
+    <p class="fine ver" id="verLabel"></p>
     <p class="fine">Tip: on iPhone tap Share → <b>Add to Home Screen</b> to play full screen.</p>
   </div>
 </div>
 
-<!-- Till keypad sheet -->
-<div id="keypad" class="sheet hidden">
-  <div class="kpTop"><div id="kpDisp" class="kpDisp">TILL 3 READY</div><button id="kpClose" class="kx">✕</button></div>
-  <div class="kpCust"><button data-k="bag">🛍 Bag 10p</button><button data-k="round">💝 Round up</button><button data-k="receipt">🧾 Receipt</button><button data-k="price">🔍 Price check</button></div>
-  <div class="kpGrid">
-    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="plu" class="f">PLU</button><button data-k="qty" class="f">QTY ×</button>
-    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="nosale" class="f">NO SALE</button><button data-k="refund" class="f">REFUND</button>
-    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="void" class="f">VOID</button><button data-k="sign" class="f">SIGN OFF</button>
-    <button data-k="0">0</button><button data-k="00">00</button><button data-k="clear" class="c">CLEAR</button><button data-k="enter" class="g">ENTER</button><button data-k="total" class="o">TOTAL</button>
+<!-- Self-checkout kiosk screen -->
+<div id="sco" class="modal">
+  <div class="card scoCard">
+    <div class="scoHead"><b id="scoTitle">Self Checkout</b><span id="scoTotal">£0.00</span></div>
+    <div id="scoMsg" class="scoMsg">Scan your first item</div>
+    <ul id="scoList" class="scoList"></ul>
+    <div class="scoBtns">
+      <button id="scoScan" class="big">📷 Scan next item</button><button id="scoBag">🛍 Bag for life 65p</button>
+      <button id="scoPay" class="big pay">💳 Pay by card</button>
+      <button id="scoRemove">🛍 Remove item from bag</button>
+      <button id="scoHelp">🔑 Staff key / help</button>
+      <button id="scoClose" class="ghost">Leave</button>
+    </div>
   </div>
-  <div class="kpHelp">PLU codes: 4011 🍌 · 4015 🍎 · 4093 🧅 · 4562 🥕 · 4072 🥔 · 4053 🍋 &nbsp;|&nbsp; type a number then QTY × to scan multiples</div>
+</div>
+<!-- Staff key menu -->
+<div id="staff" class="modal">
+  <div class="card staffCard">
+    <h2 id="stTitle">🔑 Staff menu</h2>
+    <div id="stStatus" class="stStatus"></div>
+    <button id="stCard" class="stCardBtn hidden">🪪 Scan staff barcode (DOMINIK)</button>
+    <div class="stGrid" id="stGrid">
+      <button data-a="void">❌ Void item</button><button data-a="voidall">🗑 Void whole basket</button>
+      <button data-a="refund">↩️ Return / refund item</button><button data-a="age">🔞 Approve age check</button>
+      <button data-a="unexpected">🛍 Clear unexpected item</button><button data-a="weight">⚖️ Weight override</button>
+      <button data-a="price">🏷 Price override</button><button data-a="reboot">🔄 Reset / reboot kiosk</button>
+      <button data-a="card">💳 Reset card reader</button><button data-a="paper">🧻 Replace paper roll</button>
+      <button data-a="nosale">💷 Open drawer / No sale</button><button data-a="suspend">⏸ Suspend / resume</button>
+      <button data-a="oos">🚫 Out of service on/off</button>
+    </div>
+    <button id="stClose" class="big">Done</button>
+  </div>
 </div>
 
 <!-- Tools: tasks / shop / controls -->

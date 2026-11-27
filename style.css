@@ -117,3 +117,38 @@ button{font:inherit;cursor:pointer;border:0;touch-action:manipulation}
 .ctrl button{min-width:96px;height:38px;border-radius:10px;background:#0b1f5c;color:#fff;font-weight:800}
 .ctrl input[type=range]{width:140px}
 .coinsTop{text-align:center;font-weight:900;color:#b07a00;font-size:18px;margin:2px 0 8px}
+/* staff key, self-checkout screen, staff menu */
+.chip.key{border-bottom-color:#ffc20e;font:inherit;color:#fff;cursor:pointer;align-items:center}
+.chip.key small{font-size:10px}
+.scoCard{max-width:420px;width:94vw;background:#0b1f5c;color:#fff;padding:12px}
+.scoHead{display:flex;justify-content:space-between;align-items:center;font-size:18px;background:#2ab4ea;color:#0b1f5c;margin:-12px -12px 8px;padding:10px 14px;border-radius:18px 18px 0 0}
+.scoHead span{font-weight:800;font-size:22px}
+.scoMsg{background:#fff;color:#0b1f5c;border-radius:10px;padding:10px;font-weight:700;text-align:center;min-height:22px}
+.scoMsg.warn{background:#ffe000;color:#b71c1c}.scoMsg.ok{background:#c8f7d2;color:#0d6b3a}
+.scoList{list-style:none;margin:8px 0;padding:0;max-height:32vh;overflow:auto;font-size:13px}
+.scoList li{display:flex;justify-content:space-between;padding:4px 2px;border-bottom:1px solid rgba(255,255,255,.15)}
+.scoBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scoBtns .big{margin:0;font-size:16px;padding:12px 6px}
+.scoBtns .pay{background:#18b85a}
+.scoBtns button:not(.big){border:0;border-radius:12px;padding:10px 6px;font-weight:700;background:#e8ecf2;color:#0b1f5c}
+.scoBtns .ghost{background:transparent!important;color:#fff!important;border:1px solid rgba(255,255,255,.4)!important}
+.staffCard{max-width:440px;width:94vw}
+.staffCard h2{margin:0 0 6px}
+.stStatus{background:#f1f3f6;border-radius:10px;padding:8px 10px;font-size:14px;margin-bottom:8px;font-weight:600}
+.stStatus.need{background:#fff3cd;color:#8a4b00}
+.stGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.stGrid button{border:0;border-radius:10px;padding:10px 6px;font-weight:700;font-size:13px;background:#0b1f5c;color:#fff;text-align:left}
+.stGrid button.hot{background:#ff7a00;box-shadow:0 0 0 3px #ffc20e}
+.ver{opacity:.6;margin-top:6px}
+.idCard{pointer-events:auto;position:absolute;left:12px;bottom:calc(var(--sb,0px) + 150px);width:104px;height:66px;background:#fff;border-radius:7px;box-shadow:0 4px 12px rgba(0,0,0,.4);transform:rotate(-8deg);touch-action:none;z-index:6;overflow:hidden;font-family:Arial,sans-serif;cursor:grab;border:1px solid #ccc}
+.idCard.drag{transform:rotate(0) scale(1.08);cursor:grabbing;transition:none}
+.idCard.fly{transition:left .45s ease,top .45s ease,transform .45s}
+.idCard.pulse{animation:icp 0.6s 3}
+@keyframes icp{50%{box-shadow:0 0 0 6px #ffc20e}}
+.icStripe{display:flex;height:7px}.icStripe i{flex:1}.icStripe i:nth-child(1){background:#e2231a}.icStripe i:nth-child(2){background:#ff7a00}.icStripe i:nth-child(3){background:#ffc20e}.icStripe i:nth-child(4){background:#1f5fbf}
+.icBody{display:flex;gap:5px;align-items:center;padding:3px 5px}.icBody b{display:block;font-size:12px;color:#0b1f5c;letter-spacing:.5px}.icBody small{font-size:8px;color:#444}
+.icLogo{width:18px;height:18px;background:#1f5fbf;border:2px solid #ff7a00;border-radius:2px}
+.icBar{height:16px;margin:1px 6px;background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 3px,#000 3px 4px,#fff 4px 6px,#000 6px 9px,#fff 9px 10px)}
+.icNum{font-size:7px;text-align:center;color:#333}
+.banner.ann{background:#0b2a6b;top:calc(var(--st) + 210px);white-space:normal;max-width:88vw;text-align:center;border:2px solid #ffc20e}
+.stCardBtn{width:100%;margin:6px 0;padding:10px;border-radius:10px;border:0;background:#ffc20e;color:#0b1f5c;font-weight:900;font-size:15px}
