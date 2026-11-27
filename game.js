@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.4 · coupons, cash pickup, pick & mix, Santa’s grotto, RC toys, date checks, staff room · 27 Nov 2026';
+const VERSION = 'v7.5 · buses, Click & Collect, parking tickets, car alarms, lost child, police, power cut, Black Friday rush, store upgrades, receipt printers · 27 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -6511,3 +6511,837 @@ updateMore = dt => {
   if (PICK.chip) PICK.chip.classList.toggle('hidden', !PICK.pending || S.mode === 'walk' || !!S.modal);
 };
 Object.assign(window.__game, { startCustomer, custTill, dropCarry, v74: { V74, PICK, RED, RC: RCC, CLK, GROT, VOUCH, TRV, couponDef, COUPONS, openPickup, pickupRequest, openPickMix, visitSanta, openDateCheck, startRC, stopRC, openVending, clockInOut, addReduced, reducedDef, walk: dt => updateWalk(dt), scan: it => doScan(it), current: () => current() } });
+
+// ======================= v7.5 · outside life, events, store money =======================
+const V75 = { npcs: [], fx: [], marks: [] };
+// simple path-walking helper for people
+function walkNPC(m, path, sp = 1.4, done) { const n = { m, path: path.map(p => p.clone ? p.clone() : V(p[0], 0, p[1])), sp, done }; V75.npcs.push(n); return n; }
+function updateNPCs(dt) {
+  for (let i = V75.npcs.length - 1; i >= 0; i--) {
+    const n = V75.npcs[i], m = n.m, t = n.path[0];
+    if (!t) { animLimbs(m, false); V75.npcs.splice(i, 1); if (n.done) n.done(); continue; }
+    const dx = t.x - m.position.x, dz = t.z - m.position.z, d = Math.hypot(dx, dz), st = n.sp * Math.min(dt, 0.05);
+    if (d <= st) { m.position.x = t.x; m.position.z = t.z; n.path.shift(); } else { m.position.x += dx / d * st; m.position.z += dz / d * st; m.rotation.y = Math.atan2(dx, dz); }
+    animLimbs(m, true);
+  }
+}
+const stopNPC = m => { const i = V75.npcs.findIndex(n => n.m === m); if (i >= 0) V75.npcs.splice(i, 1); };
+function personWith(kind) {
+  const p = buildPerson();
+  if (kind === 'police') { box(0.41, 0.5, 0.25, M(0xdfff00), 0, 1.12, 0, p); box(0.42, 0.05, 0.26, M(0xc0c0c0), 0, 1.0, 0, p); const h = cyl(0.13, 0.13, 0.1, M(0x111111), 12, p); h.position.y = 1.72; const pk = box(0.22, 0.02, 0.12, M(0x111111), 0, 1.67, 0.1, p); }
+  if (kind === 'thief') { const t = canvasTex(64, 64, (g, w, h) => { for (let y = 0; y < h; y += 10) { g.fillStyle = (y / 10) % 2 ? '#111' : '#fff'; g.fillRect(0, y, w, 10); } }); const s = new THREE.MeshLambertMaterial({ map: t }); const b = box(0.4, 0.62, 0.24, s, 0, 1.1, 0, p); const cap = cyl(0.13, 0.13, 0.08, M(0x111111), 10, p); cap.position.y = 1.68; const bag = box(0.35, 0.35, 0.2, M(0xffc20e), 0.3, 0.85, -0.12, p); p.userData.bag = bag; }
+  if (kind === 'hivis') box(0.41, 0.5, 0.25, M(0xff9100), 0, 1.12, 0, p);
+  return p;
+}
+const flashers = []; // {meshes, on, t}
+function flashLights(arr, on) { arr.forEach(m => m.visible = on); }
+// tannoy announcement with chime
+function announce(msg, ms = 4200) {
+  ac(); tone(659, 0.35, 'sine', 0.12); tone(523, 0.5, 'sine', 0.12, 0.38);
+  setTimeout(() => speak(msg), 900); say('📢 “' + msg + '”', ms);
+}
+
+// ---------- store money (takings fund) + store upgrades ----------
+X.fund = LS('fund') ?? 15000;
+const saveFund = () => SS('fund', X.fund);
+function addFund(p, why) { X.fund = Math.max(0, Math.round(X.fund + p)); saveFund(); if (why && p > 0) V75.lastFund = why; }
+const _completeSale75 = completeSale; completeSale = function (c) { if (c && c.total$) addFund(c.total$, 'sale'); return _completeSale75(c); };
+const _custPaid75 = custPaid; custPaid = function (where, by, lines, ...a) { addFund(lines.reduce((s, l) => s + l.price, 0), 'shop'); return _custPaid75(where, by, lines, ...a); };
+const STORE_UP = [
+  { id: 's_fountain', name: '⛲ Fountain by the entrance', cost: 20000 },
+  { id: 's_tree', name: '🎄 Giant Christmas tree outside', cost: 25000 },
+  { id: 's_ice', name: '🍦 Ice cream van in the car park', cost: 15000 },
+  { id: 's_ev', name: '🔌 EV chargers in the overflow bays', cost: 30000 },
+  { id: 's_play', name: '🛝 Kids’ play area', cost: 35000 },
+  { id: 's_flowers', name: '🌷 Flower beds & benches', cost: 10000 },
+];
+const SU = {};
+const _renderShop75 = renderShop;
+renderShop = function () {
+  _renderShop75();
+  $('#tabShop').insertAdjacentHTML('beforeend', `<h3 class="suHead">🏬 Store upgrades</h3><div class="coinsTop fundTop">💷 Store takings: <b>${money(X.fund)}</b></div>` + STORE_UP.map(u => {
+    const own = X.owned[u.id];
+    return `<div class="shopItem"><span class="t">${u.name}<small>${own ? 'Built ✔ – go and see it!' : 'paid from store takings'}</small></span>${own ? `<button class="eq" data-sut="${u.id}">${X.equip[u.id] === false ? 'HIDDEN' : 'SHOWN'}</button>` : `<button data-sub="${u.id}" ${X.fund < u.cost ? 'disabled' : ''}>💷 ${money(u.cost).replace('.00', '')}</button>`}</div>`;
+  }).join('') + '<p class="fine">Takings come from sales, Click &amp; Collect orders and parking. Spend them to improve the store!</p>');
+};
+$('#tabShop').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.sub) { const u = STORE_UP.find(u => u.id === b.dataset.sub); if (X.fund < u.cost) return; addFund(-u.cost); X.owned[u.id] = 1; X.equip[u.id] = true; saveProg(); applyStoreUps(); sfx.till(); say(`🏗 Built: ${u.name}! Go and have a look 👀`, 3000); renderShop(); }
+  if (b.dataset.sut) { X.equip[b.dataset.sut] = X.equip[b.dataset.sut] === false; saveProg(); applyStoreUps(); renderShop(); }
+});
+function applyStoreUps() { for (const u of STORE_UP) if (SU[u.id]) SU[u.id].visible = !!X.owned[u.id] && X.equip[u.id] !== false; }
+function buildStoreUps() {
+  // fountain
+  let g = new THREE.Group(); SU.s_fountain = g;
+  const bas = cyl(1.3, 1.4, 0.45, M(0xbdbdbd), 20, g); bas.position.y = 0.22; const wat = cyl(1.18, 1.18, 0.05, new THREE.MeshBasicMaterial({ color: 0x4fc3f7 }), 20, g); wat.position.y = 0.44;
+  const col = cyl(0.12, 0.16, 1.1, M(0xbdbdbd), 10, g); col.position.y = 0.9; const top = cyl(0.5, 0.3, 0.15, M(0xbdbdbd), 14, g); top.position.y = 1.45;
+  const jet = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.7, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xb3e5fc, transparent: true, opacity: 0.6 })); jet.position.y = 1.85; jet.rotation.x = Math.PI; g.add(jet); SU.jet = jet;
+  g.position.set(14, 0, 7.4); scene.add(g); colliders.push({ x0: 12.6, x1: 15.4, z0: 6, z1: 8.8, active: () => g.visible });
+  addI({ pos: V(14, 1, 8.9), r: 2, label: () => g.visible ? '🪙 Throw a penny in the fountain' : null, use: () => { tone(1800, 0.05, 'sine', 0.06); setTimeout(() => noise(0.2, 0.05), 400); say('🪙 Plop! You make a wish… ✨'); } });
+  // giant tree
+  g = new THREE.Group(); SU.s_tree = g; xmasTree(g, 0, 0, 9, null);
+  const L = []; for (let k = 0; k < 60; k++) { const a = k * 1.3, yy = 0.8 + (k / 60) * 7.4, rr = 3.6 * (1 - k / 66); L.push([Math.cos(a) * rr, yy, Math.sin(a) * rr]); }
+  const lm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffeb3b }), L.length); L.forEach(([x, y, z], i) => { mtx.makeTranslation(x, y, z); lm.setMatrixAt(i, mtx); lm.setColorAt(i, tmpC.setHex(pick([0xffeb3b, 0xff1744, 0x00e5ff, 0x76ff03]))); }); g.add(lm);
+  g.position.set(-100, 0, 11); scene.add(g); colliders.push({ x0: -101.5, x1: -98.5, z0: 9.5, z1: 12.5, active: () => g.visible });
+  // ice cream van
+  g = new THREE.Group(); SU.s_ice = g;
+  box(2.2, 2.4, 5, M(0xfce4ec), 0, 1.5, 0, g); box(2.22, 0.5, 5.02, M(0x80deea), 0, 0.55, 0, g); box(2.0, 1.1, 1.2, M(0xfce4ec), 0, 1.0, 3.0, g); box(1.9, 0.6, 0.05, M(0x223040), 0, 1.5, 3.62, g);
+  box(0.05, 0.9, 2.2, M(0x37474f), 1.12, 1.9, -0.6, g); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 10), M(0xd7a65f)); cone.position.set(0, 3.3, -1.5); cone.rotation.x = Math.PI; g.add(cone); const sc = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), M(0xf8bbd0)); sc.position.set(0, 3.85, -1.5); g.add(sc);
+  const it = textPanel(2.6, 0.5, 'ICE CREAM 🍦', { bg: '#ec407a', px: 0.7 }, 512); it.position.set(1.13, 2.7, 0); it.rotation.y = Math.PI / 2; g.add(it);
+  for (const [x, z] of [[-1, 1.8], [1, 1.8], [-1, -1.8], [1, -1.8]]) { const w = cyl(0.38, 0.38, 0.25, M(0x111111), 12, g); w.rotation.z = Math.PI / 2; w.position.set(x, 0.38, z); }
+  g.position.set(-17, 0, 67); scene.add(g); colliders.push({ x0: -18.2, x1: -15.8, z0: 64.2, z1: 70, active: () => g.visible });
+  addI({ pos: V(-15, 1, 66.4), r: 2.2, label: () => g.visible ? '🍦 Buy an ice cream (99p)' : null, use: () => { if (X.cmode && !X.free) { if (CUST.wallet < 99) return say('💸 Not enough money'); CUST.wallet -= 99; } addFund(99); const f = pick(['🍦 Vanilla with a flake', '🍓 Strawberry swirl', '🍫 Double choc', '🍋 Lemon sorbet']); [784, 659, 523, 659, 784, 1046].forEach((n, i) => tone(n, 0.14, 'triangle', 0.06, i * 0.15)); say(`${f} – brrr, in November! 🥶😄`, 3000); } });
+  // EV chargers
+  g = new THREE.Group(); SU.s_ev = g;
+  for (let k = 0; k < 4; k++) { const x = -38.7 + k * 2.6; box(0.4, 1.5, 0.3, M(0xeceff1), x, 0.75, 62.6, g); box(0.3, 0.2, 0.02, B(0x00e676), x, 1.25, 62.76, g); const cb = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.025, 4, 10), M(0x111111)); cb.position.set(x + 0.25, 0.8, 62.8); g.add(cb); }
+  const evs = textPanel(2.4, 0.4, '🔌 EV CHARGING', { bg: '#00c853', px: 0.65 }, 512); evs.position.set(-34.8, 2.2, 62.6); g.add(evs);
+  scene.add(g);
+  addI({ pos: V(-34.8, 1, 63.8), r: 3, label: () => g.visible ? '🔌 Check the EV chargers' : null, use: () => say('🔌 All 4 chargers working – 7kW of free electricity for shoppers ⚡') });
+  // play area
+  g = new THREE.Group(); SU.s_play = g;
+  box(9, 0.04, 6, M(0x43a047), 0, 0.02, 0, g);
+  for (let x = -4.5; x <= 4.5; x += 1.5) { box(0.08, 0.9, 0.08, M(0xffc107), x, 0.45, -3, g); box(0.08, 0.9, 0.08, M(0xffc107), x, 0.45, 3, g); }
+  box(9, 0.06, 0.06, M(0xffc107), 0, 0.85, -3, g); box(9, 0.06, 0.06, M(0xffc107), 0, 0.85, 3, g);
+  box(1.2, 1.6, 1.2, M(0xe53935), -2.5, 0.8, 0, g); const sl = box(0.8, 0.08, 2.6, M(0x1e88e5), -2.5, 0.85, 1.6, g); sl.rotation.x = 0.55;
+  for (const s of [-1, 1]) box(0.1, 2.0, 0.1, M(0xff7043), 2 + s * 1.2, 1.0, 0, g); box(2.5, 0.1, 0.1, M(0xff7043), 2, 2.0, 0, g);
+  const sw = new THREE.Group(); box(0.02, 1.2, 0.02, M(0x555555), -0.18, -0.6, 0, sw); box(0.02, 1.2, 0.02, M(0x555555), 0.18, -0.6, 0, sw); box(0.45, 0.05, 0.2, M(0x111111), 0, -1.2, 0, sw); sw.position.set(2, 1.95, 0); g.add(sw); SU.swing = sw;
+  const ps = textPanel(2.2, 0.4, '🛝 PLAY AREA', { bg: '#7b1fa2', px: 0.65 }, 512); ps.position.set(0, 1.4, 3.05); g.add(ps);
+  g.position.set(10, 0, 68); scene.add(g);
+  addI({ pos: V(10, 1, 71.6), r: 3, label: () => g.visible ? '🛝 Have a go on the swing' : null, use: () => { SU.swingT = 4; tone(500, 0.2, 'sine', 0.05); say('🛝 Wheee! 😆'); } });
+  // flower beds + benches by the entrance
+  g = new THREE.Group(); SU.s_flowers = g;
+  for (const x of [-30, -24, 2, 8]) { box(4, 0.4, 1.0, M(0x6d4c41), x, 0.2, 8.6, g); for (let k = 0; k < (LOW ? 4 : 10); k++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), M(pick([0xe91e63, 0xffeb3b, 0xff7043, 0xab47bc, 0xffffff]))); f.position.set(x - 1.8 + k * 0.38, 0.5, 8.6 + rand(-0.3, 0.3)); g.add(f); } }
+  scene.add(g);
+  applyStoreUps();
+}
+
+// ---------- bus stops + buses ----------
+const BUS = { m: null, x: 90, st: 'drive', wait: 0, stopI: 0, doors: null, ride: false, nextT: 20, pax: [] };
+const BUS_Z = 76, STOPS = [{ x: -12, name: 'Store entrance' }, { x: -150, name: 'Megastore & Greggz' }];
+function buildBus() {
+  const g = new THREE.Group(), body = M(0x00897b);
+  box(2.5, 2.6, 11, body, 0, 1.6, 0, g); box(2.52, 0.4, 11.02, M(0xffc20e), 0, 0.55, 0, g); box(2.4, 0.12, 10.8, M(0xeeeeee), 0, 2.95, 0, g);
+  const wt = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#00897b'; c.fillRect(0, 0, w, h); c.fillStyle = '#16323f'; for (let i = 0; i < 6; i++) c.fillRect(6 + i * 42, 10, 36, 40); });
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 1.3), new THREE.MeshBasicMaterial({ map: wt })); p.position.set(s * 1.26, 2.05, 0); p.rotation.y = s * Math.PI / 2; g.add(p); }
+  box(2.3, 1.4, 0.05, M(0x16323f), 0, 2.0, -5.51, g);
+  const dst = textPanel(2.0, 0.34, '7  MEGASTORE', { bg: '#111', fg: '#ffab00', px: 0.75 }, 256); dst.position.set(0, 2.75, -5.53); dst.rotation.y = Math.PI; g.add(dst);
+  const dst2 = dst.clone(); dst2.position.z = 5.53; dst2.rotation.y = 0; g.add(dst2);
+  const dr = box(0.05, 2.0, 1.1, M(0x16323f), -1.27, 1.3, -4.0, g); BUS.door = dr;
+  for (const [x, z] of [[-1.15, -3.6], [1.15, -3.6], [-1.15, 3.6], [1.15, 3.6]]) { const w = cyl(0.5, 0.5, 0.3, M(0x111111), 12, g); w.rotation.z = Math.PI / 2; w.position.set(x, 0.5, z); }
+  box(0.4, 0.15, 0.05, B(0xfff3c4), -0.8, 0.8, -5.52, g); box(0.4, 0.15, 0.05, B(0xfff3c4), 0.8, 0.8, -5.52, g);
+  for (let r = 0; r < 7; r++) for (const sx of [-0.75, 0.75]) { box(0.8, 0.45, 0.45, M(0x283593), sx, 0.95, -3.6 + r * 1.3, g); box(0.8, 0.55, 0.1, M(0x283593), sx, 1.35, -3.38 + r * 1.3, g); }
+  for (let r = 0; r < 4; r++) { const pl = cyl(0.025, 0.025, 2.2, M(0xffc20e), 6, g); pl.position.set(0, 1.9, -3 + r * 2.4); }
+  g.rotation.y = Math.PI / 2; // nose points -x (forward = local -z)
+  g.position.set(BUS.x, 0, BUS_Z); scene.add(g); BUS.m = g;
+  // road markings + shelters
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(290, 3.6), M(0x4a4e55)); lane.rotation.x = -Math.PI / 2; lane.position.set(-65, 0.015, BUS_Z); scene.add(lane);
+  const bl = textPanel(6, 1.2, 'BUS STOP', { bg: '#4a4e55', fg: '#ffeb3b', px: 0.7 }, 512); for (const s of STOPS) { const p = bl.clone(); p.rotation.x = -Math.PI / 2; p.position.set(s.x, 0.03, BUS_Z); scene.add(p); }
+  for (const s of STOPS) {
+    const sh = new THREE.Group(); const gl = clearMat(0xbbdefb, 0.3);
+    box(4, 0.1, 1.6, M(0x37474f), 0, 2.5, 0, sh); for (const x of [-1.95, 1.95]) box(0.08, 2.5, 0.08, M(0x37474f), x, 1.25, 0.75, sh);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(4, 2.2, 0.04), gl); back.position.set(0, 1.3, 0.78); sh.add(back);
+    box(2.6, 0.08, 0.4, M(0x8d6e63), 0, 0.5, 0.5, sh);
+    const pole = cyl(0.04, 0.04, 2.8, M(0x9e9e9e), 6, sh); pole.position.set(-2.6, 1.4, -0.7);
+    const fl = textPanel(0.6, 0.6, '🚌', { bg: '#d50000', px: 0.8 }, 128); fl.position.set(-2.6, 2.7, -0.68); sh.add(fl);
+    const nm = textPanel(3.6, 0.36, `🚌 ${s.name} · Route 7`, { bg: '#0b1f5c', px: 0.6 }, 512); nm.position.set(0, 2.3, -0.06); nm.rotation.y = Math.PI; sh.add(nm);
+    sh.position.set(s.x, 0, BUS_Z + 3.4); scene.add(sh); addCol(s.x, BUS_Z + 4.2, 4.2, 0.3);
+    addI({ pos: V(s.x, 1, BUS_Z + 2.6), r: 2.6, prio: 1, label: () => BUS.ride ? null : BUS.st === 'stop' && BUS.stopI === STOPS.indexOf(s) ? '🚌 Hop on the bus' : `🚌 Bus stop – next bus in ${Math.max(1, Math.ceil(busETA(s)))}s`, use: () => {
+      if (BUS.st === 'stop' && BUS.stopI === STOPS.indexOf(s)) return boardBus();
+      say(`🚌 Route 7 to ${STOPS[1 - STOPS.indexOf(s)].name}. Next bus in about ${Math.ceil(busETA(s))}s ⏱`);
+    } });
+  }
+  dest('Bus stop (store)', -12, BUS_Z + 2.4, 0, 0, 'Outside'); dest('Bus stop (megastore)', -150, BUS_Z + 2.4, 0, 0, 'Outside');
+}
+function busETA(s) { const sx = s.x; if (BUS.st === 'away') return BUS.nextT + (90 - sx) / 9; return BUS.x > sx ? (BUS.x - sx) / 9 + (BUS.st === 'stop' ? BUS.wait : 0) : BUS.nextT + (90 - sx) / 9 + 20; }
+function boardBus() { BUS.ride = true; player.yaw = 0; player.pitch = 0; X.busFrom = player.pos.clone(); tone(880, 0.1, 'sine', 0.06); say('🚌 “Morning! Where to?” – sit back and enjoy the ride 🪟 You’ll hop off at the next stop', 3600); task('bus'); }
+function updateBus(dt) {
+  const b = BUS, st = Math.min(dt, 0.05);
+  if (b.st === 'away') { b.nextT -= st; if (b.nextT <= 0) { b.st = 'drive'; b.x = 90; b.stopI = 0; } }
+  else if (b.st === 'drive') {
+    const s = STOPS[b.stopI]; const tgt = s ? s.x : -230; const sp = Math.min(9, Math.max(2, Math.abs(b.x - tgt) * 0.9));
+    b.x -= sp * st;
+    if (s && b.x <= s.x) { b.x = s.x; b.st = 'stop'; b.wait = 8; tone(300, 0.15, 'sine', 0.04); noise(0.5, 0.04); busArrive(b.stopI); }
+    if (!s && b.x < -228) { b.st = 'away'; b.nextT = rand(25, 45); if (b.ride) { b.ride = false; player.pos.set(-150, 0, BUS_Z + 2.4); } }
+  } else if (b.st === 'stop') { b.wait -= st; if (b.wait <= 0) { b.st = 'drive'; b.stopI++; tone(200, 0.3, 'sawtooth', 0.02); } }
+  b.m.position.x = b.x; b.m.visible = b.st !== 'away';
+  if (b.door) b.door.position.z = b.st === 'stop' ? -3.0 : -4.0;
+  if (b.ride && S.mode === 'walk') { player.pos.set(b.x - 2.5, 0, BUS_Z - 0.4); player.lvl = 0; }
+}
+function busArrive(i) {
+  if (BUS.ride && i > 0) { BUS.ride = false; player.pos.set(STOPS[i].x - 1, 0, BUS_Z + 2.4); player.yaw = 0; say(`🚌 “${STOPS[i].name}!” – you hop off 👋`, 3000); return; }
+  const n = LOW ? 1 : randi(2, 4), s = STOPS[i];
+  for (let k = 0; k < n; k++) setTimeout(() => {
+    const p = buildPerson(); p.position.set(s.x - 1 + k * 0.3, 0, BUS_Z + 1.4); scene.add(p);
+    const to = i === 0 ? [[s.x + 1, BUS_Z + 2.6], [-4.6, BUS_Z + 2.6], [-4.6, 9], [-8.8, 5.6], [-8.8, 2]] : [[s.x, BUS_Z + 2.6], [-150, 20], [-134, 9], [-134, 5.5], [-134, 2]];
+    walkNPC(p, to, 1.35 + Math.random() * 0.3, () => scene.remove(p));
+  }, k * 900);
+}
+// ride: camera inside the bus looking out of the side window
+const _uw75 = updateWalk;
+updateWalk = function (dt) {
+  if (!BUS.ride || X.drone) return _uw75(dt);
+  camera.position.set(BUS.x - 1.5, 2.1, BUS_Z + 0.4); camera.rotation.set(-0.05, player.yaw, 0, 'YXZ');
+};
+
+// ---------- Click & Collect drive-thru ----------
+const CC = { car: null, st: 'away', t: 12, order: null, x: 80, bags: [], screen: null };
+const CC_Z = 70, CC_BAY = 50;
+const NAMES = ['Patel', 'Smith', 'Jones', 'Williams', 'Brown', 'Taylor', 'Khan', 'Evans', 'Murphy', 'Nowak', 'Wilson', 'Clarke'];
+function buildCC() {
+  const g = new THREE.Group();
+  // canopy over the bay
+  box(16, 0.3, 7, M(0x0b1f5c), CC_BAY, 4.6, CC_Z, g); box(16.1, 0.5, 0.1, M(0xffc20e), CC_BAY, 4.4, CC_Z + 3.55, g); box(16.1, 0.5, 0.1, M(0xffc20e), CC_BAY, 4.4, CC_Z - 3.55, g);
+  for (const x of [CC_BAY - 7.6, CC_BAY + 7.6]) for (const z of [CC_Z - 3.3, CC_Z + 3.3]) { box(0.3, 4.5, 0.3, M(0x90a4ae), x, 2.25, z, g); addCol(x, z, 0.4, 0.4); }
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(16, 3.4), M(0x1e3a6e)); lane.rotation.x = -Math.PI / 2; lane.position.set(CC_BAY, 0.02, CC_Z); g.add(lane);
+  for (let x = CC_BAY - 7; x <= CC_BAY + 7; x += 2) box(1, 0.01, 0.15, B(0xffffff), x, 0.03, CC_Z + 1.9, g);
+  const sg = textPanel(7, 0.9, 'CLICK & COLLECT', { bg: '#0b1f5c', fg: '#fff', sub: 'Drive-thru · Stay in your car – we’ll bring it out!', px: 0.6 }, 1024);
+  sg.position.set(CC_BAY, 5.25, CC_Z - 3.62); sg.rotation.y = Math.PI; g.add(sg); const sg2 = sg.clone(); sg2.rotation.y = 0; sg2.position.z = CC_Z + 3.62; g.add(sg2);
+  // kiosk building with hatch (south of the lane)
+  box(6, 3.2, 3, M(0xeceff1), CC_BAY, 1.6, CC_Z - 5.2, g); box(6.05, 0.4, 3.05, M(0xffc20e), CC_BAY, 3.2, CC_Z - 5.2, g); addCol(CC_BAY, CC_Z - 5.2, 6.2, 3.2);
+  box(1.4, 1.0, 0.05, M(0x223040), CC_BAY + 1.6, 1.6, CC_Z - 3.68, g); box(1.6, 0.08, 0.4, M(0x9e9e9e), CC_BAY + 1.6, 1.08, CC_Z - 3.5, g);
+  // order shelves visible through a window
+  for (let k = 0; k < 6; k++) box(0.35, 0.4, 0.25, M(pick([0xfafafa, 0xd7ccc8, 0x90caf9])), CC_BAY - 2.4 + k * 0.4, 1.3, CC_Z - 3.75, g);
+  // bay screen
+  CC.screenT = canvasTex(256, 96, () => {}); const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.75), new THREE.MeshBasicMaterial({ map: CC.screenT })); scr.position.set(CC_BAY - 1.3, 2.6, CC_Z - 3.69); g.add(scr); drawCCScreen();
+  const tot = textPanel(1.2, 3.2, 'C&C', { bg: '#0b1f5c', fg: '#ffc20e', px: 0.7 }, 128); tot.position.set(CC_BAY + 9.5, 2.6, CC_Z - 3); tot.rotation.y = Math.PI / 2; g.add(tot); const tp = cyl(0.08, 0.08, 1, M(0x555555), 6, g); tp.position.set(CC_BAY + 9.5, 0.5, CC_Z - 3);
+  scene.add(g);
+  CC.car = buildCar(pick([0x1565c0, 0x6a1b9a, 0xeeeeee, 0x2e7d32])); CC.car.rotation.y = -Math.PI / 2; CC.car.visible = false; scene.add(CC.car);
+  addI({ pos: V(CC_BAY + 1.6, 1, CC_Z - 2.9), r: 2.6, prio: 2, label: () => CC.st === 'wait' ? `📦 Click & Collect – bring out order #${CC.order.n}` : CC.st === 'away' ? '📦 Click & Collect hatch (no cars waiting)' : null, use: () => CC.st === 'wait' ? openCC() : say(`📦 Next Click & Collect car in about ${Math.ceil(CC.t)}s 🚗`) });
+  dest('Click & Collect drive-thru', CC_BAY + 1.6, CC_Z - 2.6, 0, Math.PI, 'Outside');
+}
+function drawCCScreen() {
+  const t = CC.screenT; if (!t) return; const g = t.image.getContext('2d');
+  g.fillStyle = '#0b1f5c'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#ffc20e'; g.font = 'bold 22px Arial'; g.fillText('BAY 1', 10, 28);
+  g.fillStyle = '#fff'; g.font = 'bold 30px Arial'; g.fillText(CC.st === 'wait' || CC.st === 'in' ? `ORDER #${CC.order.n}` : 'BAY FREE', 10, 70);
+  g.fillStyle = CC.st === 'wait' ? '#ffeb3b' : '#76ff03'; g.beginPath(); g.arc(230, 26, 12, 0, 7); g.fill(); t.needsUpdate = true;
+}
+function ccArrive() {
+  const n = randi(1000, 9999), bags = randi(1, 3), frozen = Math.random() < 0.5;
+  CC.order = { n, name: pick(NAMES), bags, frozen, val: randi(2500, 9500) };
+  CC.st = 'in'; CC.x = 82; CC.car.visible = true; drawCCScreen();
+}
+function updateCC(dt) {
+  const st = Math.min(dt, 0.05);
+  if (CC.st === 'away') { CC.t -= st; if (CC.t <= 0) ccArrive(); }
+  else if (CC.st === 'in') { CC.x -= Math.max(1.5, Math.min(7, (CC.x - CC_BAY))) * st; if (CC.x <= CC_BAY) { CC.x = CC_BAY; CC.st = 'wait'; tone(523, 0.1, 'sine', 0.06); tone(659, 0.12, 'sine', 0.06, 0.12); drawCCScreen(); if (S.mode === 'walk' && Math.hypot(player.pos.x - CC_BAY, player.pos.z - CC_Z) < 40) say(`🚗 Click & Collect: order #${CC.order.n} for ${CC.order.name} is waiting in Bay 1`, 3000); } }
+  else if (CC.st === 'out') { CC.x -= 7 * st; if (CC.x < 30) { CC.st = 'away'; CC.t = rand(35, 60); CC.car.visible = false; drawCCScreen(); } }
+  CC.car.position.set(CC.x, 0, CC_Z);
+}
+function openCC() {
+  const o = CC.order, others = Array.from({ length: 5 }, () => randi(1000, 9999)), pool = [];
+  for (let k = 0; k < o.bags; k++) pool.push({ n: o.n, kind: '🛍', label: `Bag ${k + 1}/${o.bags}` });
+  if (o.frozen) pool.push({ n: o.n, kind: '🧊', label: 'Frozen' });
+  others.forEach(n => pool.push({ n, kind: Math.random() < 0.3 ? '🧊' : '🛍', label: Math.random() < 0.5 ? 'Bag 1/1' : 'Bag 1/2' }));
+  pool.sort(() => Math.random() - 0.5); const need = pool.filter(p => p.n === o.n).length; const sel = new Set();
+  showInfo('📦 Click & Collect', `<p>🚗 <b>${o.name}</b> · order <b>#${o.n}</b> · ${need} item${need > 1 ? 's' : ''} to bring out. Tap every bag/box with this order number:</p>
+    <div class="ccGrid">${pool.map((p, i) => `<button data-cc="${i}"><span>${p.kind}</span><b>#${p.n}</b><small>${p.label}</small></button>`).join('')}</div><p id="ccMsg"></p><button id="ccLoad" class="big">🚗 Load the boot</button>`, 'Later');
+  $('#infoB').querySelectorAll('[data-cc]').forEach(b => b.onclick = () => { const i = +b.dataset.cc; sel.has(i) ? sel.delete(i) : sel.add(i); b.classList.toggle('on', sel.has(i)); tone(900, 0.04, 'sine', 0.05); });
+  $('#ccLoad').onclick = () => {
+    const picked = [...sel].map(i => pool[i]), wrong = picked.filter(p => p.n !== o.n), missing = need - picked.filter(p => p.n === o.n).length;
+    if (wrong.length) { sfx.buzz(); return $('#ccMsg').innerHTML = `❌ #${wrong[0].n} isn’t ${o.name}’s order – check the numbers!`; }
+    if (missing > 0) { sfx.buzz(); return $('#ccMsg').innerHTML = `❌ ${missing} more to find – ${o.frozen ? 'don’t forget the frozen box 🧊' : 'look for every bag'}!`; }
+    closeModal(); S.paused = false; noise(0.6, 0.05); tone(200, 0.2, 'square', 0.04, 0.5);
+    say(`📦 Boot loaded! ${o.name}: “Brilliant, thanks! Merry Christmas!” 🎄 +3 🪙 · ${money(o.val)} to the store`, 3600);
+    addCoins(3); addFund(o.val, 'cc'); task('cc'); CC.st = 'out'; drawCCScreen();
+  };
+}
+
+// ---------- car park barrier: ticket machine, ticket jams, pay station ----------
+const TIX = { jam: false, out: 0, ticket: null, paid: false, mesh: null, scr: null };
+function buildTickets() {
+  const tx = 29.3, tz = 63.6, g = new THREE.Group();
+  box(0.6, 1.4, 0.5, M(0x0b1f5c), 0, 0.7, 0, g); box(0.62, 0.1, 0.52, M(0xffc20e), 0, 1.45, 0, g);
+  TIX.scrT = canvasTex(128, 64, () => {}); const s = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.2), new THREE.MeshBasicMaterial({ map: TIX.scrT })); s.position.set(-0.31, 1.15, 0); s.rotation.y = -Math.PI / 2; g.add(s);
+  box(0.02, 0.06, 0.2, M(0x111111), -0.31, 0.9, 0, g); box(0.06, 0.06, 0.06, B(0x00e676), -0.31, 1.0, 0.15, g);
+  TIX.mesh = box(0.12, 0.01, 0.08, M(0xffffff), -0.36, 0.9, 0, g); TIX.mesh.visible = false;
+  g.position.set(tx, 0, tz); scene.add(g); addCol(tx, tz, 0.7, 0.6); drawTix('PRESS FOR TICKET');
+  const ps = textPanel(1.6, 0.36, '🎫 ENTRY · 2 HRS FREE', { bg: '#0b1f5c', px: 0.6 }, 256); ps.position.set(tx, 1.9, tz); ps.rotation.y = -Math.PI / 2; scene.add(ps);
+  addI({ pos: V(tx - 1.0, 1, tz), r: 1.8, prio: 2, label: () => TIX.jam ? '🎫 Clear the ticket jam!' : '🎫 Press for a parking ticket', use: () => TIX.jam ? fixJam() : takeTicket() });
+  // pay station by the entrance
+  const pg = new THREE.Group(); box(0.7, 1.6, 0.5, M(0x00897b), 0, 0.8, 0, pg); box(0.5, 0.3, 0.02, B(0x80cbc4), 0, 1.3, 0.26, pg); box(0.3, 0.05, 0.03, M(0x111111), 0, 1.0, 0.26, pg);
+  const pl = textPanel(0.9, 0.3, '🅿️ PAY HERE', { bg: '#00897b', px: 0.7 }, 256); pl.position.set(0, 1.85, 0.27); pg.add(pl);
+  pg.position.set(-26, 0, 6.2); scene.add(pg); addCol(-26, 6.2, 0.8, 0.6);
+  addI({ pos: V(-26, 1, 7.3), r: 1.6, prio: 1, label: () => '🅿️ Parking pay station', use: payParking });
+}
+function drawTix(t, col = '#76ff03') { const g = TIX.scrT.image.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, 128, 64); g.fillStyle = col; g.font = 'bold 15px Arial'; g.textAlign = 'center'; t.split('|').forEach((l, i, a) => g.fillText(l, 64, 36 - (a.length - 1) * 9 + i * 18)); TIX.scrT.needsUpdate = true; }
+function ticketOut() { TIX.mesh.visible = true; TIX.out = 1.6; tone(1200, 0.05, 'square', 0.04); noise(0.3, 0.03); }
+function takeTicket() {
+  ticketOut(); const t = new Date(); TIX.ticket = { t, n: randi(10000, 99999) }; TIX.paid = false;
+  showInfo('🎫 Parking ticket', `<div class="timecard"><b>CAR PARK · ENTRY</b><br>Ticket ${TIX.ticket.n}<br>In: ${t.toLocaleDateString('en-GB')} ${hhmm(t)}<br>2 HOURS FREE for customers<br>Then £1.50 per hour</div><p>Keep it safe! Pay or validate at the 🅿️ pay station by the entrance.</p>`);
+}
+function payParking() {
+  if (!TIX.ticket) return say('🅿️ Insert your ticket… you haven’t got one! Take one at the barrier 🎫');
+  if (TIX.paid) return say('🅿️ Already paid – the barrier will lift on your way out 👍');
+  const shopped = X.cmode ? CUST.receipts > 0 : true, mins = Math.max(1, Math.round((Date.now() - TIX.ticket.t) / 60000));
+  showInfo('🅿️ Pay station', `<p>Ticket <b>${TIX.ticket.n}</b> · parked ${mins} min.</p>${shopped ? '<p>✅ <b>Validated</b> – you’ve shopped with us, so it’s FREE! 🎉</p>' : '<p>No receipt yet – shop first for free parking, or pay <b>£1.50</b>.</p><button id="tixPay" class="big">💷 Pay £1.50</button>'}`);
+  if (shopped) { TIX.paid = true; tone(1000, 0.1, 'sine', 0.06); return; }
+  $('#tixPay').onclick = () => { if (X.cmode && !X.free) { if (CUST.wallet < 150) return say('💸 Not enough money'); CUST.wallet -= 150; } addFund(150, 'parking'); TIX.paid = true; closeModal(); S.paused = false; sfx.coin(); say('🅿️ Paid £1.50 – exit ticket ready 🎫'); };
+}
+function fixJam() {
+  showInfo('🎫 Ticket jam', '<p>The machine has eaten a ticket! Fix it in order:</p><div class="drinkGrid"><button data-j="0">🔑 1. Open the panel</button><button data-j="1" disabled>✋ 2. Pull out the crumpled ticket</button><button data-j="2" disabled>🔄 3. Close & reset</button></div>', 'Later');
+  const bs = [...$('#infoB').querySelectorAll('[data-j]')];
+  bs.forEach((b, i) => b.onclick = () => { b.disabled = true; b.textContent = '✔ ' + b.textContent.slice(2); noise(0.2, 0.05); if (bs[i + 1]) bs[i + 1].disabled = false; else { TIX.jam = false; drawTix('PRESS FOR TICKET'); closeModal(); S.paused = false; ticketOut(); sfx.ok(); world.barrier.want = true; world.barrier.closeT = 8; addCoins(2); task('jam'); say('🎫 Jam cleared – ticket printed and the barrier lifts! +2 🪙', 3000); } });
+}
+// wrap the arriving car: when it waits, the driver takes a ticket (sometimes it jams)
+const _um75b = updateMore;
+updateMore = dt => {
+  _um75b(dt);
+  const a = world.arrive; if (!a) return;
+  if (a.st !== 'wait') { a.tixDone = false; a.tixT = undefined; }
+  else if (!a.tixDone && !world.barrier.want) {
+    if (a.tixT === undefined) a.tixT = 1.2;
+    a.tixT -= dt;
+    if (a.tixT <= 0) { a.tixDone = true; if (Math.random() < (V75.forceJam ? 1 : 0.3)) { TIX.jam = true; drawTix('TICKET JAM|CALL STAFF', '#ff5252'); if (S.mode === 'walk' && Math.hypot(player.pos.x - 29, player.pos.z - 63) < 45) say('🎫 Beep beep! The barrier ticket machine has jammed – go and fix it!', 3200); } else { ticketOut(); world.barrier.want = true; world.barrier.closeT = 8; } }
+  }
+  if (TIX.out > 0) { TIX.out -= dt; TIX.mesh.position.x = -0.36 - Math.min(0.1, (1.6 - TIX.out) * 0.2); if (TIX.out <= 0) TIX.mesh.visible = false; }
+};
+
+// ---------- overflow bays: car alarms + little bumps (kid-friendly) ----------
+const CARS = { list: [], alarm: null, bump: null };
+function buildOverflow() {
+  const xs = [-38.7, -36.1, -33.5, -30.9];
+  for (const x of xs) { box(0.1, 0.01, 4.6, B(0xffffff), x - 1.3, 0.025, 65.3, scene); }
+  box(0.1, 0.01, 4.6, B(0xffffff), xs[3] + 1.3, 0.025, 65.3, scene);
+  const sgn = textPanel(2.6, 0.4, 'OVERFLOW PARKING', { bg: '#0b1f5c', px: 0.6 }, 512); sgn.position.set(-34.8, 2.6, 62.6); scene.add(sgn);
+  [[xs[0], 0xc62828, 'red hatchback', 'AL21 DIE'], [xs[1], 0x1565c0, 'blue estate', 'BX70 MEG'], [xs[3], 0xf9a825, 'yellow mini', 'SN19 ZAP']].forEach(([x, c, desc, reg]) => {
+    const m = buildCar(c); m.position.set(x, 0, 65.4); m.rotation.y = Math.PI; scene.add(m); addCol(x, 65.4, 1.9, 4.3);
+    const ind = []; for (const [ix, iz] of [[-0.85, 2.1], [0.85, 2.1], [-0.85, -2.1], [0.85, -2.1]]) { const l = box(0.22, 0.14, 0.06, B(0xff9100), ix, 0.75, iz, m); l.visible = false; ind.push(l); }
+    CARS.list.push({ m, desc, reg, ind, x, z: 65.4 });
+  });
+  addI({ posFn: () => CARS.bump ? CARS.bump.rev.m.position : V(0, 0, -999), r: 5, prio: 3, label: () => CARS.bump && CARS.bump.st === 'bumped' ? '🦺 Help after the little bump' : null, use: helpBump });
+  addI({ pos: V(-34.8, 1, 69), r: 4.5, prio: 3, label: () => CARS.alarm ? `🔕 Car alarm! Tannoy the owner of the ${CARS.alarm.desc}` : null, use: alarmOwner });
+}
+function startAlarm() {
+  if (CARS.alarm) return; const c = pick(CARS.list); CARS.alarm = c; c.t = 0;
+  if (S.mode === 'walk') say(`🚨 WEE-OO! A car alarm is going off in the overflow car park (${c.desc}) 🚗`, 3200);
+}
+function alarmOwner() {
+  const c = CARS.alarm; if (!c || c.owner) return; c.owner = true;
+  announce(`Would the owner of a ${c.desc}, registration ${c.reg.split('').join(' ')}, please return to your vehicle. Thank you.`, 4600);
+  setTimeout(() => {
+    const p = buildPerson(); p.position.set(-8.8, 0, 7); scene.add(p);
+    walkNPC(p, [[-4.6, 7], [-4.6, 61], [c.x + 1.4, 61], [c.x + 1.4, 64]], 2.8, () => {
+      CARS.alarm = null; c.owner = false; c.ind.forEach(l => l.visible = false); tone(1500, 0.06, 'square', 0.06); tone(1500, 0.06, 'square', 0.06, 0.12);
+      say(`🔑 Beep-beep! Owner: “So sorry! My dog bumped the horn 🐶” Alarm off. +2 🪙`, 3200); addCoins(2); task('alarm');
+      setTimeout(() => walkNPC(p, [[c.x + 1.4, 61], [-4.6, 61], [-4.6, 7], [-8.8, 4]], 1.6, () => scene.remove(p)), 1800);
+    });
+    if (S.mode === 'walk') say('🏃 The owner is hurrying out…', 2000);
+  }, 3500);
+}
+// a gentle bump: a car reversing out taps a passing car
+function startBump() {
+  if (CARS.bump || CARS.alarm) return;
+  const rev = CARS.list[1], mover = buildCar(0x43a047); mover.rotation.y = -Math.PI / 2; mover.position.set(-12, 0, 70.4); scene.add(mover);
+  const ind = []; for (const m of [rev.m, mover]) for (const [ix, iz] of [[-0.85, 2.1], [0.85, 2.1], [-0.85, -2.1], [0.85, -2.1]]) { const l = box(0.22, 0.14, 0.06, B(0xff9100), ix, 0.75, iz, m); l.visible = false; ind.push(l); }
+  const bang = textPanel(1.6, 0.6, '💥 BONK!', { bg: '#ffeb3b', fg: '#d50000', px: 0.8 }, 256); bang.visible = false; scene.add(bang);
+  CARS.bump = { rev, mover, ind, st: 'go', t: 0, bang, cone: null, steps: 0 };
+}
+function updateBump(dt) {
+  const b = CARS.bump; if (!b) return; const st = Math.min(dt, 0.05); b.t += st;
+  if (b.st === 'go') {
+    b.mover.position.x -= 4 * st; if (b.rev.m.position.z < 67.4) b.rev.m.position.z += 0.9 * st;
+    if (b.mover.position.x <= b.rev.x + 3.0) { b.st = 'bumped'; noise(0.25, 0.12); tone(180, 0.15, 'square', 0.08); b.bang.visible = true; b.bang.position.set(b.rev.x + 1.2, 2.6, 68.8); b.bang.rotation.y = Math.PI / 2 * 0; if (S.mode === 'walk') say('💥 Bonk! Two cars had a little bump in the car park. Nobody’s hurt – go and help them sort it out 🦺', 3600); }
+  } else if (b.st === 'bumped') { const on = Math.floor(b.t * 2.5) % 2 === 0; b.ind.forEach(l => l.visible = on); b.bang.lookAt(camera.position); }
+  else if (b.st === 'leave') {
+    b.mover.position.x -= 3 * st; b.ind.forEach(l => l.visible = false);
+    if (b.rev.m.position.z > 65.4) b.rev.m.position.z = Math.max(65.4, b.rev.m.position.z - 0.8 * st);
+    if (b.mover.position.x < -60) { scene.remove(b.mover); scene.remove(b.bang); if (b.cone) scene.remove(b.cone); CARS.bump = null; }
+  }
+}
+function helpBump() {
+  const b = CARS.bump; if (!b || b.st !== 'bumped') return;
+  showInfo('🦺 Little bump in the car park', `<p>Two cars touched bumpers at walking speed. Let’s help!</p><div class="drinkGrid"><button data-b="0">🙂 1. Check everyone’s OK</button><button data-b="1" disabled>🚧 2. Put out a warning cone</button><button data-b="2" disabled>📝 3. Help them swap details</button></div><p id="bMsg"></p>`, 'Later');
+  const bs = [...$('#infoB').querySelectorAll('[data-b]')], msgs = ['Everyone’s fine – just a tiny scratch on a bumper! 😅', 'Cone out so other drivers slow down 🚧', 'Names, numbers & insurance swapped. Handshakes all round 🤝'];
+  bs.forEach((bt, i) => bt.onclick = () => {
+    bt.disabled = true; bt.textContent = '✔ ' + bt.textContent.slice(2); $('#bMsg').textContent = msgs[i]; tone(700 + i * 150, 0.08, 'sine', 0.06);
+    if (i === 1 && !b.cone) { b.cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 10), M(0xff6d00)); b.cone.position.set(b.rev.x + 4.5, 0.3, 70.4); scene.add(b.cone); }
+    if (bs[i + 1]) bs[i + 1].disabled = false; else setTimeout(() => { closeModal(); S.paused = false; b.st = 'leave'; b.bang.visible = false; addCoins(3); task('bump'); say('🚗 All sorted – they drive off carefully. Thanks for helping! +3 🪙', 3200); }, 900);
+  });
+}
+
+// ---------- lost child (find them, bring them to customer services, announce for the parent) ----------
+const KID = { m: null, st: 'none', name: '', top: '', spot: null };
+const KID_SPOTS = [[-84, -10.5, 'the megastore walkway'], [-128, -12, 'the fresh market'], [-150, -4, 'the garden centre'], [40, -7.5, 'the extension aisles'], [-104, -45.5, 'the toy aisle'], [-2, -12, 'the middle aisle']];
+const DESKS = [[20.5, 1.4, 'main store customer services'], [-48, -41.6, 'megastore customer services']];
+function startLostChild(spotI) {
+  if (KID.st !== 'none') return;
+  const s = KID_SPOTS[spotI ?? randi(0, KID_SPOTS.length - 1)], tops = [['dinosaur jumper', 0x43a047], ['unicorn coat', 0xf48fb1], ['football shirt', 0x1e88e5], ['yellow raincoat', 0xffeb3b]];
+  const [top, col] = pick(tops); KID.name = pick(['Alfie', 'Maisie', 'Leo', 'Ruby', 'Oscar', 'Isla']); KID.top = top; KID.spot = s;
+  const m = buildPerson(); box(0.41, 0.62, 0.25, M(col), 0, 1.1, 0, m); m.scale.setScalar(0.58); m.position.set(s[0], 0, s[1]); m.rotation.y = rand(0, 6); scene.add(m); KID.m = m; KID.st = 'lost';
+  say(`🧒 A shopper says a little one called ${KID.name} (${top}) is lost near ${s[2]}. Can you find them? (pink dot on the minimap)`, 4200);
+}
+function kidUse() {
+  if (KID.st === 'lost') { KID.st = 'follow'; tone(600, 0.1, 'sine', 0.05); say(`🧒 ${KID.name}: “I can’t find my mummy 😢” – You: “Don’t worry, let’s go to customer services together!” (they’ll follow you)`, 4000); }
+}
+function updateKid(dt) {
+  if (!KID.m) return; const m = KID.m, st = Math.min(dt, 0.05);
+  if (KID.st === 'lost') { m.position.y = Math.abs(Math.sin(now() / 300)) * 0.03; return; }
+  if (KID.st === 'follow') {
+    const tx = player.pos.x + Math.sin(player.yaw) * 1.1, tz = player.pos.z + Math.cos(player.yaw) * 1.1, dx = tx - m.position.x, dz = tz - m.position.z, d = Math.hypot(dx, dz);
+    if (d > 8) { m.position.set(tx, 0, tz); } else if (d > 0.15) { const sp = Math.min(d, 3.2 * st * (d > 2 ? 1.6 : 1)); m.position.x += dx / d * sp; m.position.z += dz / d * sp; m.rotation.y = Math.atan2(dx, dz); animLimbs(m, true); } else animLimbs(m, false);
+    for (const [x, z, n] of DESKS) if (Math.hypot(player.pos.x - x, player.pos.z - z) < 3.5 && (player.lvl || 0) === 0) { KID.st = 'wait'; reunite(x, z, n); break; }
+  }
+}
+function reunite(x, z, n) {
+  animLimbs(KID.m, false);
+  announce(`Would the parent or guardian of ${KID.name}, wearing a ${KID.top}, please come to ${n.replace('megastore ', 'the megastore ').replace('main store ', '')}. Thank you.`, 4600);
+  setTimeout(() => {
+    const p = buildPerson(); p.position.set(x + 6, 0, z + 2); scene.add(p);
+    walkNPC(p, [[x + 1.2, z + 0.6]], 2.4, () => {
+      say(`🤗 “${KID.name}! There you are!” – “Thank you SO much for looking after them!” +5 🪙`, 3600); sfx.ok(); addCoins(5); task('child');
+      const k = KID.m; KID.m = null; KID.st = 'none';
+      setTimeout(() => { walkNPC(p, [[x + 8, z + 3]], 1.3, () => scene.remove(p)); walkNPC(k, [[x + 7.4, z + 3.4]], 1.3, () => scene.remove(k)); }, 1600);
+    });
+  }, 4200);
+}
+
+// ---------- kid-friendly robbery: alarm → call the police → caught, says sorry, gives it back ----------
+const ROB = { st: 'none', thief: null, car: null, cop: null, lights: [], t: 0, chip: null, gate: [] };
+function buildPoliceCar() {
+  const g = new THREE.Group(); g.add(buildCar(0xffffff));
+  const ck = canvasTex(256, 32, (c, w, h) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#1e3fbf' : '#dfff00'; c.fillRect(i * 16, j * 16, 16, 16); } });
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.36), new THREE.MeshBasicMaterial({ map: ck })); p.position.set(s * 0.91, 0.65, 0); p.rotation.y = s * Math.PI / 2; g.add(p); const t = textPanel(1.6, 0.28, 'POLICE', { bg: '#1e3fbf', px: 0.8 }, 256); t.position.set(s * 0.82, 1.18, -0.2); t.rotation.y = s * Math.PI / 2; g.add(t); }
+  box(1.0, 0.1, 0.3, M(0x222222), 0, 1.59, -0.2, g);
+  const l1 = box(0.42, 0.14, 0.26, B(0x2962ff), -0.26, 1.7, -0.2, g), l2 = box(0.42, 0.14, 0.26, B(0x2962ff), 0.26, 1.7, -0.2, g); ROB.lights = [l1, l2];
+  return g;
+}
+function buildRobGates() {
+  for (const x of [-10.6, -7.0]) { const m = box(0.12, 1.5, 0.5, M(0xcfd8dc), x, 0.75, 4.4, scene); const l = box(0.14, 0.12, 0.52, B(0xff1744), x, 1.56, 4.4, scene); l.visible = false; ROB.gate.push(l); }
+}
+function startRobbery() {
+  if (ROB.st !== 'none') return;
+  const t = personWith('thief'); t.position.set(-2, 0, -12); scene.add(t); ROB.thief = t; ROB.st = 'run'; ROB.t = 0; ROB.called = false;
+  walkNPC(t, [[-8.8, -2], [-8.8, 6], [-4.6, 9], [-4.6, 74], [-9, 78.2]], 3.4, () => { if (ROB.st === 'run') { ROB.st = 'waitbus'; say('🦹 “Where’s that bus?!” – the cheeky thief is stuck at the bus stop!', 3000); } });
+  if (!ROB.chip) { const c = document.createElement('button'); c.className = 'pickChip robChip'; c.onclick = () => { ac(); openCallPolice(); }; $('#hud').appendChild(c); ROB.chip = c; }
+  ROB.chip.textContent = '🚨 Call the police!'; ROB.chip.classList.remove('hidden');
+  say('🚨 BEEP BEEP BEEP! The security gates went off – someone ran out with a giant bag of chocolate coins! 🍫 Don’t chase – call the police!', 4400);
+}
+function openCallPolice() {
+  if (ROB.called) return say('🚓 The police are already on their way!');
+  showInfo('📞 Call the police', '<p>Someone ran out without paying. <b>Never chase or grab anyone</b> – staff stay safe and let the police sort it out.</p><p>What did you see?</p><div class="drinkGrid"><button data-r="1">👕 Stripy jumper & cap</button><button data-r="2">🍫 Big yellow bag</button></div><button id="robCall" class="big">📞 Call the police</button>', 'Cancel');
+  $('#infoB').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { b.classList.add('on'); tone(800, 0.05, 'sine', 0.05); });
+  $('#robCall').onclick = () => { closeModal(); S.paused = false; callPolice(); };
+}
+function callPolice() {
+  if (ROB.called || ROB.st === 'none') return; ROB.called = true; task('police');
+  [697, 852, 941].forEach((f, i) => tone(f, 0.2, 'sine', 0.05, i * 0.25));
+  say('📞 “Police, how can we help?” – “Thanks, a car’s on its way – stay inside and keep safe!” 🚓', 3600);
+  if (ROB.chip) ROB.chip.classList.add('hidden');
+  if (!ROB.car) { ROB.car = buildPoliceCar(); ROB.car.rotation.y = -Math.PI / 2; scene.add(ROB.car); }
+  ROB.car.visible = true; ROB.car.position.set(85, 0, BUS_Z); ROB.carSt = 'in';
+}
+function updateRob(dt) {
+  if (ROB.st === 'none') return; const st = Math.min(dt, 0.05); ROB.t += st;
+  const flash = Math.floor(ROB.t * 4) % 2 === 0;
+  ROB.gate.forEach(l => l.visible = !ROB.called && ROB.t < 30 && flash);
+  if (!ROB.called && ROB.t < 30 && Math.floor(ROB.t * 4) !== Math.floor((ROB.t - st) * 4) && Math.hypot(player.pos.x + 8.8, player.pos.z - 4) < 45) tone(flash ? 1400 : 1100, 0.12, 'square', 0.03);
+  if (!ROB.called && ROB.t > 45) { ROB.chip && ROB.chip.classList.add('hidden'); ROB.called = true; say('📞 A colleague called the police for you 🚓'); ROB.car = ROB.car || buildPoliceCar(); ROB.car.rotation.y = -Math.PI / 2; scene.add(ROB.car); ROB.car.visible = true; ROB.car.position.set(85, 0, BUS_Z); ROB.carSt = 'in'; }
+  const c = ROB.car; if (!c || !c.visible) return;
+  ROB.lights.forEach((l, i) => l.material.color.setHex((Math.floor(ROB.t * 5) + i) % 2 ? 0x2962ff : 0x0d1b4c));
+  const sirenOn = ROB.carSt === 'in' || ROB.carSt === 'out';
+  if (sirenOn) { ROB.sir = (ROB.sir || 0) - st; if (ROB.sir <= 0 && Math.hypot(player.pos.x - c.position.x, player.pos.z - c.position.z) < 90) { ROB.sir = 1.0; tone(950, 0.45, 'sine', 0.04); tone(720, 0.45, 'sine', 0.04, 0.5); } }
+  if (ROB.carSt === 'in') {
+    c.position.x -= Math.max(3, Math.min(14, c.position.x + 2)) * st;
+    if (c.position.x <= -2) { ROB.carSt = 'park'; const cop = personWith('police'); cop.position.set(-2, 0, BUS_Z + 1.5); scene.add(cop); ROB.cop = cop; ROB.copWait = true; say('🚓 The police have arrived at the bus stop!', 2500); }
+  } else if (ROB.carSt === 'park' && ROB.copWait && (ROB.st === 'waitbus' || ROB.st === 'run' && Math.hypot(ROB.thief.position.x + 4.6, ROB.thief.position.z - 70) < 6)) {
+    ROB.copWait = false; const th = ROB.thief, cop = ROB.cop; stopNPC(th); ROB.st = 'caught'; animLimbs(th, false);
+    walkNPC(cop, [[th.position.x + 0.9, th.position.z + 0.2]], 2.2, () => {
+      cop.rotation.y = -Math.PI / 2; th.rotation.y = Math.PI / 2;
+      say('👮 “Hello there. Is that yours?” – 🦹 “No… sorry! I’ll give it back 😳 I won’t do it again!”', 4000); if (th.userData.bag) th.userData.bag.visible = false;
+      setTimeout(() => {
+        say('👮 “Thanks for calling us – the chocolate coins are going back on the shelf! 🍫” +5 🪙', 3600); addCoins(5); addFund(1299, 'recovered');
+        walkNPC(th, [[-1, BUS_Z + 1.3]], 1.4); walkNPC(cop, [[-2.6, BUS_Z + 1.3]], 1.4, () => { scene.remove(th); scene.remove(cop); ROB.carSt = 'out'; });
+      }, 3800);
+    });
+  } else if (ROB.carSt === 'out') { c.position.x -= 9 * st; if (c.position.x < -215) { c.visible = false; ROB.st = 'none'; ROB.carSt = null; ROB.thief = null; ROB.gate.forEach(l => l.visible = false); } }
+}
+
+// ---------- power cut: lights out, tills offline, fix the fuse box in the warehouse ----------
+const PWR = { on: false, em: [], t: 0 };
+function buildFuseBox() {
+  const x = 2.2, z = -41.6, g = new THREE.Group();
+  box(1.2, 1.6, 0.3, M(0x9e9e9e), 0, 1.4, 0, g); box(1.1, 1.5, 0.02, M(0xbdbdbd), 0, 1.4, 0.16, g);
+  const w = textPanel(0.9, 0.22, '⚡ FUSE BOX', { bg: '#ffeb3b', fg: '#111', px: 0.7 }, 256); w.position.set(0, 2.38, 0.17); g.add(w);
+  PWR.led = box(0.08, 0.08, 0.03, B(0x00e676), 0.45, 2.0, 0.18, g);
+  g.position.set(x, 0, z); scene.add(g); addCol(x, z, 1.3, 0.4);
+  addI({ pos: V(x, 1, z + 1.2), r: 1.8, prio: 2, label: () => PWR.on ? '⚡ Fix the power at the fuse box!' : '⚡ Fuse box (all good)', use: () => PWR.on ? openFuse() : say('⚡ All breakers ON – green light 👍') });
+  // emergency lights (only glow in a power cut)
+  for (const [ex, ez, ey] of [[-8.8, 4.6, 3.6], [0, -20, 4.9], [-20, -20, 4.9], [20, -20, 4.9], [2, -38, 4.9], [-64, 4.4, 4.2], [-90, -12, 6], [-120, -12, 6]]) { const l = box(0.5, 0.12, 0.2, B(0x76ff03), ex, ey, ez, scene); l.visible = false; PWR.em.push(l); }
+  dest('Warehouse fuse box ⚡', x, z + 1.6, 0, 0, 'Hubs');
+}
+function startPowerCut() {
+  if (PWR.on) return; PWR.on = true; PWR.t = 0; PWR.wasLights = world.lightsOn !== false;
+  setLights(false); PWR.em.forEach(l => l.visible = true); if (PWR.led) PWR.led.material.color.setHex(0xff1744);
+  noise(0.6, 0.08); tone(120, 0.8, 'sawtooth', 0.05);
+  setTimeout(() => say('⚡ POWER CUT! Lights and tills are off. Only the green emergency lights are on. Go to the ⚡ fuse box in the warehouse to fix it!', 4600), 60);
+  if (MEGA.tvT) drawTV(0);
+}
+function endPowerCut() {
+  PWR.on = false; setLights(true); PWR.em.forEach(l => l.visible = false); if (PWR.led) PWR.led.material.color.setHex(0x00e676);
+  setTimeout(() => { announce('The power is back on. Thank you for your patience, shoppers!'); }, 80);
+}
+const _tillOn75 = tillSignedOn; // tills are offline during a power cut
+ tillSignedOn = function () { return !PWR.on && _tillOn75(); };
+const _tillMsg75 = tillBlockMsg; tillBlockMsg = function () { return PWR.on ? '⚡ Power cut – the till is offline. Fix the fuse box in the warehouse!' : _tillMsg75(); };
+const _drawTV75 = drawTV; drawTV = function (t) { if (PWR.on && MEGA.tvT) { const g = MEGA.tvT.image.getContext('2d'); g.fillStyle = '#050505'; g.fillRect(0, 0, MEGA.tvT.image.width, MEGA.tvT.image.height); MEGA.tvT.needsUpdate = true; return; } return _drawTV75(t); };
+function openFuse() {
+  const names = ['💡 Shop lights', '🛒 Tills', '❄️ Freezers', '☕ Café', '🚪 Doors', '📺 TV wall'];
+  const st = { main: true, br: names.map(() => Math.random() < 0.5) }; if (st.br.every(b => b)) st.br[randi(0, 5)] = false;
+  const draw = () => {
+    $('#infoB').innerHTML = `<p>Some breakers have tripped ⬇️. Safety first: switch <b>MAIN off</b>, flip the tripped ones <b>up</b>, then switch <b>MAIN back on</b>.</p>
+      <div class="fuse"><button id="fMain" class="fMain ${st.main ? 'up' : 'down'}">MAIN<br>${st.main ? 'ON ⬆' : 'OFF ⬇'}</button>${st.br.map((u, i) => `<button data-f="${i}" class="${u ? 'up' : 'down'}">${names[i]}<br>${u ? '⬆ ON' : '⬇ OFF'}</button>`).join('')}</div><p id="fMsg"></p>`;
+    $('#fMain').onclick = () => {
+      st.main = !st.main; noise(0.1, 0.08); tone(st.main ? 300 : 200, 0.08, 'square', 0.06);
+      if (st.main && st.br.every(b => b)) { closeModal(); S.paused = false; endPowerCut(); addCoins(4); task('power'); setTimeout(() => say('💡 Clunk… hummmm… POWER’S BACK! Lights, tills and freezers are on. +4 🪙', 3600), 1200); return; }
+      draw(); if (st.main) $('#fMsg').textContent = '⚡ Click… it tripped straight away – some breakers are still down!';
+    };
+    $('#infoB').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { if (st.main) { sfx.buzz(); $('#fMsg').textContent = '🛑 Safety first! Switch MAIN off before touching the breakers.'; return; } st.br[+b.dataset.f] = !st.br[+b.dataset.f]; noise(0.08, 0.06); draw(); });
+  };
+  showInfo('⚡ Fuse box', '', 'Later'); draw();
+}
+
+// ---------- Black Friday / Christmas Eve rush ----------
+const RUSH = { on: false, kind: '', t: 0, crowd: [], banners: [], chip: null, served0: 0, spawnQ: 0 };
+const RUSH_KIND = { bf: { name: 'BLACK FRIDAY', bg: '#111', fg: '#ffeb3b', sub: 'Mega deals everywhere · When it’s gone, it’s gone!', msg: 'Attention shoppers! The Black Friday rush has started. Mega deals in every aisle!' },
+  xe: { name: 'CHRISTMAS EVE', bg: '#b71c1c', fg: '#fff', sub: 'Last-minute gifts · We close at 4pm · Merry Christmas!', msg: 'Merry Christmas Eve shoppers! We close at four o’clock today. Last-minute gifts are in the middle aisle!' } };
+function startRush(kind = 'bf', secs = 120) {
+  if (RUSH.on) endRush(true);
+  const K = RUSH_KIND[kind]; Object.assign(RUSH, { on: true, kind, t: secs, served0: S.stats.served });
+  announce(K.msg, 4600);
+  for (const [x, y, z, ry] of [[-8.8, 3.9, 3.6, 0], [0, 3.9, -8, 0], [-60, 6.2, -9, Math.PI / 2], [-90, 6.2, -10.5, 0], [-120, 6.2, -10.5, 0], [-8.8, 3.3, 5.7, 0]]) {
+    const p = textPanel(4.2, 0.9, K.name, { bg: K.bg, fg: K.fg, sub: K.sub, px: 0.6 }, 1024); p.position.set(x, y, z); p.rotation.y = ry; scene.add(p); RUSH.banners.push(p);
+    if (ry === 0 || ry === Math.PI / 2) { const b = p.clone(); b.rotation.y = ry + Math.PI; b.position.x += ry ? -0.01 : 0; b.position.z += ry ? 0 : -0.01; scene.add(b); RUSH.banners.push(b); }
+  }
+  const n = LOW ? 6 : 18;
+  for (let k = 0; k < n; k++) {
+    const p = kind === 'xe' && Math.random() < 0.5 ? personWith('none') : buildPerson(); if (kind === 'xe' && Math.random() < 0.4) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 8), M(0xd50000)); h.position.y = 1.75; p.add(h); }
+    scene.add(p); RUSH.crowd.push(p);
+    if (k % 2) { p.position.set(rand(-134, -44), 0, rand(-13, -8.5)); rushWander(p); }
+    else { p.position.set(12 - k * 0.5, 0, 6.5 + rand(-0.15, 0.15)); rushQueue(p); }
+  }
+  if (!RUSH.chip) { const c = document.createElement('div'); c.className = 'rushChip'; $('#hud').appendChild(c); RUSH.chip = c; }
+  RUSH.chip.classList.remove('hidden'); RUSH.chip.style.background = K.bg; RUSH.chip.style.color = K.fg;
+  if (S.open) S.spawnT = Math.min(S.spawnT, 0.5);
+  [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.15, 'triangle', 0.07, i * 0.12));
+}
+function rushWander(p) { if (!RUSH.on) return; walkNPC(p, [[rand(-134, -44), rand(-13, -8.5)]], rand(1.6, 2.6), () => setTimeout(() => rushWander(p), rand(200, 1500))); }
+function rushQueue(p) { if (!RUSH.on) return; walkNPC(p, [[-6.6, 6.5], [-8.8, 4.2]], rand(1.1, 1.6), () => { if (!RUSH.on) return; p.position.set(rand(10, 14), 0, 6.5); rushQueue(p); }); }
+function endRush(quiet) {
+  if (!RUSH.on) return; RUSH.on = false;
+  for (const p of RUSH.crowd) { stopNPC(p); scene.remove(p); } RUSH.crowd = []; for (const b of RUSH.banners) scene.remove(b); RUSH.banners = [];
+  if (RUSH.chip) RUSH.chip.classList.add('hidden');
+  if (quiet) return;
+  const served = S.stats.served - RUSH.served0, bonus = 5 + served * 3, fund = 20000 + served * 2500; addCoins(bonus); addFund(fund, 'rush'); task('rush');
+  showInfo(`🛍 ${RUSH_KIND[RUSH.kind].name} rush – done!`, `<p>Phew! The rush is over 😅</p><p>👥 Customers you served: <b>${served}</b><br>🪙 Bonus: <b>+${bonus}</b><br>💷 Store takings: <b>+${money(fund)}</b></p><p>Spend the takings on 🏬 store upgrades in the shop!</p>`, 'Phew! ✔');
+}
+function updateRush(dt) {
+  if (!RUSH.on) return; RUSH.t -= dt;
+  if (S.open && !X.cmode && S.spawnT > 1.2) S.spawnT = 1.2;
+  if (RUSH.chip) { const s = Math.max(0, Math.ceil(RUSH.t)); RUSH.chip.textContent = `🛍 ${RUSH_KIND[RUSH.kind].name} RUSH · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · served ${S.stats.served - RUSH.served0}`; RUSH.chip.classList.toggle('hidden', !!S.modal); }
+  if (RUSH.t <= 0) endRush();
+}
+
+// ---------- random events + controls ----------
+X.events = LS('events') ?? true;
+const EV75 = { t: 100 };
+function randomEvent() {
+  const list = [];
+  if (KID.st === 'none') list.push(startLostChild);
+  if (!CARS.alarm) list.push(startAlarm);
+  if (!CARS.bump && !CARS.alarm) list.push(startBump);
+  if (ROB.st === 'none') list.push(startRobbery);
+  if (!PWR.on) list.push(startPowerCut);
+  if (list.length) pick(list)();
+}
+const _xcr75 = extraCtrlRows;
+extraCtrlRows = function (row) {
+  return _xcr75(row) + row('🎲 Random events', `<button data-c="ev_auto">${X.events ? 'ON' : 'OFF'}</button>`) +
+    row('🛍 Rush event', `<button data-c="ev_bf">BLACK FRIDAY</button> <button data-c="ev_xe">XMAS EVE</button>`) +
+    row('🧒 Lost child', `<button data-c="ev_child">START</button>`) + row('🚨 Car alarm', `<button data-c="ev_alarm">START</button>`) + row('💥 Car park bump', `<button data-c="ev_bump">START</button>`) +
+    row('🦹 Shoplifter (no violence)', `<button data-c="ev_rob">START</button>`) + row('⚡ Power cut', `<button data-c="ev_power">${PWR.on ? 'ON NOW' : 'START'}</button>`) +
+    row('📦 Click & Collect car', `<button data-c="ev_cc">CALL</button>`) + row('🚌 Route 7 bus', `<button data-c="ev_bus">CALL</button>`);
+};
+$('#tabCtrl').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !b.dataset.c || !b.dataset.c.startsWith('ev_')) return;
+  const c = b.dataset.c;
+  if (c === 'ev_auto') { X.events = !X.events; SS('events', X.events); renderCtrl(); return; }
+  closeModal(); S.paused = false;
+  ({ ev_bf: () => startRush('bf'), ev_xe: () => startRush('xe'), ev_child: () => startLostChild(), ev_alarm: startAlarm, ev_bump: startBump, ev_rob: startRobbery, ev_power: startPowerCut,
+    ev_cc: () => { if (CC.st === 'away') CC.t = 0; else say('📦 A Click & Collect car is already here'); }, ev_bus: () => { if (BUS.st === 'away') BUS.nextT = 0; else say('🚌 The bus is already on its way'); } })[c]();
+});
+// minimap markers for active events
+const _drawMini75 = drawMini;
+drawMini = function () {
+  _drawMini75(); if (!MAP.cv || typeof mctx === 'undefined') return;
+  const k = 224 / 68, pts = [];
+  if (KID.m) pts.push([KID.m.position.x, KID.m.position.z, '#ff4fa3', '🧒']);
+  if (CARS.alarm) pts.push([CARS.alarm.x, CARS.alarm.z, '#ff9100', '🚨']);
+  if (CARS.bump) pts.push([CARS.bump.rev.x, 68, '#ff9100', '💥']);
+  if (ROB.thief && ROB.st !== 'none') pts.push([ROB.thief.position.x, ROB.thief.position.z, '#ff1744', '🦹']);
+  if (PWR.on) pts.push([2.2, -40.4, '#ffeb3b', '⚡']);
+  if (CC.st === 'wait') pts.push([CC_BAY, CC_Z - 3, '#2979ff', '📦']);
+  for (const [x, z, col, ic] of pts) {
+    const mx = clamp(112 + (x - player.pos.x) * k, 12, 212), my = clamp(112 + (z - player.pos.z) * k, 12, 182);
+    mctx.fillStyle = col; mctx.strokeStyle = '#fff'; mctx.lineWidth = 3; mctx.beginPath(); mctx.arc(mx, my, 11, 0, 7); mctx.fill(); mctx.stroke();
+    mctx.font = '13px Arial'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText(ic, mx, my + 1);
+  }
+};
+
+// ---------- v7.5 wiring ----------
+TASKS.push(['bus', 'Ride the Route 7 bus', 1, 5], ['cc', 'Hand out 2 Click & Collect orders', 2, 10], ['jam', 'Clear a barrier ticket jam', 1, 5], ['alarm', 'Sort out a car alarm', 1, 5],
+  ['bump', 'Help after a car park bump', 1, 5], ['child', 'Reunite a lost child with their family', 1, 10], ['police', 'Call the police about a shoplifter', 1, 5], ['power', 'Fix a power cut', 1, 10], ['rush', 'Survive a Black Friday or Christmas Eve rush', 1, 15]);
+buildStoreUps(); buildBus(); buildCC(); buildTickets(); buildOverflow(); buildRobGates(); buildFuseBox();
+addI({ posFn: () => KID.m ? KID.m.position : V(0, 0, -999), r: 2.2, prio: 4, label: () => KID.st === 'lost' ? `🧒 Help ${KID.name} – they’re lost` : null, use: kidUse });
+buildMapCanvas();
+const _umV75 = updateMore;
+updateMore = dt => {
+  _umV75(dt);
+  updateNPCs(dt); updateBus(dt); updateCC(dt); updateBump(dt); updateKid(dt); updateRob(dt); updateRush(dt);
+  if (CARS.alarm) { const c = CARS.alarm; c.t += dt; const on = Math.floor(c.t * 3) % 2 === 0; c.ind.forEach(l => l.visible = on); if (Math.floor(c.t * 3) !== Math.floor((c.t - dt) * 3) && Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < 70) tone(on ? 1250 : 900, 0.25, 'square', 0.025); if (c.t > 90 && !c.owner) alarmOwner(); }
+  if (SU.jet && SU.jet.parent.visible) SU.jet.rotation.y += dt * 3;
+  if (SU.swing) { SU.swingT = Math.max(0, (SU.swingT || 0) - dt); SU.swing.rotation.z = Math.sin(now() / 450) * (0.15 + Math.min(1, SU.swingT) * 0.6); }
+  if (PWR.on) { PWR.t += dt; PWR.em.forEach((l, i) => l.visible = Math.sin(PWR.t * 7 + i) > -0.9); hemi.intensity = 0.22; sun.intensity = Math.min(sun.intensity, 0.25); }
+  if (X.events && S.mode === 'walk' && !S.modal && !X.drone && !RUSH.on) { EV75.t -= dt; if (EV75.t <= 0) { EV75.t = rand(150, 260); randomEvent(); } }
+};
+Object.assign(window.__game, { v75: { V75, BUS, CC, TIX, CARS, KID, ROB, PWR, RUSH, SU, STORE_UP, EV75, startRush, endRush, startLostChild, startAlarm, startBump, startRobbery, callPolice, startPowerCut, endPowerCut, openFuse, openCC, ccArrive, boardBus, takeTicket, payParking, fixJam, helpBump, alarmOwner, kidUse, applyStoreUps, addFund, renderShop: () => renderShop(), walk: dt => updateWalk(dt) } });
+
+// =====================================================================
+// ---------- v7.5: thermal receipt printers on every till + SCO ----------
+// =====================================================================
+const RCP = { list: [], by: {}, emptyT: 70, ambT: 6, trans: 1000 + randi(0, 8000), hits: [], tap: null };
+const RCP_TEX = canvasTex(64, 256, (g, w, h) => {
+  g.fillStyle = '#fbfbf7'; g.fillRect(0, 0, w, h); g.fillStyle = '#555';
+  g.fillStyle = '#0b1f5c'; g.fillRect(14, 6, 36, 16); g.fillStyle = '#fff'; g.font = 'bold 12px monospace'; g.textAlign = 'center'; g.fillText('ALDI', w / 2, 18); g.fillStyle = '#444';
+  for (let y = 34; y < h - 34; y += 11) { const a = 6 + Math.random() * 26; g.fillRect(5, y, a, 3); g.fillRect(w - 18, y, 12, 3); }
+  g.fillRect(5, h - 46, 54, 4);
+  for (let x = 6; x < w - 6; x += 3) if (Math.random() < 0.6) g.fillRect(x, h - 26, 2, 16);
+});
+const RCP_GEO = new THREE.PlaneGeometry(0.066, 1); RCP_GEO.translate(0, 0.5, 0);
+function makePrinter(key, label, x, y, z, ry, parent, extra = {}) {
+  const sg = new THREE.Group(), body = M(0x26292e);
+  box(0.16, 0.085, 0.18, body, 0, 0.0425, 0, sg); // base
+  box(0.14, 0.012, 0.012, M(0x0d0e10), 0, 0.09, 0.055, sg); // paper slot
+  box(0.13, 0.03, 0.006, M(0x3a3f45), 0, 0.03, 0.091, sg); // front panel
+  sg.position.set(x, y, z); sg.rotation.y = ry; sg.updateMatrixWorld(true);
+  const p = Object.assign({ key, label, x, y, z, ry, empty: false, last: null, paperT: 0, paperH: 0, hangT: 0, lidT: 0, busy: false }, extra);
+  const g = new THREE.Group(); g.position.copy(sg.position); g.rotation.y = ry;
+  // hinged lid (dark grey with a lighter top) – opens when changing the roll
+  const hinge = new THREE.Group(); hinge.position.set(0, 0.085, -0.09); g.add(hinge);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.022, 0.135), M(0x3d4248)); lid.position.set(0, 0.011, 0.0675); hinge.add(lid);
+  const btn = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.02), M(0x9aa1a8)); btn.position.set(0.05, 0.024, 0.11); hinge.add(btn);
+  p.hinge = hinge;
+  // status LED on the front
+  p.led = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.006), new THREE.MeshBasicMaterial({ color: 0x00e676 })); p.led.position.set(0.055, 0.06, 0.092); g.add(p.led);
+  // paper roll inside (shown when the lid's open) + the receipt that feeds out of the slot
+  p.roll = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 14), M(0xf5f5f0)); p.roll.rotation.z = Math.PI / 2; p.roll.position.set(0, 0.05, -0.02); p.roll.visible = false; g.add(p.roll);
+  p.paper = new THREE.Mesh(RCP_GEO, new THREE.MeshBasicMaterial({ map: RCP_TEX, side: THREE.DoubleSide })); p.paper.position.set(0, 0.092, 0.058); p.paper.rotation.x = -0.1; p.paper.scale.y = 0.001; p.paper.visible = false; g.add(p.paper);
+  p.stub = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.008, 0.004), M(0xfbfbf7)); p.stub.position.set(0, 0.096, 0.058); g.add(p.stub);
+  p.hit = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), new THREE.MeshBasicMaterial({ visible: false })); p.hit.position.y = 0.12; p.hit.userData.printer = p; g.add(p.hit);
+  (parent || scene).add(g); p.g = g; p.static = sg;
+  RCP.list.push(p); RCP.by[key] = p; RCP.hits.push(p.hit);
+  addIL({ pos: V(x + Math.sin(ry) * 0.5, 1, z + Math.cos(ry) * 0.5), r: extra.r || 1.0,
+    prio: () => p.empty ? 2.6 : (p.hangT > 0 ? 2.2 : 0.2),
+    label: () => p.empty ? (X.cmode ? `🧾 ${label}: printer out of paper` : `🧻 Change the paper roll – ${label}`) : p.last ? `🧾 Read the receipt – ${label}` : `🧾 Receipt printer – ${label}`,
+    use: () => tapPrinter(p) }, 0);
+  return p;
+}
+function rcpStatic(list, parent) { const g = new THREE.Group(); for (const p of list) { p.static.updateMatrixWorld(true); g.add(p.static); } (parent || scene).add(LOW ? g : mergeGroup(g)); }
+
+function buildPrinters() {
+  const mainT = [], mainS = [], megaT = [], megaS = [];
+  // our till (Till 3): replaces the old beige box under the screen
+  const pp = world.printerPos || V(0.19, DESK_Y + 0.09, -0.33);
+  const mine = stations.find(s => s.kind === 'mytill');
+  mainT.push(makePrinter('T3', `Till ${TILL_NO}`, pp.x, DESK_Y + 0.032, pp.z, -0.2, null, { st: mine, kind: 'mytill', n: TILL_NO, r: 1.3 }));
+  scene.traverse(o => { if (o.isMesh && o !== mainT[0].hit && o.geometry && o.geometry.parameters && o.geometry.parameters.width === 0.15 && Math.abs(o.getWorldPosition(V(0, 0, 0)).distanceTo(pp)) < 0.02) o.visible = false; });
+  // the other staffed tills 1–10
+  for (const sg of signs) if (sg.x !== undefined && (!LOW || Math.abs(sg.x) < 3)) {
+    const st = stations.find(s => s.kind === 'till' && s.sg === sg);
+    mainT.push(makePrinter('T' + sg.n, `Till ${sg.n}`, sg.x + 0.22, DESK_Y, -0.3, -0.2, null, { st, sg, kind: 'till', n: sg.n }));
+  }
+  // self-checkouts 1–15
+  for (const st of stations) if (st.kind === 'sco') { const p = makePrinter('S' + st.n, `Self-checkout ${st.n}`, st.x + 0.19, 0.94, st.z - 0.13, 0, null, { st, kind: 'sco', n: st.n }); st.printer = p; mainS.push(p); }
+  if (mine) mine.printer = mainT[0];
+  for (const p of mainT) if (p.st) p.st.printer = p;
+  rcpStatic(mainT); rcpStatic(mainS);
+  // megastore tills 7–15 and self-checkouts 21–32
+  const fz = MEGA.zones.find(z => z.name === 'front'), par = fz ? fz.g : scene;
+  for (let i = 0; i < 9; i++) { const sx = -124 + i * 3; megaT.push(makePrinter('M' + (7 + i), `Megastore Till ${7 + i}`, sx - 0.2, 0.85, 0.35, -Math.PI / 2, par, { kind: 'mtill', n: 7 + i, mega: true })); }
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) { const k = r * 6 + i, x = -95 + i * 3.4, zz = r ? -0.6 : -4.2; megaS.push(makePrinter('Q' + (21 + k), `Self-checkout ${21 + k}`, x + 0.17, 1.0, zz + 0.1, 0, par, { kind: 'msco', n: 21 + k, mega: true })); }
+  rcpStatic(megaT, par); rcpStatic(megaS, par);
+}
+
+// ---- receipts ----
+function rcpItems(n) {
+  const out = []; for (let k = 0; k < n; k++) { const d = pick(PRODUCTS); out.push({ name: d.name, price: d.p || 99 }); }
+  if (Math.random() < 0.25) out.push({ name: 'Bag for life', price: 65 });
+  return out;
+}
+function rcpMake(p, lines, method, tendered, change, by) {
+  lines = lines.filter(l => !l.voided && !l.void || /^PRICE OVR|^🎟|^COUPON/.test(l.name || ''));
+  const tot = lines.reduce((s, l) => s + l.price, 0);
+  if (!method) { method = Math.random() < 0.65 ? 'CONTACTLESS VISA' : 'CASH'; if (method === 'CASH') { tendered = [500, 1000, 2000, 5000].find(n => n >= tot) || Math.ceil(tot / 1000) * 1000; change = tendered - tot; } }
+  return { where: p.label, till: p.label, by: by || (p.sg && p.sg.staff && (p.sg.staff.name || 'Colleague')) || (p.kind.includes('sco') ? p.label : 'Colleague'), lines, tot, method, tendered: tendered || tot, change: change || 0, time: new Date(), trans: ++RCP.trans, op: 100 + (p.n || 0) * 7 };
+}
+function rcpPrint(p, r, opts = {}) {
+  if (!p) return;
+  const near = S.mode !== 'walk' ? p.kind === 'mytill' : Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 14;
+  if (p.empty) {
+    if (near || opts.player) { tone(300, 0.25, 'square', 0.05); tone(240, 0.3, 'square', 0.05, 0.3); say(`🧾 ${p.label}: no paper – the receipt couldn’t print! ${X.cmode ? 'A colleague will change the roll 🙋' : 'Change the paper roll 🧻'}`, 3200); }
+    if (r) p.pending = r; return;
+  }
+  p.last = r; p.busy = true; p.paperT = 0; p.paperH = Math.min(0.3, 0.12 + 0.016 * (r ? r.lines.length : 6)); p.paper.visible = true; p.paper.scale.y = 0.001; p.hangT = opts.player ? 25 : rand(4, 8);
+  if (near) whirr(); p.uses = (p.uses || 0) + 1;
+}
+function whirr() {
+  if (!settings.sound) return;
+  tone(140, 0.85, 'sawtooth', 0.025); tone(285, 0.85, 'square', 0.012); noise(0.85, 0.035);
+  for (let k = 0; k < 8; k++) tone(900 + (k % 2) * 120, 0.02, 'square', 0.015, k * 0.1);
+  tone(1600, 0.05, 'triangle', 0.03, 0.95); // tear
+}
+function updatePrinters(dt) {
+  const t = now() / 1000;
+  for (const p of RCP.list) {
+    if (p.empty) p.led.material.color.setHex(Math.floor(t * 3) % 2 ? 0xff1744 : 0x330000);
+    else p.led.material.color.setHex(p.busy ? 0xffc400 : 0x00e676);
+    p.stub.visible = !p.empty;
+    if (p.busy) { p.paperT += dt; const q = Math.min(1, p.paperT / 0.9); p.paper.scale.y = Math.max(0.001, p.paperH * q); p.paper.rotation.x = -0.1 - 0.25 * q; if (q >= 1) p.busy = false; }
+    else if (p.paper.visible && p.hangT > 0) { p.hangT -= dt; if (p.hangT <= 0) p.paper.visible = false; }
+    if (p.lidT > 0) { p.lidT -= dt; const o = p.lidT > 1.6 ? Math.min(1, (2.6 - p.lidT) * 3) : Math.max(0, (p.lidT - 0.3) * 1.2); p.hinge.rotation.x = -1.6 * Math.min(1, o); p.roll.visible = o > 0.05; p.roll.position.y = 0.08 + Math.max(0, p.lidT - 1.3) * 0.18; if (p.lidT <= 0) { p.hinge.rotation.x = 0; p.roll.visible = false; } }
+  }
+  if (!S.started || X.closed) return;
+  // the other tills and self-checkouts finish sales now and then
+  RCP.ambT -= dt;
+  if (RCP.ambT <= 0) {
+    RCP.ambT = LOW ? rand(9, 16) : rand(4, 9);
+    const cand = RCP.list.filter(p => !p.busy && !p.empty && (p.kind === 'till' ? p.sg.open && !(p.st && (p.st.oos || p.st.fault)) : p.kind === 'mtill' || p.kind === 'msco') && Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 30);
+    if (cand.length) { const p = pick(cand); rcpPrint(p, rcpMake(p, rcpItems(randi(2, 9)))); }
+  }
+  // 'paper roll empty' fault now and then (staff mode)
+  if (!X.cmode) {
+    RCP.emptyT -= dt;
+    if (RCP.emptyT <= 0) {
+      RCP.emptyT = RCP.force ? 1e9 : rand(60, 120);
+      const cand = RCP.list.filter(p => !p.empty && !(p.st && p.st.fault) && Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 40);
+      if (cand.length) paperOut(pick(cand));
+    }
+  }
+}
+function paperOut(p, silent) {
+  if (!p || p.empty) return;
+  if (p.st) { setFault(p.st, 'paper', true); }
+  p.empty = true; p.paper.visible = false; p.hangT = 0; p.busy = false;
+  if (!silent) { tone(1046, 0.12, 'sine', 0.08); tone(784, 0.18, 'sine', 0.08, 0.14); say(`🧻 ${p.label}: receipt printer has run out of paper – go and change the roll!`, 3600); }
+}
+function refill(p, msg) {
+  p.empty = false; p.lidT = 2.6; noise(0.5, 0.05); tone(500, 0.06, 'square', 0.05, 0.4); tone(700, 0.06, 'square', 0.05, 2.0);
+  setTimeout(() => { const r = p.pending || rcpMake(p, [{ name: '*** TEST PRINT ***', price: 0 }, { name: 'New paper roll fitted', price: 0 }], 'TEST', 0, 0, 'Dominik'); p.pending = null; rcpPrint(p, r, { player: true }); }, 2700);
+  if (msg) say(msg, 3000);
+}
+function tapPrinter(p) {
+  ac();
+  if (p.empty) {
+    if (X.cmode) { say('🙋 “Sorry! The receipt roll’s run out – I’ll change it for you.”', 3000); setTimeout(() => { if (p.empty) { if (p.st) setFault(p.st, null, true); refill(p); } }, 2500); return; }
+    if (p.st) { fixed(p.st, `New paper roll fitted at ${p.label} 🧻`); return; }
+    p.empty = false; refill(p); sfx.coin(); addCoins(3); task('fault'); say(`✔ New paper roll fitted at ${p.label} 🧻 +3 🪙`, 3000); return;
+  }
+  if (!p.last) { tone(1400, 0.04, 'square', 0.04); return say(`🧾 ${p.label}: no receipt yet – finish a sale here and it’ll print ✔`, 2600); }
+  p.paper.visible = false; p.hangT = 0; S.paused = S.mode === 'walk' ? S.paused : S.paused;
+  showReceipt(p.last, null);
+}
+// keep printers in step with the existing paper fault + staff-menu fix
+const _setFault75e = setFault;
+setFault = function (st, f, silent) {
+  _setFault75e(st, f, silent);
+  const p = st && st.printer; if (!p) return;
+  if (f === 'paper') { p.empty = true; p.paper.visible = false; p.hangT = 0; p.busy = false; }
+  else if (!f && p.empty) refill(p);
+};
+
+// ---- hooks: which sale prints where ----
+const _cardAnim75e = cardAnim; cardAnim = function (c) { RCP.pay = { method: 'CONTACTLESS VISA', tendered: 0, change: 0 }; return _cardAnim75e(c); };
+const _openCash75e = openCash; openCash = function (c) { const r = _openCash75e(c); if (cashState) RCP.pay = { method: 'CASH', tendered: cashState.given, change: cashState.due }; return r; };
+const _completeSale75e = completeSale;
+completeSale = function (c) {
+  const r = _completeSale75e(c);
+  try { const p = RCP.by['T' + TILL_NO], pay = RCP.pay || {}; rcpPrint(p, rcpMake(p, (c.lines || []).slice(), pay.method || 'CONTACTLESS VISA', pay.tendered, pay.change, 'Dominik'), { player: true }); RCP.pay = null; } catch (e) { console.warn(e); }
+  return r;
+};
+printReceipt = function () {
+  const p = RCP.by['T' + TILL_NO];
+  kpShow(p && p.empty ? 'PRINTER: NO PAPER 🧻' : S.lastSale ? `RECEIPT PRINTED ${money(S.lastSale)} 🧾` : 'RECEIPT PRINTED 🧾');
+  if (p) rcpPrint(p, p.last || rcpMake(p, [{ name: 'NO SALE', price: 0 }], 'COPY', 0, 0, 'Dominik'), { player: true });
+};
+const _custPaid75e = custPaid;
+custPaid = function (where, by, lines, method, tendered, change) {
+  const r = _custPaid75e(where, by, lines, method, tendered, change);
+  if (/^Till/.test(where) && typeof CT !== 'undefined' && CT.sg) {
+    const p = RCP.by[(CT.sg.mega ? 'M' : 'T') + CT.sg.n];
+    if (p) { const R = rcpMake(p, lines.slice(), method, tendered, change, by); rcpPrint(p, R, { player: true }); CUST.lastR = R; }
+  }
+  return r;
+};
+const _scoFinish75e = scoFinish;
+scoFinish = function (method, tendered, change) {
+  const st = scoSt; _scoFinish75e(method, tendered, change);
+  const m = ($('#scoTitle').textContent.match(/(\d+)\s*$/) || [])[1], n = +m;
+  const p = n >= 21 ? RCP.by['Q' + n] : st && st.printer;
+  if (p) { const R = Object.assign(rcpMake(p, scoS.lines.slice(), method, tendered, change, scoS.receipt && scoS.receipt.by), { where: p.label }); scoS.receipt = R; if (X.cmode) CUST.lastR = R; rcpPrint(p, R, { player: true }); }
+};
+const _updateSCO75e = updateSCO;
+updateSCO = function (dt) {
+  const done = stations.filter(s => s.kind === 'sco' && s.cust && !s.fault && s.custT - dt <= 0);
+  _updateSCO75e(dt);
+  for (const s of done) if (!s.cust && s.printer) rcpPrint(s.printer, rcpMake(s.printer, rcpItems(randi(3, 10))));
+};
+
+// ---- Aldi-style itemised receipt ----
+showReceipt = function (r, back) {
+  if (!r) return;
+  const d = r.time instanceof Date ? r.time : new Date(), till = r.till || r.where || 'Till';
+  const tn = (String(till).match(/(\d+)/) || [, TILL_NO])[1];
+  const L = r.lines.map(l => `<div class="r"><span>${esc(l.name)}</span><span>${money(l.price)}${l.price < 0 ? '' : ' A'}</span></div>`).join('');
+  const card = /VISA|CARD|CONTACTLESS/i.test(r.method || '');
+  $('#rcptBody').innerHTML = `<div class="c rLogo"><span>ALDI</span></div><div class="c">ALDI STORES · fan game store<br>Megastore, 1 Christmas Lane, Anytown<br>VAT No. 000 1234 56</div><hr>` +
+    `<div class="r"><span>${esc(till.toUpperCase())}</span><span>STORE 0815</span></div><div class="r"><span>OP ${String(r.op || 100 + tn * 7).padStart(4, '0')}</span><span>TRANS ${String(r.trans || 1000 + randi(0, 8999)).padStart(5, '0')}</span></div>` +
+    `<div class="r"><span>${d.toLocaleDateString('en-GB')}</span><span>${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></div><hr>` +
+    `<div class="r"><span>DESCRIPTION</span><span>£</span></div>${L}<hr>` +
+    `<div class="r rTot"><b>TOTAL</b><b>${money(r.tot)}</b></div><div class="r"><span>${r.lines.length} ITEM${r.lines.length === 1 ? '' : 'S'}</span><span></span></div>` +
+    `<div class="r"><span>${esc(r.method || 'CARD')}</span><span>${money(r.tendered || r.tot)}</span></div>` +
+    `<div class="r"><span>CHANGE</span><span>${money(r.change || 0)}</span></div>` +
+    (card ? `<div class="c" style="font-size:11px">CARD **** **** **** ${String(1000 + (tn * 373) % 9000)} · AUTH ${String(100000 + (r.trans || 1) * 37 % 900000)}<br>CUSTOMER COPY · PLEASE RETAIN</div>` : '') +
+    `<hr><div class="c">A = VAT 0%/20% items<br>Served by ${esc(r.by || 'you')}<br><b>Thank you for shopping at ALDI</b><br>Like brands. Only cheaper. 😉<br><span class="rBar">▌▌▍▌▍▍▌▌▍▌▍▌▌▍▌▍▍▌</span><br>${d.toLocaleString('en-GB')}</div>`;
+  RC.back = back; openModal('receipt'); noise(0.45, 0.04);
+};
+
+// tap a printer directly (seated at Till 3, or walking past one)
+canvas.addEventListener('pointerdown', e => {
+  if (!S.started || S.paused || S.modal || !RCP.hits.length) return;
+  if (S.mode === 'walk') { RCP.tap = { x: e.clientX, y: e.clientY, t: now() }; return; }
+  setNDC(e); const p = RCP.by['T' + TILL_NO];
+  if (p && ray.intersectObject(p.hit, false).length) { e.stopImmediatePropagation(); e.preventDefault(); tapPrinter(p); }
+}, { capture: true });
+canvas.addEventListener('pointerup', e => {
+  const t = RCP.tap; RCP.tap = null;
+  if (!t || S.mode !== 'walk' || S.modal || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 10 || now() - t.t > 400) return;
+  setNDC(e);
+  const near = RCP.list.filter(p => Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 3.2).map(p => p.hit);
+  const h = near.length ? ray.intersectObjects(near, false) : [];
+  if (h.length) tapPrinter(h[0].object.userData.printer);
+});
+
+buildPrinters();
+TASKS.push(['paperroll', 'Change an empty receipt paper roll', 1, 10]);
+const _fixedTask75e = fixed; fixed = function (st, msg) { _fixedTask75e(st, msg); if (/paper roll/i.test(msg)) task('paperroll'); };
+const _umR75 = updateMore; updateMore = dt => { _umR75(dt); updatePrinters(dt); };
+const _drawMiniR75 = drawMini;
+drawMini = function () {
+  _drawMiniR75(); if (!MAP.cv || typeof mctx === 'undefined') return;
+  const k = 224 / 68;
+  for (const p of RCP.list) if (p.empty) {
+    const mx = clamp(112 + (p.x - player.pos.x) * k, 12, 212), my = clamp(112 + (p.z - player.pos.z) * k, 12, 182);
+    mctx.fillStyle = '#ffffff'; mctx.strokeStyle = '#e3203a'; mctx.lineWidth = 3; mctx.beginPath(); mctx.arc(mx, my, 11, 0, 7); mctx.fill(); mctx.stroke();
+    mctx.font = '13px Arial'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText('🧻', mx, my + 1);
+  }
+};
+Object.assign(window.__game, { rcp: { RCP, paperOut, tapPrinter, rcpPrint, rcpMake, rcpItems, refill } });
