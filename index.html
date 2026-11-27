@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1f5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Checkout">
+<meta name="format-detection" content="telephone=no">
+<title>Checkout Simulator – Till 3</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="top">
+    <div class="chips">
+      <div class="chip"><span>🛒</span><b id="sItems">0</b><small>scanned</small></div>
+      <div class="chip"><span>🙂</span><b id="sCust">0</b><small>served</small></div>
+      <div class="chip spm"><span>⚡</span><b id="sSpm">–</b><small>scans/min</small></div>
+    </div>
+    <div class="right">
+      <button id="bOpen" class="open">OPEN</button>
+      <button id="bMenu" class="round" aria-label="Menu">☰</button>
+    </div>
+  </div>
+  <div id="say" class="say"></div>
+  <div id="hint" class="hint">Drag an item over the red scanner – or just tap it!</div>
+  <div class="bottom">
+    <div class="stack"><button id="bWalk" class="round" aria-label="Get up and walk">🚶</button><button id="bView" class="round" aria-label="Change view">🎥</button></div>
+    <button id="bTotal" class="total" disabled>TOTAL</button>
+    <button id="bVoid" class="round" aria-label="Void last item">↩︎</button>
+  </div>
+  <div class="walkui">
+    <div id="joy" class="joy"><div class="knob"></div></div>
+    <div class="walkbtns"><button id="bSit" class="sit">🪑 Back to till</button></div>
+    <div class="lookhint" id="lookHint">Stick: walk · drag the screen: look around</div>
+  </div>
+</div>
+
+<!-- Start screen -->
+<div id="start" class="modal show">
+  <div class="card startcard">
+    <div class="logo"><div class="lb"><span>ALDI</span></div><div class="stripes"><i></i><i></i><i></i></div></div>
+    <h1>Checkout Simulator</h1>
+    <p class="sub">Till 3 · Christmas shift 🎄</p>
+    <button id="bStart" class="big">Start shift ▶</button>
+    <label class="tog"><input type="checkbox" id="optLow"> Low graphics <small>(for slow / e-ink phones)</small></label>
+    <label class="tog"><input type="checkbox" id="optSound" checked> Sound (scanner beeps)</label>
+    <div class="how">
+      <b>How to play</b>
+      <ol>
+        <li>Customers put shopping on the belt.</li>
+        <li><b>Drag</b> each item over the <span class="red">red scanner</span> (or <b>tap</b> it) – <i>beep!</i></li>
+        <li>Loose fruit &amp; veg: pick the right item on the till.</li>
+        <li>Press <b>TOTAL</b>, then take card or give the right change.</li>
+        <li>Tap the green sign to <b>open/close</b> your till.</li>
+        <li>Press <b>🚶</b> to get up and explore the shop and car park, then <b>🪑 Back to till</b>.</li>
+      </ol>
+    </div>
+    <p class="best" id="best"></p>
+    <p class="fine">Fan-made game, not made by or linked to ALDI.</p>
+  </div>
+</div>
+
+<!-- Menu -->
+<div id="menu" class="modal">
+  <div class="card">
+    <h2>Paused</h2>
+    <button id="mResume" class="big">Resume ▶</button>
+    <label class="tog"><input type="checkbox" id="mLow"> Low graphics <small>(reloads)</small></label>
+    <label class="tog"><input type="checkbox" id="mSound"> Sound</label>
+    <label class="tog"><input type="checkbox" id="mTap" checked> Tap an item to auto-scan</label>
+    <button id="mReset" class="ghost">Reset stats</button>
+    <p class="fine">Tip: on iPhone tap Share → <b>Add to Home Screen</b> to play full screen.</p>
+  </div>
+</div>
+
+<!-- Loose produce -->
+<div id="plu" class="modal">
+  <div class="card">
+    <h2>Loose item – which is it?</h2>
+    <p class="sub" id="pluWeight">On the scale: 0.000 kg</p>
+    <div id="pluGrid" class="grid"></div>
+  </div>
+</div>
+
+<!-- Cash -->
+<div id="cash" class="modal">
+  <div class="card">
+    <h2>Cash payment 💷</h2>
+    <div class="cashrow"><span>Total</span><b id="cTotal">£0.00</b></div>
+    <div class="cashrow"><span>Customer gave</span><b id="cGiven">£0.00</b></div>
+    <div class="cashrow due"><span>Change due</span><b id="cDue">£0.00</b></div>
+    <div class="cashrow"><span>You've given</span><b id="cMine">£0.00</b></div>
+    <div id="cDenoms" class="denoms"></div>
+    <div class="row2"><button id="cUndo" class="ghost">Undo</button><button id="cDone" class="big" disabled>Give change</button></div>
+  </div>
+</div>
+
+<div id="result" class="result"></div>
+<div id="rotate" class="flash"></div>
+
+<script type="module" src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault(), {passive:false});
+</script>
+</body>
+</html>
