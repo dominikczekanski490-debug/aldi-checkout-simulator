@@ -170,3 +170,35 @@ button{font:inherit;cursor:pointer;border:0;touch-action:manipulation}
 .lfFlip.fwd.go{transition:transform .55s ease-in,opacity .55s;transform:rotateY(-100deg);opacity:.4}
 .lfFlip.back.go{transition:transform .55s ease-in,opacity .55s;transform:rotateY(100deg);opacity:.4}
 .lfBar{display:flex;gap:10px;align-items:center;color:#fff;font-weight:900}.lfBar button{border:0;border-radius:12px;background:#ffc20e;color:#0b1f5c;font-weight:900;font-size:18px;padding:10px 16px}
+
+.runBtn{position:absolute;left:calc(var(--sl) + 40px);bottom:calc(var(--sb) + 168px);height:46px;padding:0 14px;border-radius:23px;background:rgba(11,31,92,.85);color:#fff;font-weight:800;font-size:15px;border:3px solid rgba(255,255,255,.7);pointer-events:auto;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.runBtn.on{background:var(--orange);border-color:#fff;box-shadow:0 0 0 3px rgba(255,194,14,.7),0 3px 8px rgba(0,0,0,.35)}
+.runBtn.auto{background:#e2231a}
+.flyBtns{display:none;position:absolute;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 26px);flex-direction:column;gap:8px;pointer-events:auto}
+#hud.fly .walkui{display:block}#hud.fly .walkbtns,#hud.fly .runBtn,#hud.fly .lookhint{display:none}#hud.fly .flyBtns{display:flex}#hud.fly .bottom{display:none}
+.freeBadge{position:absolute;left:50%;top:calc(var(--st) + 52px);transform:translateX(-50%);background:#18b85a;color:#fff;font-weight:900;font-size:12px;letter-spacing:1px;padding:3px 10px;border-radius:10px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);pointer-events:none;z-index:3}
+.freeBtn{background:#18b85a!important;margin-top:8px}.freeBtn small{display:block;font-size:12px;font-weight:600;opacity:.9}
+.freeCard{max-width:460px}.frRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}.frRow button{flex:1;min-height:40px;border-radius:12px;background:#eef3ff;color:#0b1f5c;font-weight:700;border:2px solid #c9d6f5}
+.frRow input[type=range]{flex:1}.frRow #frQ{flex:1;min-height:36px;border-radius:10px;border:2px solid #c9d6f5;padding:0 10px;font-size:15px}
+.frList{max-height:34vh;overflow:auto;border:1px solid #dde;border-radius:12px}.frList button{display:flex;justify-content:space-between;width:100%;padding:8px 10px;border:0;border-bottom:1px solid #eef;background:#fff;color:#223;font-size:14px;text-align:left}
+.frList button b{color:#0b1f5c;margin-left:8px}
+#hud.free .chip.spm,#hud.free .shiftChip{display:none}
+
+.custBtn{background:#2ab4ea!important;margin-top:8px}.custBtn small{display:block;font-size:12px;font-weight:600;opacity:.9}
+.custBar{position:absolute;left:calc(var(--sl) + 8px);top:calc(var(--st) + 58px);display:flex;gap:6px;align-items:center;pointer-events:auto;z-index:3}
+.custBar span,.custBar button{background:rgba(11,31,92,.9);color:#fff;border-radius:12px;padding:6px 10px;font-weight:800;font-size:14px;border:0;border-bottom:3px solid #2ab4ea}
+.shopList{position:absolute;left:calc(var(--sl) + 8px);top:calc(var(--st) + 100px);background:#fffdf2;color:#223;border-radius:6px;padding:8px 12px;font:15px 'Comic Sans MS','Marker Felt',cursive;box-shadow:0 4px 12px rgba(0,0,0,.3);transform:rotate(-1.5deg);pointer-events:none;min-width:150px;border-top:6px solid #ffc20e;z-index:3}
+.shopList div.done{text-decoration:line-through;opacity:.55}
+#hud.cust .chips{visibility:hidden}#hud.cust #bOpen,#hud.cust #bSit,#hud.cust #idCard,#hud.cust .shiftChip,#hud.cust #bWalk{display:none!important}
+.ctNotes{grid-column:1/3;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.ctNotes button{background:#c8f7d2!important;color:#0d6b3a!important;font-size:17px}
+.ctCard,.rcptCard{background:#0b1f5c;color:#fff}
+.rcpt{background:#fff;color:#111;font:13px/1.35 'Courier New',monospace;padding:12px;border-radius:4px;max-height:58vh;overflow:auto;box-shadow:inset 0 -8px 8px -8px #999;margin-bottom:10px}
+.rcpt .c{text-align:center}.rcpt .r{display:flex;justify-content:space-between;gap:8px}.rcpt hr{border:0;border-top:1px dashed #555}
+.serveBtn{background:#18b85a!important;margin-top:8px}
+.scoStaff{grid-column:1/3;display:none;grid-template-columns:1fr 1fr 1fr;gap:6px;border-top:2px dashed rgba(255,255,255,.35);padding-top:8px}
+.scoStaff.on{display:grid}.scoStaff button{background:#ffc20e!important;color:#0b1f5c!important}
+.scoBtns button:disabled{opacity:.45}
+
+#ctill{align-items:flex-end;background:rgba(5,12,40,.12)}#ctill .scoList{max-height:22vh}
+.scoStaff button.hot{outline:3px solid #fff;animation:hotStaff 0.9s infinite alternate}@keyframes hotStaff{to{background:#ff7a00}}
+.shopList{font-size:13px}

@@ -3372,7 +3372,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.1 · Shutters, bakery, Specialbuys, day/night, weather · 27 Nov 2026';
+const VERSION = 'v7.2 · Run, Free mode, Customer mode, staff SCO · 27 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -4525,3 +4525,416 @@ function updateShutters(dt) {
 buildShutters(); X.ready6 = true;
 Object.assign(window.__game, { SH, setShutters, applyShutters });
 Object.assign(window.__game, { world });
+
+// =====================================================================
+// ---------- v7.2: running, free mode (sandbox), customer mode, staff SCO ----------
+// =====================================================================
+const RUN = { on: false, auto: false, edgeT: 0, k: 0, stepT: 0 };
+const FREE = { cust: true, noclip: false, fly: false, cam: null, vy: 0, look: null };
+X.free = false; X.cmode = false;
+try { const rc = localStorage.getItem('till3.realCoins'); if (rc != null) { X.coins = +rc || 0; localStorage.removeItem('till3.realCoins'); saveProg(); $('#sCoins').textContent = X.coins; } } catch {}
+
+// ---- running ----
+function runUI() { const b = $('#bRun'); const on = RUN.on || RUN.auto; b.classList.toggle('on', on); b.classList.toggle('auto', RUN.auto && !RUN.on); b.textContent = on ? '🏃 RUNNING' : '🏃 RUN'; }
+$('#bRun').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ac(); RUN.on = !RUN.on; tone(RUN.on ? 880 : 520, 0.05, 'triangle', 0.05); runUI(); say(RUN.on ? '🏃 Running! (tap again to walk)' : '🚶 Walking', 1200); });
+function footstep(run) {
+  if (!settings.sound) return; const v = (run ? 0.06 : 0.04) * (settings.vol ?? 0.8);
+  tone(rand(70, 100), 0.05, 'triangle', v); if (!LOW) tone(rand(180, 240), 0.025, 'sine', v * 0.35, 0.01);
+}
+const _layout72 = layout; layout = function () { _layout72(); player.baseFov = camera.fov; };
+player.baseFov = camera.fov;
+updateWalk = function (dt) {
+  if (X.drone) return;
+  const k = player.keys;
+  let fx = -player.joy.y, sx = player.joy.x;
+  const jm = Math.hypot(player.joy.x, player.joy.y);
+  if (jm > 0.95) { RUN.edgeT += dt; if (RUN.edgeT > 0.6 && !RUN.auto) { RUN.auto = true; runUI(); } }
+  else { RUN.edgeT = 0; if (RUN.auto && jm < 0.7) { RUN.auto = false; runUI(); } }
+  if (k.KeyW || k.ArrowUp) fx += 1; if (k.KeyS || k.ArrowDown) fx -= 1;
+  if (k.KeyD) sx += 1; if (k.KeyA) sx -= 1;
+  if (k.ArrowLeft) player.yaw += 1.8 * dt; if (k.ArrowRight) player.yaw -= 1.8 * dt;
+  const mag = Math.min(1, Math.hypot(fx, sx));
+  const running = (RUN.on || RUN.auto || k.ShiftLeft || k.ShiftRight) && mag > 0.05;
+  RUN.k += ((running ? 1 : 0) - RUN.k) * Math.min(1, dt * 6);
+  if (mag > 0.05) {
+    const dist = 2.4 * walkMul() * (1 + RUN.k) * dt;               // up to 2× walk speed
+    const fwd = V(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), right = V(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    const mv = fwd.multiplyScalar(fx).add(right.multiplyScalar(sx)); if (mv.length() > 1) mv.normalize();
+    const n = Math.max(1, Math.ceil(dist * mv.length() / 0.08));    // sub-steps: never tunnel through walls/shelves
+    for (let i = 0; i < n; i++) {
+      player.pos.addScaledVector(mv, dist / n);
+      if (X.free && FREE.noclip) { player.pos.x = clamp(player.pos.x, -40, 40); player.pos.z = clamp(player.pos.z, -40, 45); } else collide(player.pos);
+    }
+    RUN.stepT -= dt * (running ? 1.75 : 1) * Math.max(0.5, mag);
+    if (RUN.stepT <= 0) { RUN.stepT = 0.5; footstep(running); }
+  } else RUN.stepT = Math.min(RUN.stepT, 0.12);
+  const amp = 0.025 + 0.025 * RUN.k, per = 140 - 55 * RUN.k;
+  const bob = mag > 0.05 ? Math.sin(now() / per) * amp : 0, sway = mag > 0.05 ? Math.sin(now() / (per * 2)) * 0.012 * RUN.k : 0;
+  camera.position.set(player.pos.x, 1.62 + bob + (inv.carry === 'scrubber' ? 0.4 : 0), player.pos.z);
+  camera.rotation.set(player.pitch, player.yaw, sway, 'YXZ');
+  const fov = (player.baseFov || camera.fov) + 7 * RUN.k;            // little FOV kick when sprinting
+  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+};
+
+// ---- free mode ----
+function setFree(on) {
+  X.free = on; X.freeT = now();
+  $('#freeBadge').classList.toggle('hidden', !on); $('#hud').classList.toggle('free', on);
+  $('#mFree').textContent = '🧪 Free mode: ' + (on ? 'ON' : 'OFF'); $('#mFreeTools').classList.toggle('hidden', !on);
+  if (on) {
+    try { if (localStorage.getItem('till3.realCoins') == null) localStorage.setItem('till3.realCoins', X.coins); } catch {}
+    X.coins = 999999; $('#sCoins').textContent = '∞';
+    if (SHIFT.on) { SHIFT.on = false; SHIFT.chip && SHIFT.chip.classList.add('hidden'); }
+    unlockAll(true);
+    say('🧪 FREE MODE – sandbox! No timer, no pressure, everything unlocked, unlimited 🪙. Tools: ☰ → Free mode tools', 4000);
+  } else {
+    try { const rc = localStorage.getItem('till3.realCoins'); if (rc != null) { X.coins = +rc || 0; localStorage.removeItem('till3.realCoins'); } } catch {}
+    saveProg(); $('#sCoins').textContent = X.coins;
+    X.spillT = rand(40, 75); X.faultT = rand(35, 70); FREE.noclip = false; if (FREE.fly) { FREE.fly = false; $('#hud').classList.remove('fly'); }
+    if (!FREE.cust) setCustomers(true);
+    say('Free mode off – back to a normal shift 🙂');
+  }
+}
+function unlockAll(quiet) {
+  X.scoSigned = true;
+  if (!X.keyIn && KB.keyMesh) { X.keyIn = true; KB.keyMesh.rotation.y = Math.PI / 2; }
+  if (X.closed) openStore();
+  if (X.doorMode === 'locked') X.doorMode = 'auto';
+  if (SH.k > 0 || SH.target) setShutters(false);
+  if (world.dock) world.dock.target = 1;
+  if (!quiet) say('🔓 Everything unlocked – doors, shutters, dock, staff areas, SCO staff mode & manager keys');
+}
+function setCustomers(on) {
+  FREE.cust = on;
+  if (!on) { for (const st of stations) if (st.kind === 'sco' && st.cust) releaseCust(st); S.spawnT = 1e9; X.scoSpawnT = 1e9; }
+  else { S.spawnT = 2; X.scoSpawnT = 2; }
+  say(on ? '👥 Customers ON' : '👥 Customers OFF – the store is all yours');
+}
+// hide crowds while rendering when customers are off (no state is changed)
+const _render72 = renderer.render.bind(renderer);
+renderer.render = (sc, cam) => {
+  if (!(X.free && !FREE.cust)) return _render72(sc, cam);
+  const hid = []; for (const a of [shoppers, queuers, walkers]) for (const s of a) if (s.mesh.visible) { s.mesh.visible = false; hid.push(s.mesh); }
+  _render72(sc, cam); for (const m of hid) m.visible = true;
+};
+const _cardHint72 = cardHint; cardHint = function () { if (X.free) { if (now() - (X.freeT || 0) < 3000) return; return staffCardScan(); } return _cardHint72(); };
+const _startShift72 = startShift; startShift = function (m) { if (X.free) return say('⏱ No shifts in Free mode – turn it off in ☰ to play a timed shift'); return _startShift72(m); };
+const _openStaff72 = openStaff;
+openStaff = function (st) {
+  if (X.cmode && !X.free) { if (st && st.fault && st === scoSt) custHelp(); else say('🙂 That’s for staff only – you’re a customer today'); return; }
+  _openStaff72(st);
+  $('#stServe').classList.toggle('hidden', !(staffSt && staffSt.kind === 'sco' && staffSt.cust));
+};
+// free panel
+function frRender() {
+  $('#frTime').value = X.timeMode === 'auto' ? X.tod : { day: 13, sunset: 17.9, night: 22.5 }[X.timeMode];
+  $('#frTimeL').textContent = fmtTime(+$('#frTime').value);
+  document.querySelector('[data-f="cust"]').textContent = '👥 Customers: ' + (FREE.cust ? 'ON' : 'OFF');
+  document.querySelector('[data-f="noclip"]').textContent = '👻 Noclip: ' + (FREE.noclip ? 'ON' : 'OFF');
+  document.querySelector('[data-f="fly"]').textContent = X.drone && FREE.fly ? '🛬 Land drone' : '🚁 Fly drone';
+  const q = $('#frQ').value.trim().toLowerCase();
+  const list = PRODUCTS.filter(p => !['bale', 'spill', 'tasks', 'temp', 'serve', 'kettle'].includes(p.cat) && (!q || p.name.toLowerCase().includes(q) || p.cat.includes(q))).slice(0, 80);
+  $('#frList').innerHTML = list.map(p => `<button data-id="${p.id}"><span>${p.name}</span><b>${money(p.p || p.perKg || 0)}${p.loose ? '/kg' : ''} ＋</b></button>`).join('') || '<p class="fine">Nothing found</p>';
+}
+function openFreeTools() { S.paused = true; frRender(); openModal('freeP'); }
+$('#mFreeTools').onclick = openFreeTools;
+$('#mFree').onclick = () => { ac(); setFree(!X.free); };
+$('#frClose').onclick = () => { closeModal(); S.paused = false; };
+$('#frQ').addEventListener('input', frRender);
+$('#frTime').addEventListener('input', e => { X.timeMode = 'auto'; X.tod = +e.target.value; X.timeSpeed = 0; applyEnv(); $('#frTimeL').textContent = fmtTime(X.tod) + ' (frozen)'; });
+$('#frList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]'); if (!b) return; const d = PRODUCTS.find(p => p.id === b.dataset.id); if (!d) return;
+  addToBag(d.loose ? Object.assign({}, d, { p: Math.round((d.perKg || 100) * 0.5) }) : d); say(`🧺 Took ${d.name}`); b.classList.add('got');
+});
+$('#freeP').addEventListener('click', e => {
+  const b = e.target.closest('button[data-f]'); if (!b) return; ac(); const f = b.dataset.f;
+  if (f === 'cust') setCustomers(!FREE.cust);
+  if (f === 'spawn') { if (!S.open) staffCardScan(); S.spawnT = 0; if (S.customers.length >= 2) say('Two customers already on the way 🙂'); else { spawnCustomer(); say('➕ Customer coming to Till 3'); } }
+  if (f === 'noclip') { FREE.noclip = !FREE.noclip; say(FREE.noclip ? '👻 Noclip ON – walk through walls & shelves' : '🧱 Noclip OFF'); }
+  if (f === 'fly') { closeModal(); S.paused = false; if (X.drone && FREE.fly) return landFly(); FREE.fly = true; if (!X.drone) setDrone(true); else startFly(); return; }
+  if (f === 'w') setWeather(b.dataset.w);
+  if (f === 'fire') { closeModal(); S.paused = false; return X.evac ? resetAlarm() : fireAlarm(); }
+  if (f === 'spill') { const n = X.spillT; spawnSpill(); X.spillT = n; say('🫗 Spill spawned in the aisles'); }
+  if (f === 'doors') unlockAll(false);
+  frRender();
+});
+// fly / noclip drone
+function startFly() {
+  FREE.cam = { x: 0, y: 16, z: 22, yaw: 0, pitch: -0.5 };
+  $('#hud').classList.add('fly'); camera.rotation.order = 'YXZ';
+  say('🚁 Fly mode – stick: fly · drag: look · ⬆️⬇️ up/down · 🛬 land (noclip)', 3500);
+}
+function landFly() { FREE.fly = false; $('#hud').classList.remove('fly'); if (X.drone) setDrone(false); }
+const _setDrone72 = setDrone;
+setDrone = function (on) { _setDrone72(on); if (on && X.free && FREE.fly) startFly(); if (!on) { $('#hud').classList.remove('fly'); FREE.fly = false; } };
+const _applyDrone72 = applyDrone;
+applyDrone = function (dt) {
+  if (!(X.drone && X.free && FREE.fly && FREE.cam)) return _applyDrone72(dt);
+  const c = FREE.cam, k = player.keys;
+  let fx = -player.joy.y, sx = player.joy.x; if (k.KeyW || k.ArrowUp) fx += 1; if (k.KeyS || k.ArrowDown) fx -= 1; if (k.KeyD) sx += 1; if (k.KeyA) sx -= 1;
+  let vy = FREE.vy; if (k.KeyR || k.PageUp) vy = 1; if (k.KeyF || k.PageDown) vy = -1;
+  if (k.ArrowLeft) c.yaw += 1.6 * dt; if (k.ArrowRight) c.yaw -= 1.6 * dt;
+  const sp = (RUN.on || k.ShiftLeft ? 16 : 8) * dt;
+  const cp = Math.cos(c.pitch);
+  c.x += (-Math.sin(c.yaw) * cp * fx + Math.cos(c.yaw) * sx) * sp; c.z += (-Math.cos(c.yaw) * cp * fx - Math.sin(c.yaw) * sx) * sp; c.y += (Math.sin(c.pitch) * fx + vy) * sp;
+  c.x = clamp(c.x, -120, 120); c.z = clamp(c.z, -120, 140); c.y = clamp(c.y, 0.4, 90);
+  camera.position.set(c.x, c.y, c.z); camera.rotation.set(c.pitch, c.yaw, 0, 'YXZ');
+};
+addEventListener('pointerdown', e => {
+  if (!(X.drone && X.free && FREE.fly && FREE.cam) || e.target !== canvas) return;
+  e.stopImmediatePropagation(); e.preventDefault(); FREE.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+}, true);
+addEventListener('pointermove', e => { const l = FREE.look; if (!l || e.pointerId !== l.id) return; e.stopImmediatePropagation(); FREE.cam.yaw -= (e.clientX - l.x) * 0.005; FREE.cam.pitch = clamp(FREE.cam.pitch - (e.clientY - l.y) * 0.005, -1.5, 1.2); l.x = e.clientX; l.y = e.clientY; }, true);
+addEventListener('pointerup', e => { if (FREE.look && e.pointerId === FREE.look.id) { FREE.look = null; e.stopImmediatePropagation(); } }, true);
+for (const [id, v] of [['#bUp', 1], ['#bDown', -1]]) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); FREE.vy = v; }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { FREE.vy = 0; }); }
+$('#bLand').onclick = landFly;
+
+// ---- customer mode ----
+const CUST = { wallet: 4000, list: [], bought: [], spent: 0, receipts: 0, byeShown: false, alarmT: 0, listOn: true, lastR: null };
+const CAT_NAME = { bakery: '🥖 Bread / bakery', cupboard: '🥫 Cupboard staple', dairy: '🥛 Milk / dairy', drinks: '🧃 Drinks', fruit: '🍎 Fruit & veg', snacks: '🍫 Snacks', meat: '🥩 Meat', house: '🧻 Household', frozen: '❄️ Frozen', xmas: '🎄 Christmas treat' };
+function custUI() {
+  const tot = inv.bag.reduce((s, d) => s + (d.p || 0), 0);
+  $('#cWallet').textContent = `👛 ${money(CUST.wallet)} cash`; $('#cRun').textContent = `${inv.carry === 'trolley' ? '🛒' : '🧺'} ${inv.bag.length} · ${money(tot)}${CUST.bought.length ? ` · 🛍 ${CUST.bought.length} paid` : ''}`;
+  const sl = $('#shopList'); sl.innerHTML = '<b>📝 Shopping list</b>' + CUST.list.map(l => `<div class="${l.done ? 'done' : ''}">${l.done ? '☑' : '☐'} ${CAT_NAME[l.cat]}</div>`).join('');
+  sl.classList.toggle('hidden', !(X.cmode && CUST.listOn));
+}
+$('#bList').onclick = () => { CUST.listOn = !CUST.listOn; custUI(); };
+function startCustomer() {
+  ac(); if (!S.started) { S.started = true; $('#hud').classList.remove('hidden'); }
+  closeModal(); S.paused = false;
+  if (S.open) staffCardScan(true);
+  X.cmode = true; $('#hud').classList.add('cust'); $('#custBar').classList.remove('hidden');
+  if (S.mode !== 'walk') setMode('walk');
+  if (inv.carry) dropCarry(); if (inv.carry) dropCarry(); inv.bag = []; updateInvHUD();
+  CUST.wallet = 4000; CUST.bought = []; CUST.spent = 0; CUST.byeShown = false; CUST.listOn = true;
+  const cats = Object.keys(CAT_NAME).filter(c => BY_CAT[c] && BY_CAT[c].length).sort(() => Math.random() - 0.5);
+  CUST.list = cats.slice(0, 5).map(c => ({ cat: c, done: false }));
+  player.pos.set(-4.6, 0, 12.4); player.yaw = 0.05; player.pitch = -0.02;
+  for (const sg of signs) if (sg.x !== undefined && sg.n <= 2 && !sg.open) setOtherTill(sg, true);
+  if (X.closed) openStore(); if (X.doorMode === 'locked') X.doorMode = 'auto'; if (SH.k > 0 || SH.target) setShutters(false);
+  custUI(); setTimeout(() => say('🛒 You’re a customer! Grab a trolley from the bay (£1 coin) or a 🧺 basket inside the door, then tick off your list.', 5000), 300);
+}
+function exitCustomer() {
+  X.cmode = false; $('#hud').classList.remove('cust'); $('#custBar').classList.add('hidden'); $('#shopList').classList.add('hidden');
+  if (inv.carry) dropCarry(); if (inv.carry) dropCarry(); inv.bag = []; updateInvHUD(); closeModal(); S.paused = false; setMode('till'); say('🧑‍💼 Back to work at Till 3 – scan your staff card to open');
+}
+$('#bCust').onclick = () => { $('#bStart').click(); setTimeout(startCustomer, 50); };
+$('#bFree').onclick = () => { X.freeT = now(); $('#bStart').click(); setFree(true); };
+$('#mCust').onclick = () => { X.cmode ? exitCustomer() : startCustomer(); };
+$('#bMenu').addEventListener('click', () => { $('#mCust').textContent = X.cmode ? '🧑‍💼 Back to work (play as staff)' : '🛒 Play as customer'; $('#mFree').textContent = '🧪 Free mode: ' + (X.free ? 'ON' : 'OFF'); $('#mFreeTools').classList.toggle('hidden', !X.free); });
+const _takeCarry72 = takeCarry;
+takeCarry = function (kind, obj) {
+  const had = inv.carry;
+  if (X.cmode && kind === 'trolley' && !had && !obj.userData.coinIn) {
+    if (CUST.wallet < 100) { say('No £1 coin left – grab a 🧺 basket instead'); sfx.buzz(); return; }
+    CUST.wallet -= 100; obj.userData.coinIn = true;
+  }
+  _takeCarry72(kind, obj);
+  if (X.cmode && kind === 'trolley' && !had && inv.carry === 'trolley') { tone(1300, 0.04, 'triangle', 0.07); tone(600, 0.08, 'square', 0.05, 0.09); setTimeout(() => say('🪙 £1 coin in the slot – clunk! Trolley unlocked. Pick things off the shelves ✋', 3000), 50); }
+  if (X.cmode) custUI();
+};
+const _dropCarry72 = dropCarry;
+dropCarry = function () {
+  const o = inv.carryObj, c = inv.carry; _dropCarry72();
+  if (X.cmode && c === 'trolley' && o && o.userData.coinIn && !inv.carry && player.pos.z > 4.5 && player.pos.z < 8.5 && player.pos.x > 0 && player.pos.x < 15) { o.userData.coinIn = false; CUST.wallet += 100; sfx.coin(); say('🪙 Trolley back in the bay – £1 coin returned'); }
+  if (X.cmode) custUI();
+};
+const _addToBag72 = addToBag;
+addToBag = function (def) { _addToBag72(def); if (X.cmode) { const l = CUST.list.find(l => !l.done && l.cat === def.cat); if (l) { l.done = true; setTimeout(() => say(`☑ Ticked off: ${CAT_NAME[l.cat]}${CUST.list.every(l => l.done) ? ' – list complete! Head to a till 🧾' : ''}`), 900); } custUI(); } };
+// staffed till as a customer
+const CT = { sg: null, items: [], lines: [], timer: null, paid: false };
+const ctTot = () => CT.lines.reduce((s, l) => s + l.price, 0);
+function ctRender() { $('#ctTotal').textContent = money(ctTot()); $('#ctList').innerHTML = CT.lines.map(l => `<li><span>${l.name}</span><b>${money(l.price)}</b></li>`).join('') || '<li><span>Waiting for the cashier…</span></li>'; const ul = $('#ctList'); ul.scrollTop = ul.scrollHeight; }
+function ctMsg(t, cls) { const m = $('#ctMsg'); m.textContent = t; m.className = 'scoMsg ' + (cls || ''); }
+function custTill(sg) {
+  if (!inv.bag.length) return say('Pick some shopping first 🛒');
+  CT.sg = sg; CT.items = inv.bag.slice(); CT.lines = []; CT.paid = false; clearInterval(CT.timer);
+  const who = (sg.staff && sg.staff.name) || 'Jo';
+  $('#ctTitle').textContent = `Till ${sg.n} · cashier ${who}`;
+  for (const id of ['#ctCard', '#ctCash']) { $(id).disabled = true; $(id).classList.remove('hidden'); }
+  $('#ctNotes').classList.add('hidden'); $('#ctRcpt').classList.add('hidden'); $('#ctBag').classList.add('hidden');
+  ctMsg(`You unload ${CT.items.length} items onto the belt… ${who}: “Hiya, you alright?” 🙂`); ctRender(); openModal('ctill'); noise(0.3, 0.03);
+  setTimeout(() => {
+    CT.timer = setInterval(() => {
+      if (S.modal !== 'ctill') return;
+      const d = CT.items[CT.lines.length];
+      if (!d) { clearInterval(CT.timer); CT.timer = null; ctMsg(`${who}: “That’s ${money(ctTot())} please – card or cash?”`, 'ok'); speak(`That's ${(ctTot() / 100).toFixed(2)} please.`); $('#ctCard').disabled = $('#ctCash').disabled = false; return; }
+      sfx.beep(); const pr = itemPrice(d); CT.lines.push({ name: d.loose ? `${d.name} (weighed)` : d.name, price: pr }); ctRender();
+      ctMsg(ALCO.test(d.name) ? `${who}: “Are you over 25? Lovely, thanks.” 🔞✔` : `Beep! ${d.name} – ${money(pr)}`);
+    }, 520);
+  }, 900);
+}
+for (const sg of signs) if (sg.x !== undefined) addI({ pos: V(sg.x - 1.05, 1, -2.7), r: 1.6, prio: 2,
+  label: () => X.cmode && inv.bag.length && !CT.paid ? (sg.open ? `Put your shopping on the belt at Till ${sg.n} 🛒` : `Till ${sg.n} is closed – try an open till 🟢`) : null,
+  use: () => sg.open ? custTill(sg) : say(`Till ${sg.n} is closed – look for a green number 🟢`) });
+function custPaid(where, by, lines, method, tendered, change) {
+  const tot = lines.reduce((s, l) => s + l.price, 0);
+  CUST.lastR = { where, by, lines: lines.slice(), tot, method, tendered, change };
+  CUST.spent += tot; CUST.receipts++; CUST.bought.push(...inv.bag); inv.bag = [];
+  if (inv.carryObj && inv.carryObj.userData.fill) inv.carryObj.userData.fill(0);
+  updateInvHUD(); custUI();
+}
+$('#ctCard').onclick = () => {
+  if (CT.paid || CT.timer) return; ac(); $('#ctCard').disabled = $('#ctCash').disabled = true; ctMsg('💳 Tap your card on the terminal…'); tone(1200, 0.05, 'square', 0.04);
+  setTimeout(() => { tone(1318, 0.08, 'sine', 0.1); tone(1760, 0.12, 'sine', 0.1, 0.1); CT.paid = true; ctMsg(`✔ Approved ${money(ctTot())} – contactless`, 'ok'); custPaid(`Till ${CT.sg.n}`, $('#ctTitle').textContent.split('cashier ')[1], CT.lines, 'CONTACTLESS VISA', ctTot(), 0); ctDone(); }, 1300);
+};
+$('#ctCash').onclick = () => { if (CT.paid || CT.timer) return; $('#ctNotes').classList.remove('hidden'); ctMsg(`👛 You have ${money(CUST.wallet)} – which note?`); };
+$('#ctNotes').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || CT.paid) return; const n = +b.dataset.n, tot = ctTot();
+  if (n < tot) { sfx.buzz(); return ctMsg(`That’s not enough – it’s ${money(tot)}`, 'warn'); }
+  if (CUST.wallet < tot) { sfx.buzz(); return ctMsg('You haven’t got enough cash – pay by card 💳', 'warn'); }
+  if (n > CUST.wallet) { sfx.buzz(); return ctMsg(`You haven’t got a ${money(n)} note – you have ${money(CUST.wallet)}`, 'warn'); }
+  CUST.wallet -= tot; sfx.till(); noise(0.3, 0.08); CT.paid = true; $('#ctNotes').classList.add('hidden');
+  ctMsg(`✔ ${money(n)} given · change ${money(n - tot)} 🪙`, 'ok'); custPaid(`Till ${CT.sg.n}`, $('#ctTitle').textContent.split('cashier ')[1], CT.lines, 'CASH', n, n - tot); ctDone();
+});
+function ctDone() { $('#ctCard').classList.add('hidden'); $('#ctCash').classList.add('hidden'); $('#ctRcpt').classList.remove('hidden'); $('#ctBag').classList.remove('hidden'); speak('Thank you. Here is your receipt.'); }
+$('#ctRcpt').onclick = () => showReceipt(CUST.lastR, 'ctill');
+$('#ctBag').onclick = () => { CT.paid = false; closeModal(); noise(0.4, 0.04); say(`🛍 Shopping bagged (${CUST.bought.length} items) – head out through the doors 🚪`, 3500); custUI(); };
+// receipt
+const RC = { back: null };
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function showReceipt(r, back) {
+  if (!r) return;
+  const L = r.lines.map(l => `<div class="r"><span>${esc(l.name)}</span><span>${money(l.price)}</span></div>`).join('');
+  $('#rcptBody').innerHTML = `<div class="c"><b>ALDI</b> · fan game store<br>${esc(r.where)} · ${new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}</div><hr>${L}<hr>` +
+    `<div class="r"><b>${r.lines.length} ITEMS · TOTAL</b><b>${money(r.tot)}</b></div><div class="r"><span>${esc(r.method)}</span><span>${money(r.tendered || r.tot)}</span></div>` +
+    (r.change ? `<div class="r"><span>CHANGE</span><span>${money(r.change)}</span></div>` : '') + `<hr><div class="c">Served by ${esc(r.by || 'you')}<br>Thank you for shopping with us!<br>▌▌▍▌▍▍▌▌▍▌▍▌▌▍</div>`;
+  RC.back = back; openModal('receipt'); noise(0.45, 0.04);
+}
+$('#rcptOk').onclick = () => { if (RC.back) { const b = RC.back; RC.back = null; openModal(b); } else { closeModal(); S.paused = false; } };
+$('#cAgain').onclick = () => startCustomer();
+$('#cStaff').onclick = () => exitCustomer();
+function custBye() {
+  CUST.byeShown = true; sfx.till();
+  $('#cByeBody').innerHTML = `<p>🛍 <b>${CUST.bought.length}</b> items · spent <b>${money(CUST.spent)}</b> · 🧾 ${CUST.receipts} receipt${CUST.receipts === 1 ? '' : 's'}</p><p>📝 List: ${CUST.list.filter(l => l.done).length}/${CUST.list.length} ticked ${CUST.list.every(l => l.done) ? '⭐' : ''}</p><p>👛 Cash left: ${money(CUST.wallet)}</p>`;
+  openModal('cBye'); speak('Thank you for shopping at Aldi. See you soon!');
+}
+// ---- self-checkout: full scan → bag → pay → receipt flow + staff mode ----
+const scoBtns = document.querySelector('#sco .scoBtns');
+scoBtns.insertAdjacentHTML('beforeend', `<button id="scoBagIt">🛍 Place item in bag</button><button id="scoVoid">↩︎ Void last item</button><button id="scoCash" class="big">💷 Pay cash</button><button id="scoRcpt" class="big hidden">🧾 Take receipt</button><div id="scoNotes" class="ctNotes hidden"><button data-n="500">£5</button><button data-n="1000">£10</button><button data-n="2000">£20</button><button data-n="5000">£50</button></div><div id="scoStaff" class="scoStaff"></div>`);
+scoBtns.appendChild($('#scoClose'));
+Object.assign(scoS, { needBag: false, staff: null, receipt: null });
+const itemPrice = d => d.p || (d.loose ? Math.round((d.perKg || 200) * rand((d.kg && d.kg[0]) || 0.3, (d.kg && d.kg[1]) || 1)) : 0);
+const scoTot = () => scoS.lines.reduce((s, l) => s + l.price, 0);
+function custHelp() {
+  if (!scoSt || !scoSt.fault) return; const st = scoSt; say('🙋 A colleague is on the way to help…', 2500);
+  setTimeout(() => { if (st.fault) { setFault(st, null, true); speak('Thank you. Please continue.'); say('🧑‍💼 Colleague: “There you go, all sorted!”'); if (st === scoSt) scoRefresh(); } }, 3000);
+}
+const _openSCO72 = openSCO;
+openSCO = function (st) { if (!(scoSt === st && !scoS.paid)) { scoS.staff = null; scoS.needBag = false; scoS.receipt = null; $('#scoNotes').classList.add('hidden'); } _openSCO72(st); scoRefresh(); };
+function serveAtSCO(st) {
+  if (scoSt && scoSt !== st) { scoSt.player = false; drawKiosk(scoSt); }
+  scoSt = st; st.player = true; st.custT = 999; st.evented = true; drawKiosk(st); drawPodium();
+  const items = makeBasket().slice(0, 7); if (Math.random() < 0.6) { const al = PRODUCTS.filter(p => ALCO.test(p.name)); if (al.length) items.splice(1, 0, pick(al)); }
+  Object.assign(scoS, { queue: items, lines: [], block: null, paid: false, needBag: false, staff: st, receipt: null });
+  $('#scoNotes').classList.add('hidden'); $('#scoTitle').textContent = `SCO ${st.n} · 🧑‍💼 Staff mode`;
+  scoMsg(`Staff mode – scan the customer’s ${items.length} items for them`, 'ok'); scoRefresh(); openModal('sco'); speak('Staff mode.');
+}
+$('#stServe').onclick = () => { ac(); if (!X.scoSigned && !X.free) { sfx.buzz(); $('#stStatus').textContent = '🪪 Scan your staff barcode first'; $('#stStatus').className = 'stStatus need'; return; } serveAtSCO(staffSt); };
+const _scoRefresh72 = scoRefresh;
+scoRefresh = function () {
+  _scoRefresh72();
+  const blk = !!scoS.block, staffOK = X.scoSigned || X.free, staffUI = !X.cmode || X.free;
+  if (scoS.needBag) $('#scoScan').disabled = true;
+  $('#scoBagIt').disabled = !scoS.needBag || blk || scoS.paid;
+  $('#scoPay').disabled = $('#scoCash').disabled = !scoS.lines.length || blk || scoS.paid || scoS.needBag || !!scoS.queue.length;
+  $('#scoVoid').disabled = !scoS.lines.length || scoS.paid;
+  $('#scoRcpt').classList.toggle('hidden', !scoS.paid);
+  $('#scoBag').classList.toggle('hidden', !!scoS.staff);
+  $('#scoPay').textContent = scoS.staff ? '💳 Customer pays by card' : '💳 Pay by card'; $('#scoCash').textContent = scoS.staff ? '💷 Customer pays cash' : '💷 Pay cash';
+  $('#scoHelp').textContent = X.cmode && !X.free ? '🙋 Call a colleague' : '🔑 Staff key / help';
+  $('#scoScan').textContent = scoS.queue.length ? `📷 Scan next item (${scoS.queue.length} left)` : '📷 All scanned';
+  const sf = $('#scoStaff'); sf.classList.toggle('on', staffUI && !!scoSt);
+  sf.innerHTML = !staffOK ? '<button data-s="card" style="grid-column:1/4">🪪 Scan DOMINIK staff card / 🔑 key → staff mode</button>'
+    : `<button data-s="age" ${scoSt && scoSt.fault === 'age' ? 'class="hot"' : ''}>🔞 Approve age</button><button data-s="unexp" ${scoSt && ['unexpected', 'weight'].includes(scoSt.fault) ? 'class="hot"' : ''}>✔ Override bagging</button><button data-s="void">↩︎ Staff void</button>`;
+};
+$('#scoScan').onclick = () => {
+  ac(); if (scoS.block || !scoS.queue.length || scoS.needBag || scoS.paid) return;
+  const d = scoS.queue.shift(); kioskBeep(); const pr = itemPrice(d); scoS.lines.push({ name: d.loose ? `${d.name} (weighed)` : d.name, price: pr }); task('scan'); scoS.needBag = true;
+  if (ALCO.test(d.name)) { setFault(scoSt, 'age', true); speak('Approval needed. Please wait for a member of staff.'); if (X.cmode && !X.free) custHelp(); }
+  else { scoMsg(`${d.name} – ${money(pr)} · Please place the item in the bagging area`, ''); if (Math.random() < 0.35) speak('Please place the item in the bagging area.'); }
+  scoRefresh();
+};
+$('#scoBagIt').onclick = () => {
+  ac(); if (!scoS.needBag || scoS.block || scoS.paid) return; scoS.needBag = false; noise(0.15, 0.03); tone(300, 0.05, 'sine', 0.04);
+  if (Math.random() < 0.14) { setFault(scoSt, 'unexpected', true); speak('Unexpected item in the bagging area.'); if (X.cmode && !X.free) custHelp(); }
+  else scoMsg(scoS.queue.length ? 'Thank you – scan your next item' : `All scanned and bagged – ${money(scoTot())}. Card or cash?`, 'ok');
+  scoRefresh();
+};
+function scoVoidLast(staff) {
+  if (!scoS.lines.length || scoS.paid) return;
+  if (!staff && !X.free && X.cmode) { speak('A colleague has been called to approve your request.'); scoMsg('Void needs a colleague to approve – please wait…', 'warn'); setTimeout(() => { if (!scoS.paid && scoS.lines.length) { scoVoidLast(true); say('🧑‍💼 Colleague approved the void'); } }, 2500); return; }
+  if (!staff && !X.scoSigned && !X.free) { sfx.buzz(); return scoMsg('🪪 Void needs staff mode – scan the DOMINIK card', 'warn'); }
+  const l = scoS.lines.pop(); scoS.needBag = false; tone(400, 0.1, 'square', 0.05); scoMsg(`↩︎ Voided: ${l.name} (−${money(l.price)}) – remove it from the bag`, 'ok'); scoRefresh();
+}
+$('#scoVoid').onclick = () => scoVoidLast(false);
+$('#scoStaff').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !scoSt) return; ac(); const a = b.dataset.s;
+  if (a === 'card') { X.scoSigned = true; kioskBeep(); speak('Staff mode.'); say('🪪 Staff mode: signed on – Dominik'); return scoRefresh(); }
+  if (a === 'void') return scoVoidLast(true);
+  if (a === 'age') { if (scoSt.fault !== 'age') { sfx.buzz(); return scoMsg('No age check waiting', ''); } return fixed(scoSt, 'Age check approved 🔞✔'); }
+  if (a === 'unexp') { if (!['unexpected', 'weight'].includes(scoSt.fault)) { sfx.buzz(); return scoMsg('Nothing to override in the bagging area', ''); } scoS.needBag = false; return fixed(scoSt, 'Bagging area override done 🛍'); }
+});
+const _scoHelp72 = $('#scoHelp').onclick;
+$('#scoHelp').onclick = () => { if (X.cmode && !X.free) { if (scoSt && scoSt.fault) custHelp(); else say('🙋 A colleague will pop over if anything goes wrong'); return; } _scoHelp72(); };
+function scoFinish(method, tendered, change) {
+  const tot = scoTot(); scoS.paid = true; scoS.block = null; $('#scoNotes').classList.add('hidden');
+  tone(1318, 0.08, 'sine', 0.1); tone(1760, 0.12, 'sine', 0.1, 0.1); noise(0.5, 0.05);
+  scoMsg(`✔ Paid ${money(tot)} by ${method === 'CASH' ? 'cash' : 'card'}${change ? ` · change ${money(change)} 🪙` : ''} – please take your receipt 🧾`, 'ok');
+  speak('Thank you for shopping with us. Please take your receipt.');
+  const st = scoSt, by = scoS.staff ? 'Dominik (staff mode)' : `Self-checkout ${st.n}`;
+  scoS.receipt = { where: `Self-checkout ${st.n}`, by, lines: scoS.lines.slice(), tot, method, tendered, change };
+  if (scoS.staff) { const s = scoS.staff; addCoins(4); task('sco'); setTimeout(() => { releaseCust(s); say(`✔ Customer at SCO ${s.n} served – “Thanks, love!” 🙂`); }, 1500); }
+  else if (X.cmode) { custPaid(`Self-checkout ${st.n}`, 'you', scoS.lines, method, tendered, change); CUST.lastR = scoS.receipt; }
+  else { inv.bag = []; if (inv.carryObj && inv.carryObj.userData.fill) inv.carryObj.userData.fill(0); updateInvHUD(); task('selfpay'); addCoins(5); }
+  scoRefresh();
+}
+$('#scoPay').onclick = () => {
+  ac(); if (scoS.block || !scoS.lines.length || scoS.paid || scoS.needBag) return;
+  if (scoS.queue.length) { scoMsg(`Still ${scoS.queue.length} item(s) to scan!`, 'warn'); return; }
+  scoS.block = 'paying'; scoMsg(scoS.staff ? '💳 Customer taps their card…' : '💳 Insert, tap or swipe your card…', ''); speak('Please insert, tap or swipe your card.');
+  $('#scoPay').disabled = $('#scoCash').disabled = true;
+  setTimeout(() => {
+    if (!X.free && Math.random() < 0.08) { scoS.block = null; setFault(scoSt, 'card', true); speak('Card reader error. Assistance is on the way.'); if (X.cmode) custHelp(); scoRefresh(); return; }
+    scoFinish('CONTACTLESS VISA', scoTot(), 0);
+  }, 1500);
+};
+$('#scoCash').onclick = () => {
+  ac(); if (scoS.block || !scoS.lines.length || scoS.paid || scoS.needBag || scoS.queue.length) return; const tot = scoTot();
+  if (scoS.staff) { const n = [500, 1000, 2000, 5000].find(n => n >= tot) || 5000; noise(0.3, 0.05); return scoFinish('CASH', Math.max(n, tot), Math.max(0, n - tot)); }
+  $('#scoNotes').classList.remove('hidden'); scoMsg(`Insert notes – ${money(tot)} to pay${X.cmode ? ` (you have ${money(CUST.wallet)})` : ''}`, '');
+};
+$('#scoNotes').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || scoS.paid) return; const n = +b.dataset.n, tot = scoTot();
+  if (n < tot) { sfx.buzz(); return scoMsg(`Not enough – ${money(tot)} to pay`, 'warn'); }
+  if (X.cmode && CUST.wallet < tot) { sfx.buzz(); return scoMsg('Not enough cash in your purse – pay by card 💳', 'warn'); }
+  if (X.cmode && n > CUST.wallet) { sfx.buzz(); return scoMsg(`You haven’t got a ${money(n)} note`, 'warn'); }
+  if (X.cmode) CUST.wallet -= tot; noise(0.35, 0.05); scoFinish('CASH', n, n - tot);
+});
+$('#scoRcpt').onclick = () => showReceipt(scoS.receipt, 'sco');
+const _scoClose72 = $('#scoClose').onclick;
+$('#scoClose').onclick = () => {
+  const s = scoS.staff, paid = scoS.paid; if (s && !paid) s.custT = 6; scoS.staff = null; _scoClose72();
+  if (X.cmode && paid) say(`🛍 Shopping bagged (${CUST.bought.length} items) – head out through the doors 🚪`, 3500);
+};
+// ---- per-frame hooks ----
+const _um72 = updateMore;
+updateMore = dt => {
+  _um72(dt);
+  if (X.free) {
+    X.spillT = Math.max(X.spillT, 999); X.faultT = Math.max(X.faultT, 999); X.coins = 999999;
+    for (const st of stations) if (st.cust) st.evented = true;
+    if (!FREE.cust) { S.spawnT = Math.max(S.spawnT, 999); X.scoSpawnT = Math.max(X.scoSpawnT, 999); }
+  }
+  if (X.cmode && world.lanyard) world.lanyard.visible = false;
+  if (X.cmode && S.mode === 'walk') {
+    CUST.alarmT -= dt;
+    if (inv.bag.length && player.pos.z > STORE.z1 + 1.2 && player.pos.z < STORE.z1 + 6 && CUST.alarmT <= 0) {
+      CUST.alarmT = 3; for (let k = 0; k < 6; k++) tone(k % 2 ? 1400 : 1000, 0.15, 'square', 0.07, k * 0.16);
+      say('🚨 BEEP BEEP! You haven’t paid for those – head to a till or self-checkout 🧾', 3000); player.pos.z = STORE.z1 - 0.8;
+    }
+    if (CUST.bought.length && !inv.bag.length && !CUST.byeShown && player.pos.z > STORE.z1 + 4.5) custBye();
+  }
+};
+X.ready72 = true;
+Object.assign(window.__game, { RUN, FREE, setFree, setCustomers, unlockAll, startCustomer, exitCustomer, CUST, custTill, serveAtSCO, scoS, getScoSt: () => scoSt, stations, signs, startFly, landFly, showReceipt, STORE, interactables, addToBag, walkStep: dt => updateWalk(dt), openStaff, openSCO, setDrone, takeCarry, dropCarry });

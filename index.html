@@ -36,6 +36,9 @@
   </div>
   <div id="say" class="say"></div>
   <div id="banner" class="banner hidden"></div>
+  <div id="custBar" class="custBar hidden"><span id="cWallet">👛 £40.00</span><span id="cRun">🧺 0 · £0.00</span><button id="bList">📝 List</button></div>
+  <div id="shopList" class="shopList hidden"></div>
+  <div id="freeBadge" class="freeBadge hidden">FREE MODE</div>
   <div id="annBanner" class="banner ann hidden"></div>
   <div id="idCard" class="idCard hidden" title="Drag your staff card over the red scanner"><div class="icStripe"><i></i><i></i><i></i><i></i></div><div class="icBody"><div class="icLogo"></div><div><b>DOMINIK</b><small>Store Colleague</small></div></div><div class="icBar"></div><div class="icNum">0042 1987 3</div></div>
   <div id="hint" class="hint">Drag an item over the red scanner – or just tap it!</div>
@@ -46,6 +49,8 @@
   </div>
   <div class="walkui">
     <div id="joy" class="joy"><div class="knob"></div></div>
+    <button id="bRun" class="runBtn" aria-label="Run">🏃 RUN</button>
+    <div class="flyBtns"><button id="bUp" class="round">⬆️</button><button id="bDown" class="round">⬇️</button><button id="bLand" class="round">🛬</button></div>
     <div class="walkbtns"><button id="bDrop" class="drop hidden">Let go</button><button id="bUse" class="use hidden">✋</button><button id="bSit" class="sit">🪑 Back to till</button></div>
     <div class="lookhint" id="lookHint">Stick: walk · drag: look · tap ✋ to use things</div>
   </div>
@@ -58,6 +63,8 @@
     <h1>Checkout Simulator</h1>
     <p class="sub">Till 3 · Christmas shift 🎄</p>
     <button id="bStart" class="big">Start shift ▶</button>
+    <button id="bCust" class="big custBtn">🛒 Play as customer <small>(park, shop, pay, walk out)</small></button>
+    <button id="bFree" class="big freeBtn">🧪 Free mode <small>(sandbox – no timer, no pressure)</small></button>
     <p class="fine ver" id="verLabel2"></p>
     <label class="tog"><input type="checkbox" id="optLow"> Low graphics <small>(for slow / e-ink phones)</small></label>
     <label class="tog"><input type="checkbox" id="optSound" checked> Sound (scanner beeps)</label>
@@ -74,6 +81,8 @@
         <li><b>🔑 Staff key</b> fixes self-checkouts & tills: age checks, unexpected items, frozen kiosks, paper rolls…</li>
         <li><b>🪪 Staff card</b>: drag your DOMINIK card (bottom-left) over the red scanner – or tap it – to sign on and open Till 3. Scan again (or SIGN OFF) to close.</li>
         <li><b>🧰 Controls</b>: ⏱ Shift mode (3/5/10 min, report card + best score), 🌗 time of day & ⏩ speed, 🌦 weather, 📅 next Specialbuys week, 📰 leaflet.</li>
+        <li><b>🏃 RUN</b> (above the stick) or push the stick to the edge for a second to sprint · <b>Shift</b> on a keyboard.</li>
+        <li><b>🧪 Free mode</b>: sandbox – no timer, score, random alarms or spills; everything unlocked, unlimited 🪙; take any product, customers on/off, set time &amp; weather, noclip &amp; fly the drone.</li>
         <li>Walk around: 🚜 pallet truck → lift a pallet → refill shelf gaps · 🥐 bakery: freezer → oven → bays · 📰 leaflet stands & magazines · 🛍 BAG key twice = Bag for Life.</li>
         <li><b>🧰</b> = daily tasks ✅ (earn 🪙 coins), upgrades shop 🛍 and store controls (radio, Christmas lights, doors, volume).</li>
       </ol>
@@ -83,11 +92,51 @@
   </div>
 </div>
 
+<!-- Free mode tools -->
+<div id="freeP" class="modal">
+  <div class="card freeCard">
+    <h2>🧪 Free mode</h2>
+    <div class="frRow"><button data-f="cust">👥 Customers: ON</button><button data-f="spawn">➕ Customer now</button></div>
+    <div class="frRow"><button data-f="noclip">👻 Noclip: OFF</button><button data-f="fly">🚁 Fly drone</button></div>
+    <div class="frRow"><b>🌗 Time</b> <input type="range" id="frTime" min="0" max="23.75" step="0.25"> <span id="frTimeL"></span></div>
+    <div class="frRow"><button data-f="w" data-w="clear">☀️ Clear</button><button data-f="w" data-w="rain">🌧 Rain</button><button data-f="w" data-w="snow">❄️ Snow</button></div>
+    <div class="frRow"><button data-f="fire">🔥 Fire alarm</button><button data-f="spill">🫗 Spill</button><button data-f="doors">🔓 Unlock all</button></div>
+    <div class="frRow"><b>🛒 Take any product</b> <input id="frQ" placeholder="Search…" autocomplete="off"></div>
+    <div id="frList" class="frList"></div>
+    <button id="frClose" class="big">Done ✔</button>
+  </div>
+</div>
+
+<!-- Customer: staffed till -->
+<div id="ctill" class="modal">
+  <div class="card ctCard">
+    <div class="scoHead"><b id="ctTitle">Till 1</b><span id="ctTotal">£0.00</span></div>
+    <div id="ctMsg" class="scoMsg">Pop your shopping on the belt…</div>
+    <ul id="ctList" class="scoList"></ul>
+    <div class="scoBtns" id="ctBtns">
+      <button id="ctCard" class="big pay" disabled>💳 Pay by card</button><button id="ctCash" class="big" disabled>💷 Pay cash</button>
+      <div id="ctNotes" class="ctNotes hidden"><button data-n="500">£5</button><button data-n="1000">£10</button><button data-n="2000">£20</button><button data-n="5000">£50</button></div>
+      <button id="ctRcpt" class="big hidden">🧾 Take receipt</button><button id="ctBag" class="big hidden">🛍 Bag &amp; go</button>
+    </div>
+  </div>
+</div>
+<!-- Receipt -->
+<div id="receipt" class="modal">
+  <div class="card rcptCard"><div id="rcptBody" class="rcpt"></div><button id="rcptOk" class="big">Done ✔</button></div>
+</div>
+<!-- Customer: leaving -->
+<div id="cBye" class="modal">
+  <div class="card"><h2>👋 Thanks for shopping!</h2><div id="cByeBody"></div><button id="cAgain" class="big custBtn">🛒 Shop again</button><button id="cStaff" class="big">🧑‍💼 Back to work (staff)</button></div>
+</div>
+
 <!-- Menu -->
 <div id="menu" class="modal">
   <div class="card">
     <h2>Paused</h2>
     <button id="mResume" class="big">Resume ▶</button>
+    <button id="mFree" class="big freeBtn">🧪 Free mode: OFF</button>
+    <button id="mCust" class="big custBtn">🛒 Play as customer</button>
+    <button id="mFreeTools" class="ghost hidden">🧪 Free mode tools (products, customers, time, weather, fly)</button>
     <label class="tog"><input type="checkbox" id="mLow"> Low graphics <small>(reloads)</small></label>
     <label class="tog"><input type="checkbox" id="mSound"> Sound</label>
     <label class="tog"><input type="checkbox" id="mTap" checked> Tap an item to auto-scan</label>
@@ -127,6 +176,7 @@
       <button data-a="nosale">💷 Open drawer / No sale</button><button data-a="suspend">⏸ Suspend / resume</button>
       <button data-a="oos">🚫 Out of service on/off</button>
     </div>
+    <button id="stServe" class="big serveBtn hidden">🧑‍💼 Scan this customer's shopping for them</button>
     <button id="stClose" class="big">Done</button>
   </div>
 </div>
