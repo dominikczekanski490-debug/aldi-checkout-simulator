@@ -202,3 +202,17 @@ button{font:inherit;cursor:pointer;border:0;touch-action:manipulation}
 #ctill{align-items:flex-end;background:rgba(5,12,40,.12)}#ctill .scoList{max-height:22vh}
 .scoStaff button.hot{outline:3px solid #fff;animation:hotStaff 0.9s infinite alternate}@keyframes hotStaff{to{background:#ff7a00}}
 .shopList{font-size:13px}
+
+.infoCard p{margin:8px 0;line-height:1.4}.drinkGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.drinkGrid button{min-height:52px;border-radius:12px;border:2px solid #c9d6f5;background:#fff8f0;color:#4e342e;font-weight:800;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center}.drinkGrid b{color:#c8102e}
+#hud.cust .say{top:calc(var(--st) + 260px)}
+/* v7.3 megastore: minimap + store map */
+.miniMap{position:absolute;right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 200px);width:112px;height:112px;border-radius:16px;border:3px solid #0b1f5c;box-shadow:0 3px 10px rgba(0,0,0,.35);pointer-events:auto;z-index:3;background:#6b6f76;cursor:pointer}
+#hud:not(.walk) .miniMap{display:none}
+.mapC{display:block;margin:4px auto 6px;border-radius:10px;border:2px solid #0b1f5c;max-width:100%;touch-action:manipulation}
+.mapNote{font-size:13px;margin:4px 0 6px}
+.mapList{max-height:34vh;overflow:auto;text-align:left}
+.mapList h4{margin:8px 0 4px;font-size:13px;color:#0b1f5c}
+.mapList div{display:flex;flex-wrap:wrap;gap:6px}
+.mapList button{border:0;border-radius:10px;padding:7px 9px;background:#e8eefc;color:#0b1f5c;font-weight:700;font-size:12px}
+.mapList button:disabled{opacity:.55}
+.infoCard:has(.mapC){max-width:600px;width:calc(100vw - 30px)}
