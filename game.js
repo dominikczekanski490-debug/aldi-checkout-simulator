@@ -371,6 +371,35 @@ const RAW = [
   ['special', 'Crane', 'Yoga Mat', 'each', 699, 'long', 0x26a69a, null, [0.07, 0.5]],
   ['special', 'Lightway', 'Kids Torch', 'LED', 299, 'box', 0xffeb3b, '#f57f17', [0.2, 0.06, 0.06]],
   ['special', 'Bauhaus Gaming', 'Wireless Controller', 'PC & TV', 1499, 'box', 0x111111, '#c8102e', [0.2, 0.08, 0.16], { top: 1 }],
+  // Specialbuys themes (rotate weekly in the middle aisle)
+  ['special', 'Workzone', 'Socket Set 40pc', 'Specialbuy', 1299, 'box', 0xc62828, '#c62828', [0.3, 0.07, 0.2], { top: 1, theme: 'tools' }],
+  ['special', 'Workzone', 'Tool Box', '19 inch', 1999, 'bigbox', 0x212121, '#ffc20e', [0.4, 0.2, 0.2], { theme: 'tools', fg: '#111' }],
+  ['special', 'Workzone', 'Spirit Level', '60cm', 499, 'long', 0xffc20e, null, [0.03, 0.6], { theme: 'tools' }],
+  ['special', 'Ferrex', 'Mitre Saw', '1500W', 5999, 'bigbox', 0x1565c0, '#1565c0', [0.42, 0.3, 0.34], { theme: 'tools' }],
+  ['special', 'Gardenline', 'Bird Feeder Station', 'each', 599, 'bigbox', 0x6d4c41, '#2e7d32', [0.2, 0.36, 0.2], { theme: 'garden' }],
+  ['special', 'Gardenline', 'Hose Reel 20m', 'each', 1499, 'bigbox', 0x2e7d32, '#2e7d32', [0.34, 0.32, 0.2], { theme: 'garden' }],
+  ['special', 'Gardenline', 'Solar Stake Lights', '4 pack', 799, 'box', 0x263238, '#ffd54a', [0.26, 0.08, 0.18], { top: 1, theme: 'garden', fg: '#111' }],
+  ['special', 'Ferrex', 'Pressure Washer', '1800W', 6999, 'bigbox', 0x2e7d32, '#c8102e', [0.36, 0.42, 0.3], { theme: 'garden' }],
+  ['special', 'Ambiano', 'Stand Mixer', '5L', 7999, 'bigbox', 0xc62828, '#c62828', [0.36, 0.36, 0.26], { theme: 'kitchen' }],
+  ['special', 'Ambiano', 'Milk Frother', 'each', 1299, 'box', 0x111111, '#0b1f5c', [0.16, 0.22, 0.16], { theme: 'kitchen' }],
+  ['special', 'Ambiano', 'Toastie Maker', '2 slice', 1499, 'bigbox', 0xeceff1, '#ff7a00', [0.28, 0.12, 0.26], { top: 1, theme: 'kitchen' }],
+  ['special', 'Crofton', 'Knife Block Set', '6pc', 1999, 'bigbox', 0x3e2723, '#3e2723', [0.18, 0.34, 0.16], { theme: 'kitchen' }],
+  ['special', 'Snuggles', 'Highland Cow Plush', 'large', 799, 'ball', 0x8d5a2b, null, [0.14, 1], { theme: 'toys' }],
+  ['special', 'Crane', 'Dartboard Set', 'bristle', 1499, 'bigbox', 0x111111, '#c8102e', [0.42, 0.42, 0.06], { theme: 'toys' }],
+  ['special', 'Little Town', 'Science Kit', '8+', 999, 'bigbox', 0x1e88e5, '#1e88e5', [0.34, 0.24, 0.1], { theme: 'toys' }],
+  ['special', 'Little Town', 'Baby Doll', 'with bottle', 999, 'bigbox', 0xf8bbd0, '#ec407a', [0.2, 0.34, 0.1], { theme: 'toys' }],
+  ['special', 'Little Town', 'Race Track Set', '5m', 1999, 'bigbox', 0xff7a00, '#ff7a00', [0.44, 0.3, 0.1], { theme: 'toys' }],
+  ['special', 'Avenue', 'Cosy Knitted Jumper', 'M', 1299, 'box', 0x0d6b3a, '#c8102e', [0.32, 0.06, 0.26], { top: 1, theme: 'winter' }],
+  ['special', 'Avenue', 'Knitted Scarf', 'one size', 499, 'long', 0xc8102e, null, [0.04, 0.45], { stripes: 1, theme: 'winter' }],
+  ['special', 'Avenue', 'Thermal Socks', '3 pack', 399, 'box', 0x5d4037, '#5d4037', [0.18, 0.04, 0.12], { top: 1, theme: 'winter' }],
+  ['special', 'Kirkton House', 'Heated Throw', 'double', 2999, 'bigbox', 0x7e57c2, '#7e57c2', [0.4, 0.14, 0.32], { top: 1, theme: 'winter' }],
+  // Super 6 (In store 3 - 18 Dec)
+  ['fruit', "Nature's Pick", 'British Apples', '6 pack', 69, 'net', 0xc81d25, null, [0.038, 6], { super6: 139 }],
+  ['fruit', "Nature's Pick", 'Conference Pears', '610g', 99, 'net', 0x9ccc65, null, [0.04, 4], { super6: 149 }],
+  ['fruit', "Nature's Pick", 'Ginger', '125g', 59, 'punnet', 0xc8a165, null, [0.1, 0.05, 0.08], { super6: 99 }],
+  ['fruit', "Nature's Pick", 'Large Brown Onions', '3 pack', 59, 'net', 0xa0622d, null, [0.045, 3], { super6: 99 }],
+  ['fruit', "Nature's Pick", 'White Garlic', '4 pack', 59, 'net', 0xf5f5f0, null, [0.03, 4], { super6: 87 }],
+  ['fruit', "Nature's Pick", 'Sweet Potatoes', '1kg', 89, 'sack', 0xd2691e, '#ff7a00', [0.18, 0.2, 0.1], { super6: 119 }],
 ];
 const LOOSE = [
   { id: 'bananas', name: 'Bananas Loose', perKg: 89, kind: 'bananas', kg: [0.7, 1.3] },
@@ -1015,7 +1044,7 @@ function buildWorld() {
   const tarmacT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#4b4e53'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = pick(['#3e4146', '#575a60', '#45484d']); g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
   tarmacT.wrapS = tarmacT.wrapT = THREE.RepeatWrapping; tarmacT.repeat.set(40, 40);
   const tarmac = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshLambertMaterial({ map: tarmacT }));
-  tarmac.rotation.x = -Math.PI / 2; tarmac.position.set(0, -0.01, 10); scene.add(tarmac);
+  tarmac.rotation.x = -Math.PI / 2; tarmac.position.set(0, -0.01, 10); scene.add(tarmac); world.tarmac = tarmac;
   const pave = box(84, 0.12, 5.6, M(0xbfc2c4), 0, 0.0, 7.8, scene); pave.receiveShadow = !LOW;
 
   // ---- ceiling: white tiles + long strip lights ----
@@ -1049,7 +1078,7 @@ function buildWorld() {
   // front: glass left of door, door gap, solid right
   const gx0 = STORE.x0, gx1 = DOOR.x - DOOR.w / 2 - 0.15;
   const glassM = new THREE.MeshLambertMaterial({ color: 0x9fc4d6, transparent: true, opacity: 0.35, depthWrite: false });
-  const gl = box(gx1 - gx0, 3.0, 0.05, glassM, (gx0 + gx1) / 2, 1.5, STORE.z1, scene); gl.castShadow = false; addCol((gx0 + gx1) / 2, STORE.z1, gx1 - gx0, 0.2);
+  world.glassM = glassM; const gl = box(gx1 - gx0, 3.0, 0.05, glassM, (gx0 + gx1) / 2, 1.5, STORE.z1, scene); gl.castShadow = false; addCol((gx0 + gx1) / 2, STORE.z1, gx1 - gx0, 0.2);
   for (let x = gx0; x <= gx1; x += 1.3) box(0.08, 3.0, 0.1, M(0x2f3338), x, 1.5, STORE.z1, scene);
   box(gx1 - gx0, WH - 3.0, T, wallM, (gx0 + gx1) / 2, 3.0 + (WH - 3.0) / 2, STORE.z1, scene);
   const dx1 = DOOR.x + DOOR.w / 2 + 0.15;
@@ -1360,7 +1389,7 @@ function buildFruitVeg() {
     const w = r.sides.length === 2 ? 1.3 : 0.9;
     box(w, 0.7, 17.5, wood, r.x, 0.35, -17, scene); addCol(r.x, -17, w + 0.1, 17.6);
     box(w + 0.02, 0.05, 17.5, M(0x6d4c2a), r.x, 0.55, -17, scene);
-    for (const s of r.sides) for (let z = -25.4; z < -8.6; z += 0.62) for (let row = 0; row < 2; row++) {
+    for (const s of r.sides) for (let z = -25.4; z < -8.6; z += 0.62) for (let row = 0; row < (LOW ? 1 : 2); row++) {
       const cx = r.x + s * (row === 0 ? w / 2 - 0.25 : (r.sides.length === 2 ? 0.0 : -0.2)) , cy = 0.78 + row * 0.22;
       const isBox = Math.random() < 0.3;
       crates.push([cx, cy, z, isBox]);
@@ -1511,7 +1540,7 @@ function buildOutside() {
     for (let c = 0; c < 40; c++) { const cx = Math.random() * w, cy = rand(h * 0.3, h * 0.47), s = rand(8, 20); g.fillStyle = 'rgba(255,255,255,0.85)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(cx + rand(-2, 2) * s, cy + rand(-0.4, 0.4) * s, s * rand(0.8, 1.4), s * 0.6, 0, 0, 7); g.fill(); } }
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(LOW ? 60 : 180, 24, 12), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, fog: false }));
-  scene.add(sky);
+  scene.add(sky); world.sky = sky;
   // parking bay lines
   const lines = [];
   const ROWS = [14, 27, 40, 53];
@@ -1528,7 +1557,7 @@ function buildOutside() {
     const car = buildCar(pick(carCols)); car.position.set(x, 0, z); if (Math.random() < 0.5) car.rotation.y = Math.PI; scene.add(car); addCol(x, z, 1.9, 4.3);
   }
   // lamp posts
-  const lamps = [[-12, 9.5], [12, 9.5], [-30, 9.5], [30, 9.5]]; for (const zr of [20.5, 33.5, 46.5]) for (const x of [-42, -24, -8, 8, 22, 40]) lamps.push([x, zr + (zr === 20.5 ? 0.9 : 0)]);
+  const lamps = world.lamps = [[-16, 10.5], [16, 10.5], [-30, 10.5], [30, 10.5]]; for (const zr of [20.5, 33.5, 46.5]) for (const x of [-42, -24, -8, 8, 22, 40]) lamps.push([x, zr + (zr === 20.5 ? 0.9 : 0)]);
   for (const [x, z] of lamps) {
     const p = cyl(0.08, 0.1, 7, M(0x6b7075), 8, og); p.position.set(x, 3.5, z); addCol(x, z, 0.3, 0.3);
     box(0.9, 0.12, 0.3, M(0x4a4f55), x + 0.35, 7, z, og); box(0.7, 0.03, 0.22, B(0xfffbe0), x + 0.4, 6.93, z, og);
@@ -1904,6 +1933,12 @@ function addToBag(def) {
 const containerOK = () => inv.carry === 'basket' || inv.carry === 'trolley';
 
 // ---- shelf gaps + restocking ----
+function palletStock() { const l = inv.carry === 'pallettruck' && inv.carryObj && inv.carryObj.userData.load; return l && l.stock > 0 ? l : null; }
+function usePalletStock(pl) {
+  pl.stock--; const f = Math.max(0.08, pl.stock / pl.max) * (pl.vis || 1); pl.stackM.scale.y = f; pl.wrap.scale.y = f; pl.stackM.position.y = pl.wrap.position.y = 0.14 + pl.stackH * f / 2;
+  tone(300, 0.08, 'square', 0.04); X.shelvesFilled = (X.shelvesFilled || 0) + 1;
+  if (!pl.stock) say('Pallet empty! Take the truck back to the warehouse for another 🚜');
+}
 const gaps = [];
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 function makeGap(idx, silent) {
@@ -1914,11 +1949,12 @@ function makeGap(idx, silent) {
   const b = aisleInst.boxes[idx];
   const g = { idx, m, filled: false, pos: V(b[7] + b[8] * 0.72, b[1], b[2]) };
   gaps.push(g);
-  addI({ pos: g.pos, r: 1.4, prio: () => inv.stock > 0 ? 0.6 : -0.6,
-    label: () => g.filled ? null : inv.stock > 0 ? `Restock shelf gap (📦 ${inv.stock})` : 'Empty shelf gap – get stock from a roll cage',
+  addI({ pos: g.pos, r: 1.4, prio: () => inv.stock > 0 || palletStock() ? 0.6 : -0.6,
+    label: () => g.filled ? null : palletStock() ? `Restock from pallet (📦 ${palletStock().stock})` : inv.stock > 0 ? `Restock shelf gap (📦 ${inv.stock})` : 'Empty shelf gap – get stock from a roll cage or a pallet',
     use: () => {
-      if (inv.stock <= 0) { say('Get stock from the roll cages in the warehouse (through STAFF ONLY doors at the back) 📦'); return; }
-      inv.stock--; inv.cardboard++; inv.restocked++; task('restock');
+      const pal = palletStock();
+      if (!pal && inv.stock <= 0) { say('Get stock from the roll cages, or wheel a pallet out with the pallet truck 🚜📦'); return; }
+      if (pal) usePalletStock(pal); else inv.stock--; inv.cardboard++; inv.restocked++; task('restock');
       bm.setMatrixAt(g.idx, g.m); bm.instanceMatrix.needsUpdate = true; g.filled = true;
       sfx.coin(); vib(15);
       const left = gaps.filter(x => !x.filled).length;
@@ -2051,19 +2087,19 @@ function buildBackOfHouse() {
     const g = new THREE.Group();
     box(1.2, 0.14, 1.0, wood, 0, 0.07, 0, g);
     const stackH = h || rand(0.8, 1.5);
-    box(1.15, stackH, 0.95, M(pick([0xb08a5a, 0xa47a4a, 0x9c7448])), 0, 0.14 + stackH / 2, 0, g);
+    const stackM = box(1.15, stackH, 0.95, M(pick([0xb08a5a, 0xa47a4a, 0x9c7448])), 0, 0.14 + stackH / 2, 0, g);
     const wrap = new THREE.Mesh(new THREE.BoxGeometry(1.17, stackH, 0.97), clearMat(0xffffff, 0.25)); wrap.position.y = 0.14 + stackH / 2; g.add(wrap);
     g.position.set(x, 0, z); scene.add(g);
-    const pl = { g, held: false };
+    const pl = { g, held: false, stock: 24, max: 24, stackM, wrap, stackH };
     const col = { x0: 0, x1: 0, z0: 0, z1: 0, active: () => !pl.held };
     const sync = () => { col.x0 = g.position.x - 0.6; col.x1 = g.position.x + 0.6; col.z0 = g.position.z - 0.5; col.z1 = g.position.z + 0.5; };
     sync(); pl.sync = sync; colliders.push(col);
     addI({ posFn: () => g.getWorldPosition(new THREE.Vector3()), r: 1.8,
-      label: () => pl.held ? null : inv.carry === 'pallettruck' && !inv.carryObj.userData.load ? 'Lift this pallet with the truck' : 'Pallet of stock (grab the pallet truck to move it)',
+      label: () => pl.held ? null : inv.carry === 'pallettruck' && !inv.carryObj.userData.load ? `Lift this pallet with the truck (📦 ${pl.stock})` : `Pallet of stock 📦 ${pl.stock} (grab the pallet truck to move it)`,
       use: () => {
         if (inv.carry !== 'pallettruck' || inv.carryObj.userData.load) { say('Grab the yellow pallet truck first 🚜'); return; }
-        pl.held = true; inv.carryObj.userData.load = pl; inv.carryObj.add(g); g.position.set(0, 0.08, 1.0); g.rotation.set(0, 0, 0);
-        tone(180, 0.4, 'sawtooth', 0.05); say('Pallet lifted – push it around! Tap “Lower pallet” to put it down.'); updateCarryUI();
+        pl.held = true; inv.carryObj.userData.load = pl; inv.carryObj.add(g); g.position.set(0, 0.08, 1.0); g.rotation.set(0, 0, 0); { const f = Math.min(1, 0.75 / pl.stackH) * Math.max(0.08, pl.stock / pl.max); pl.stackM.scale.y = pl.wrap.scale.y = f; pl.stackM.position.y = pl.wrap.position.y = 0.14 + pl.stackH * f / 2; pl.vis = Math.min(1, 0.75 / pl.stackH); }
+        tone(180, 0.4, 'sawtooth', 0.05); say(`Pallet lifted (📦 ${pl.stock}) – wheel it out to the shop floor and tap shelf gaps to refill them!`); updateCarryUI();
       } });
     return pl;
   };
@@ -2486,7 +2522,7 @@ function renderCtrl() {
     row('⌨️ Till keyboard (3D)', `<button data-c="keypad">ZOOM</button>`) +
     row('🔥 Fire alarm', `<button data-c="fire">${X.evac ? 'RESET' : 'TEST'}</button>`) +
     row('🌙 Store', `<button data-c="store">${X.closed ? 'OPEN STORE' : 'CLOSE FOR NIGHT'}</button>`) +
-    row('🚁 Drone view (whole store)', `<button data-c="drone">${X.drone ? 'LAND' : 'FLY'}</button>`);
+    row('🚁 Drone view (whole store)', `<button data-c="drone">${X.drone ? 'LAND' : 'FLY'}</button>`) + (X.ready4 ? extraCtrlRows(row) : '');
   $('#volR').oninput = e => { settings.vol = e.target.value / 100; saveSettings(); };
   $('#volR').onchange = () => sfx.beep();
 }
@@ -3336,7 +3372,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v6.0 · Entrance, staff card, bags · 27 Nov 2026';
+const VERSION = 'v7.0 · Bakery, Specialbuys, day/night, weather, shifts · 27 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -3408,7 +3444,7 @@ for (const id of ['#verLabel', '#verLabel2']) { const el = $(id); if (el) el.tex
 buildClutter(); buildCeilingDetail(); buildQueues(); buildStackers(); buildTraffic(); buildSCO(); buildLanyard(); buildFireAlarm();
 Object.assign(window.__game, { stations, openStaff, openSCO, fireAlarm, resetAlarm, closeStore, openStore, setFault, shoppers });
 
-function updateCrowdSafe(dt) { updateCrowd(dt); updateSCO(dt); updateMisc(dt); if (X.ready3) updateCard(dt); }
+function updateCrowdSafe(dt) { updateCrowd(dt); updateSCO(dt); updateMisc(dt); if (X.ready3) updateCard(dt); if (X.ready4) { updateDayNight(dt); updateWeather(dt); } if (X.ready5) updateMore(dt); }
 
 // =====================================================================
 // ---------- physical 3D till keyboard (PrehKeyTec-style POS keyboard) ----------
@@ -3709,7 +3745,7 @@ function buildEntrance() {
   });
   paveT.wrapS = paveT.wrapT = THREE.RepeatWrapping; paveT.repeat.set(80, 5.5);
   const pv = new THREE.Mesh(new THREE.PlaneGeometry(80, 5.4), new THREE.MeshLambertMaterial({ map: paveT }));
-  pv.rotation.x = -Math.PI / 2; pv.position.set(0, 0.062, 7.85); pv.receiveShadow = !LOW; scene.add(pv);
+  pv.rotation.x = -Math.PI / 2; pv.position.set(0, 0.062, 7.85); pv.receiveShadow = !LOW; scene.add(pv); world.pave = pv;
   // zebra crossings from the doors into the car park
   for (const cx of [DOOR.x, DOOR2.x]) for (let k = 0; k < 5; k++) box(2.2, 0.01, 0.4, M(0xf2f2f2), cx, 0.0, 11.2 + k * 0.8, eg);
   // deep overhanging canopy with light slatted soffit and downlights
@@ -3729,12 +3765,12 @@ function buildEntrance() {
   // clerestory window row above the canopy
   const clT = canvasTex(256, 32, (g, w, h) => { g.fillStyle = '#86aec6'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,0.45)'; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x + 6, h); g.lineTo(x + 14, h); g.lineTo(x + 26, 0); g.lineTo(x + 18, 0); g.fill(); } g.fillStyle = '#2b2f35'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 3, h); g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2); });
   clT.wrapS = THREE.RepeatWrapping; const clW = DOOR2.x + 1.3 - STORE.x0; clT.repeat.set(clW / 8, 1);
-  const cl = new THREE.Mesh(new THREE.PlaneGeometry(clW, 0.9), new THREE.MeshLambertMaterial({ map: clT })); cl.position.set(STORE.x0 + clW / 2, 4.75, Z); scene.add(cl);
+  const cl = new THREE.Mesh(new THREE.PlaneGeometry(clW, 0.9), new THREE.MeshLambertMaterial({ map: clT })); cl.position.set(STORE.x0 + clW / 2, 4.75, Z); scene.add(cl); world.clMat = cl.material;
   // long white wall right of the doors
   const ww0 = DOOR2.x + 1.35, wwW = STORE.x1 + 0.3 - ww0;
   const wwT = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#f4f5f6'; g.fillRect(0, 0, w, h); g.fillStyle = '#dfe2e5'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 1, h); });
   wwT.wrapS = THREE.RepeatWrapping; wwT.repeat.set(wwW / 8, 1);
-  const wwm = new THREE.Mesh(new THREE.PlaneGeometry(wwW, 5.4), new THREE.MeshLambertMaterial({ map: wwT })); wwm.position.set(ww0 + wwW / 2, 2.7, Z - 0.005); scene.add(wwm);
+  const wwm = new THREE.Mesh(new THREE.PlaneGeometry(wwW, 5.4), new THREE.MeshLambertMaterial({ map: wwT })); wwm.position.set(ww0 + wwW / 2, 2.7, Z - 0.005); scene.add(wwm); world.whiteWall = wwm;
   // 'Championing Great British Quality' poster: Union Jack + countryside
   const banT = canvasTex(512, 192, (g, w, h) => {
     const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#8fc9f0'); sky.addColorStop(1, '#d9eefb'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
@@ -3765,7 +3801,7 @@ function buildEntrance() {
   });
   const info = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.25), new THREE.MeshLambertMaterial({ map: infoT, emissive: 0x222222 })); info.position.set(24.4, 1.85, Z + 0.01); scene.add(info);
   // logo panel on the glass between the two door sets (double sided)
-  const lp = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), logoMat); lp.position.set((DOOR.x + DOOR2.x) / 2, 1.75, STORE.z1 + 0.06); scene.add(lp);
+  const lpm = new THREE.MeshBasicMaterial({ map: logoMat.map }); const lp = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), lpm); lp.position.set((DOOR.x + DOOR2.x) / 2, 1.75, STORE.z1 + 0.06); scene.add(lp); const lpb = lp.clone(); lpb.rotation.y = Math.PI; lpb.position.z = STORE.z1 + 0.04; scene.add(lpb);
   box(0.04, 1.5, 0.04, M(0x2f3338), (DOOR.x + DOOR2.x) / 2, 0.75, STORE.z1 + 0.05, eg);
   // roof sign + roadside pylon sign in the same style
   const rs = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 0.25), [M(0x2b2f35), M(0x2b2f35), M(0x2b2f35), M(0x2b2f35), logoMat, logoMat]);
@@ -3969,3 +4005,470 @@ function handBagsTo(c) {
 }
 buildBaskets();
 $('#scoBag').onclick = () => { ac(); if (scoS.block || scoS.paid) return; kioskBeep(); scoS.lines.push({ name: 'Bag for life', price: 65 }); task('bag'); scoMsg('Bag for life – 65p · Please place it in the bagging area', ''); speak('Please place the bag in the bagging area.'); scoRefresh(); };
+
+// ===================== SPECIALBUYS MIDDLE AISLE (weekly themes) =====================
+const SB_THEMES = [
+  { id: 'toys', title: 'Gift ideas galore', sub: 'Christmas gifts from £4.99', col: '#c8102e' },
+  { id: 'winter', title: 'Cosy club', sub: 'Jumpers · slippers · throws', col: '#8d6e63' },
+  { id: 'tools', title: 'Workshop week', sub: 'Tools & DIY', col: '#1565c0' },
+  { id: 'garden', title: 'Garden ready', sub: 'Outdoor & garden', col: '#2e7d32' },
+  { id: 'kitchen', title: 'Kitchen gadgets', sub: 'Cook, bake & brew', col: '#ff7a00' },
+];
+const SB_OLD = { 'Air Fryer': 'kitchen', 'Electric Kettle': 'kitchen', 'Cordless Drill': 'tools', 'Football': 'toys', 'Fluffy Slippers': 'winter', 'Memory Foam Pillow': 'winter', 'LED Fairy Lights': 'garden', 'Yoga Mat': 'garden', 'Kids Torch': 'toys', 'Wireless Controller': 'toys' };
+for (const p of PRODUCTS) if (p.cat === 'special' && !p.x.theme) for (const k in SB_OLD) if (p.name.includes(k)) p.x.theme = SB_OLD[k];
+const SB = { x: 12.3, tables: [], grp: null, themeTex: null, week: 0 };
+function sbItems() { const t = SB_THEMES[SB.week % SB_THEMES.length].id; return PRODUCTS.filter(p => p.cat === 'special' && p.x.theme === t); }
+function buildSpecialAisle() {
+  const i = LANES.indexOf(12.1); if (i >= 0) LANES[i] = 10.2;
+  const g = new THREE.Group(), x = SB.x; const n = LOW ? 4 : 6;
+  for (let k = 0; k < n; k++) {
+    const z = -23.6 + k * (LOW ? 4 : 2.7); SB.tables.push(z);
+    box(1.05, 0.05, 1.9, M(0xf5f5f5), x, 0.74, z, g); box(1.07, 0.1, 1.92, M(0x1f5fbf), x, 0.67, z, g);
+    for (const [dx, dz] of [[-0.48, -0.88], [0.48, -0.88], [-0.48, 0.88], [0.48, 0.88]]) box(0.04, 0.62, 0.04, M(0x8d9399), x + dx, 0.31, z + dz, g);
+    addCol(x, z, 1.1, 1.95);
+  }
+  // wire cages and dump bins full of stock
+  const cage = (cx, cz) => { box(0.8, 0.06, 0.7, M(0xb0b6bc), cx, 0.12, cz, g); for (const [a, b] of [[-0.38, -0.33], [0.38, -0.33], [-0.38, 0.33], [0.38, 0.33]]) box(0.03, 1.5, 0.03, M(0xb0b6bc), cx + a, 0.85, cz + b, g); for (let y = 0.4; y < 1.6; y += 0.35) { box(0.8, 0.02, 0.02, M(0xb0b6bc), cx, y, cz - 0.34, g); box(0.8, 0.02, 0.02, M(0xb0b6bc), cx, y, cz + 0.34, g); } addCol(cx, cz, 0.85, 0.75); };
+  const bin = (cx, cz) => { box(1.0, 0.6, 0.8, M(0x8d9399), cx, 0.3, cz, g); box(1.02, 0.04, 0.82, M(0xffc20e), cx, 0.62, cz, g); for (let k = 0; k < 10; k++) box(0.16, 0.12, 0.16, M(pick([0xc8102e, 0x1f5fbf, 0xffc20e, 0x2e7d32, 0xffffff])), cx + rand(-0.38, 0.38), 0.66 + rand(0, 0.08), cz + rand(-0.3, 0.3), g); addCol(cx, cz, 1.05, 0.85); };
+  cage(14.6, -21.5); cage(14.6, -12.5); bin(SB.x, -26.3); bin(14.6, -17);
+  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), M(0xffffff), LOW ? 12 : 30); const d = new THREE.Object3D(); const cols = [0xc8102e, 0xffc20e, 0x1f5fbf, 0x8d5a2b, 0xf8bbd0, 0x2e7d32];
+  for (let k = 0; k < balls.count; k++) { const cz = k % 2 ? -21.5 : -12.5; d.position.set(14.6 + rand(-0.28, 0.28), 0.3 + rand(0, 1.0), cz + rand(-0.22, 0.22)); d.updateMatrix(); balls.setMatrixAt(k, d.matrix); balls.setColorAt(k, new THREE.Color(pick(cols))); }
+  scene.add(balls, mergeGroup(g));
+  // yellow & blue Specialbuys hanging signs
+  const sT = canvasTex(256, 96, (c, w, h) => { c.fillStyle = '#ffd400'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f5fbf'; c.fillRect(6, 6, w - 12, h - 12); c.fillStyle = '#ffd400'; c.font = 'bold 40px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Specialbuys', w / 2, h / 2 - 6); c.fillStyle = '#fff'; c.font = 'bold 15px Arial'; c.fillText('Every Thursday & Sunday', w / 2, h - 20); });
+  const sm = new THREE.MeshBasicMaterial({ map: sT, side: THREE.DoubleSide });
+  for (const z of LOW ? [-17] : [-24, -17, -10]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.98), sm); p.position.set(SB.x, CEIL - 1.3, z); p.rotation.y = 0; scene.add(p); const w = box(0.01, 0.8, 0.01, M(0x555555), SB.x, CEIL - 0.4, z, scene); }
+  // week theme board at the front end of the aisle
+  SB.themeTex = canvasTex(256, 320, () => {});
+  const tb = new THREE.Group(); box(0.06, 1.0, 0.06, M(0x555555), 0, 0.5, 0, tb);
+  const pan = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.12, 0.05), [M(0x1f5fbf), M(0x1f5fbf), M(0x1f5fbf), M(0x1f5fbf), new THREE.MeshBasicMaterial({ map: SB.themeTex }), new THREE.MeshBasicMaterial({ map: SB.themeTex })]); pan.position.y = 1.5; tb.add(pan);
+  tb.position.set(SB.x, 0, -8.7); scene.add(tb); addCol(SB.x, -8.7, 0.9, 0.3); SB.board = pan;
+  addI({ pos: V(SB.x, 1.3, -8.7), r: 1.6, label: () => `📅 Specialbuys: “${SB_THEMES[SB.week % 5].title}” – next week's theme`, use: () => rotateSB(true) });
+  for (const z of SB.tables) addI({ pos: V(SB.x, 1.0, z), r: 1.5, label: () => { const it = sbItems(); const d = it[(Math.floor(z) + 99) % it.length]; return d ? `Pick up ${d.name} – ${money(d.p)}` : null; }, use: () => { if (!containerOK()) return needContainer(); const it = sbItems(); const d = it[(Math.floor(z) + 99) % it.length]; if (d) { addToBag(d); say(`🧺 ${d.name}`); } } });
+  SB.week = (X.sbWeek || 0); fillSB();
+}
+function drawThemeBoard() {
+  const th = SB_THEMES[SB.week % 5], c = SB.themeTex.userData.g, w = 256, h = 320;
+  c.fillStyle = '#ffd400'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f5fbf'; c.fillRect(8, 8, w - 16, h - 16);
+  drawAldiLogo(c, 18, 18, 46); c.fillStyle = '#ffd400'; c.font = 'bold 30px Arial'; c.textAlign = 'left'; c.fillText('Specialbuys', 72, 52);
+  c.fillStyle = '#fff'; c.font = 'bold 16px Arial'; c.fillText('THIS WEEK', 20, 98);
+  c.fillStyle = th.col; c.fillRect(16, 110, w - 32, 82); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 26px Arial'; c.fillText(th.title, w / 2, 146); c.font = '15px Arial'; c.fillText(th.sub, w / 2, 176);
+  c.font = 'bold 15px Arial'; c.textAlign = 'left'; sbItems().slice(0, 5).forEach((p, i) => { c.fillStyle = '#fff'; c.fillText('• ' + p.name.split(' ').slice(1, 4).join(' '), 20, 220 + i * 19); c.fillStyle = '#ffd400'; c.textAlign = 'right'; c.fillText(money(p.p), w - 20, 220 + i * 19); c.textAlign = 'left'; });
+  c.fillStyle = '#ffd400'; c.font = 'bold 12px Arial'; c.textAlign = 'center'; c.fillText(`Week ${SB.week + 1} · when it's gone, it's gone!`, w / 2, h - 14);
+  SB.themeTex.needsUpdate = true;
+}
+function fillSB() {
+  if (SB.grp) { scene.remove(SB.grp); }
+  const g = new THREE.Group(); const items = sbItems(); const per = LOW ? 1 : 4;
+  SB.tables.forEach((z, ti) => {
+    for (let k = 0; k < per; k++) {
+      const d = items[(ti * per + k) % items.length]; if (!d) continue;
+      const m = buildProduct(d); const sc = d.kind === 'ball' ? 1.6 : 1.25; m.scale.setScalar(sc);
+      m.position.set(SB.x + (k % 2 ? 0.25 : -0.25), 0.77, z + (k < 2 ? -0.45 : 0.45)); m.rotation.y = rand(-0.3, 0.3) + (k % 2 ? Math.PI : 0); g.add(m);
+    }
+    const pc = canvasTex(128, 64, (c, w, h) => { const d = items[(ti * per) % items.length]; c.fillStyle = '#ffd400'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f5fbf'; c.fillRect(3, 3, w - 6, 18); c.fillStyle = '#fff'; c.font = 'bold 12px Arial'; c.textAlign = 'center'; c.fillText('SPECIALBUY', w / 2, 16); c.fillStyle = '#111'; c.font = 'bold 26px Arial'; c.fillText(d ? money(d.p) : '', w / 2, 50); });
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshBasicMaterial({ map: pc, side: THREE.DoubleSide })); card.position.set(SB.x, 0.9, z + 0.95); g.add(card);
+  });
+  scene.add(g); SB.grp = g; drawThemeBoard();
+}
+function rotateSB(manual) {
+  SB.week++; X.sbWeek = SB.week; fillSB(); tone(880, 0.1, 'sine', 0.06); tone(1320, 0.12, 'sine', 0.06, 0.12);
+  say(`📅 New Specialbuys week: “${SB_THEMES[SB.week % 5].title}” – the middle aisle has been restocked!`, 3500);
+}
+
+// ===================== DAY / NIGHT CYCLE =====================
+Object.assign(X, { tod: 14, day: 1, timeSpeed: 1, timeMode: 'auto' });
+const DN = { stars: null, halos: null, pools: null, glowTex: null };
+function glowTex() { return DN.glowTex || (DN.glowTex = canvasTex(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,240,200,1)'); r.addColorStop(0.35, 'rgba(255,220,150,0.5)'); r.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); })); }
+function buildDayNight() {
+  // stars
+  const N = LOW ? 120 : 500, pos = new Float32Array(N * 3), R = LOW ? 55 : 170;
+  for (let i = 0; i < N; i++) { const a = Math.random() * Math.PI * 2, e = rand(0.15, 1.4); pos.set([Math.cos(a) * Math.cos(e) * R, Math.sin(e) * R, Math.sin(a) * Math.cos(e) * R], i * 3); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  DN.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: LOW ? 1.5 : 1.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); scene.add(DN.stars);
+  // lamp halos (sprites) + light pools on the ground
+  const L = world.lamps || []; const hp = [], pp = [];
+  for (const [x, z] of L) { hp.push(x + 0.4, 6.85, z); pp.push([x + 0.4, z]); }
+  const signs3 = [[6, 4.95, STORE.z1 + 0.6, 4], [-22, CEIL + 2.25, STORE.z1 - 0.35, 5], [33, 6.2, 58.4, 6], [-6.0, 5.0, STORE.z1 + 0.2, 0]];
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(hp), 3));
+  DN.halos = new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex(), size: 3.2, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); scene.add(DN.halos);
+  DN.signHalo = []; for (const [x, y, z, s] of signs3) if (s) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: glowTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0x6fb6ff, fog: false })); m.position.set(x, y, z - 0.25); if (x === 33) m.rotation.y = -0.5; scene.add(m); DN.signHalo.push(m); }
+  const pg = new THREE.InstancedMesh(new THREE.CircleGeometry(4, 16), new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), pp.length);
+  const d = new THREE.Object3D(); pp.forEach(([x, z], i) => { d.position.set(x, 0.07, z); d.rotation.set(-Math.PI / 2, 0, 0); d.updateMatrix(); pg.setMatrixAt(i, d.matrix); }); scene.add(pg); DN.pools = pg;
+  // window glow strip on the shop front (warm light spilling out)
+  const wg = new THREE.Mesh(new THREE.PlaneGeometry(DOOR2.x + 1.2 - STORE.x0, 3.0), new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  wg.position.set((STORE.x0 + DOOR2.x + 1.2) / 2, 1.5, STORE.z1 + 0.05); scene.add(wg); DN.win = wg;
+  // clock chip
+  const ck = document.createElement('div'); ck.id = 'clock'; ck.className = 'clock'; $('#hud').appendChild(ck); DN.clock = ck;
+}
+const _c1 = new THREE.Color(), _c2 = new THREE.Color();
+function dnState(h) {
+  // returns night factor n (0 day..1 night) and sunset s
+  const sm = (a, b, x) => clamp((x - a) / (b - a), 0, 1);
+  const n = h < 12 ? 1 - sm(5.5, 7.8, h) : sm(17.2, 19.6, h);
+  const s = h < 12 ? Math.max(0, 1 - Math.abs(h - 6.8) / 1.2) * 0.7 : Math.max(0, 1 - Math.abs(h - 17.8) / 1.4);
+  return { n, s };
+}
+function applyEnv() {
+  let h = X.tod; if (X.timeMode === 'day') h = 13; if (X.timeMode === 'sunset') h = 17.9; if (X.timeMode === 'night') h = 22.5;
+  const { n, s } = dnState(h); const W = WX.cur;
+  const wet = W.rain, sn = W.snow, grey = Math.max(wet, sn * 0.7);
+  // sky tint
+  _c1.setRGB(1, 1, 1).lerp(_c2.setRGB(1.0, 0.62, 0.48), s).lerp(_c2.setRGB(0.07, 0.09, 0.2), n).lerp(_c2.setRGB(0.5 - n * 0.4, 0.52 - n * 0.42, 0.56 - n * 0.42), grey);
+  if (world.sky) world.sky.material.color.copy(_c1);
+  // fog / background
+  _c1.setHex(0xe6edf3).lerp(_c2.setHex(0xe9b48f), s * 0.6).lerp(_c2.setHex(0x0c1226), n).lerp(_c2.setHex(n > 0.5 ? 0x1a1e28 : 0xa7adb5), grey * 0.6);
+  if (scene.fog) { scene.fog.color.copy(_c1); if (!X.drone) scene.fog.far = (LOW ? 62 : 170) * (1 - grey * 0.45); } scene.background && scene.background.copy(_c1);
+  if (!X.closed && world.lightsOn !== false) { hemi.intensity = 2.2 - n * 0.95 - grey * 0.35; }
+  sun.intensity = (1.6 - grey) * (1 - n) * (1 - s * 0.4);
+  sun.color.setRGB(1, 1 - s * 0.3, 1 - s * 0.5);
+  // ground: dusk darkening + wet/snow
+  const dk = 1 - n * 0.55;
+  if (world.tarmac) world.tarmac.material.color.setRGB(dk, dk, dk * (1 + n * 0.12)).lerp(_c2.setRGB(0.55 * dk, 0.57 * dk, 0.62 * dk), wet * 0.8).lerp(_c2.setRGB(2.6 * dk, 2.6 * dk, 2.75 * dk), sn);
+  if (world.pave) world.pave.material.color.setRGB(dk, dk, dk).lerp(_c2.setRGB(0.6 * dk, 0.6 * dk, 0.65 * dk), wet * 0.7).lerp(_c2.setRGB(1.8 * dk, 1.8 * dk, 1.9 * dk), sn * 0.8);
+  if (world.whiteWall) world.whiteWall.material.color.setScalar(1 - n * 0.4);
+  if (world.roof) world.roof.material.color.setHex(0x5a5f66).lerp(_c2.setHex(0xf2f5f8), sn);
+  if (world.clMat) world.clMat.emissive.setHex(0xffd27a).multiplyScalar(n * 0.8);
+  if (world.glassM) { world.glassM.color.setHex(0x9fc4d6).lerp(_c2.setHex(0xfff0c8), n); world.glassM.opacity = 0.35 + n * 0.25; }
+  if (DN.stars) DN.stars.material.opacity = n * (1 - grey) * 0.9;
+  if (DN.halos) DN.halos.material.opacity = n * 0.95; if (DN.pools) DN.pools.material.opacity = n * 0.22 * (1 + wet);
+  if (DN.signHalo) for (const m of DN.signHalo) m.material.opacity = n * 0.75;
+  if (DN.win) DN.win.material.opacity = n * (X.closed ? 0.05 : 0.35);
+  WX.puddles && (WX.puddles.material.opacity = wet * 0.55 * (1 - sn)); if (WX.overcast) { const o = Math.max(wet, sn * 0.75) * 0.82; WX.overcast.material.opacity = o; WX.overcast.visible = o > 0.02; WX.overcast.material.color.setHex(0x8d949c).multiplyScalar(1 - n * 0.85); }
+  if (WX.snowCover) { WX.snowCover.material.opacity = sn * 0.85; WX.snowCover.visible = sn > 0.02; }
+}
+function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+function updateDayNight(dt) {
+  if (X.timeMode === 'auto' && X.timeSpeed > 0) {
+    const prev = X.tod; X.tod += dt * X.timeSpeed / 60;
+    if (X.tod >= 24) { X.tod -= 24; X.day++; if ((X.day - 1) % 7 === 0) rotateSB(); }
+    if (prev < 22 && X.tod >= 22 && !X.closed && !X.evac) { say('🌙 22:00 – closing time!'); closeStore(); }
+    if (prev < 8 && X.tod >= 8 && X.closed) openStore();
+    if (prev < 21.75 && X.tod >= 21.75 && !X.closed) speak('Attention customers. The store will be closing in fifteen minutes. Please make your way to the checkouts.');
+  }
+  DN.acc = (DN.acc || 0) + dt; if (DN.acc > (LOW ? 0.5 : 0.15)) { DN.acc = 0; applyEnv(); }
+  if (DN.clock) { const ic = WX.mode !== 'clear' && WX.target ? { rain: '🌧', snow: '❄️', clear: '' }[WX.target] : ''; const h = X.timeMode === 'auto' ? X.tod : { day: 13, sunset: 17.9, night: 22.5 }[X.timeMode]; const t = `${dnState(h).n > 0.5 ? '🌙' : '☀️'} ${fmtTime(h)} · Day ${X.day} ${ic}`; if (DN.clock.textContent !== t) DN.clock.textContent = t; }
+}
+
+// ===================== WEATHER =====================
+const WX = { mode: 'auto', target: 'clear', cur: { rain: 0, snow: 0 }, pts: null, vel: null, autoT: 0, puddles: null };
+function buildWeather() {
+  const N = LOW ? 260 : 1800; const pos = new Float32Array(N * 3); WX.N = N;
+  for (let i = 0; i < N; i++) pos.set([rand(-25, 25), rand(0, 16), rand(-25, 25)], i * 3);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  WX.rainTex = canvasTex(16, 64, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(200,215,235,0)'); gr.addColorStop(1, 'rgba(200,215,235,0.9)'); c.fillStyle = gr; c.fillRect(7, 0, 2, h); });
+  WX.snowTex = canvasTex(32, 32, (c, w) => { const r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.6, 'rgba(255,255,255,0.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, w, w); });
+  WX.pts = new THREE.Points(g, new THREE.PointsMaterial({ map: WX.rainTex, size: 0.35, transparent: true, depthWrite: false, opacity: 0 })); WX.pts.frustumCulled = false; scene.add(WX.pts);
+  // puddles in the car park
+  const P = LOW ? 10 : 34; const pm = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14), new THREE.MeshBasicMaterial({ color: 0x5d6b80, transparent: true, opacity: 0, depthWrite: false }), P); const d = new THREE.Object3D();
+  for (let i = 0; i < P; i++) { d.position.set(rand(-46, 46), 0.02, rand(11, 56)); d.rotation.set(-Math.PI / 2, 0, rand(0, 3)); d.scale.set(rand(0.6, 2.2), rand(0.4, 1.1), 1); d.updateMatrix(); pm.setMatrixAt(i, d.matrix); }
+  scene.add(pm); WX.puddles = pm;
+  const ov = new THREE.Mesh(new THREE.SphereGeometry((LOW ? 60 : 180) * 0.97, 16, 8), new THREE.MeshBasicMaterial({ color: 0x8d949c, transparent: true, opacity: 0, side: THREE.BackSide, fog: false, depthWrite: false })); ov.visible = false; scene.add(ov); WX.overcast = ov;
+  const sT = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { c.fillStyle = pick(['#e8eef5', '#dfe7f0', '#f7f9fc']); c.beginPath(); c.arc(Math.random() * w, Math.random() * h, rand(2, 6), 0, 7); c.fill(); } });
+  sT.wrapS = sT.wrapT = THREE.RepeatWrapping; sT.repeat.set(30, 15);
+  const sc = new THREE.Mesh(new THREE.PlaneGeometry(130, 64), new THREE.MeshLambertMaterial({ map: sT, transparent: true, opacity: 0, depthWrite: false })); sc.rotation.x = -Math.PI / 2; sc.position.set(0, 0.075, 42.5); sc.visible = false; scene.add(sc); WX.snowCover = sc;
+}
+function setWeather(m) { WX.mode = m; if (m !== 'auto') WX.target = m; else WX.autoT = 0; say({ clear: '☀️ Weather: clear', rain: '🌧 Weather: rain', snow: '❄️ Weather: snow', auto: '🌦 Weather: automatic' }[m]); }
+function updateWeather(dt) {
+  if (WX.mode === 'auto') { WX.autoT -= dt * Math.max(1, X.timeSpeed); if (WX.autoT <= 0) { WX.autoT = rand(120, 300); const r = Math.random(); WX.target = r < 0.5 ? 'clear' : r < 0.8 ? 'rain' : 'snow'; } }
+  const c = WX.cur, k = Math.min(1, dt * 0.25);
+  c.rain += ((WX.target === 'rain' ? 1 : 0) - c.rain) * k; c.snow += ((WX.target === 'snow' ? 1 : 0) - c.snow) * k * 0.6;
+  const amt = Math.max(c.rain, c.snow); const m = WX.pts.material;
+  WX.pts.visible = amt > 0.02 && !X.drone;
+  if (!WX.pts.visible) return;
+  const snow = c.snow > c.rain; if (m.map !== (snow ? WX.snowTex : WX.rainTex)) { m.map = snow ? WX.snowTex : WX.rainTex; m.size = snow ? 0.12 : 0.35; m.needsUpdate = true; }
+  m.opacity = amt * (snow ? 0.95 : 0.6);
+  const p = WX.pts.geometry.attributes.position.array, cp = camera.getWorldPosition(_v3w), t = now() / 1000;
+  const vy = snow ? 1.4 : 14, N = Math.floor(WX.N * amt);
+  for (let i = 0; i < WX.N; i++) {
+    let x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+    if (i >= N) { p[i * 3 + 1] = -50; continue; }
+    y -= vy * dt; if (snow) x += Math.sin(t + i) * 0.4 * dt;
+    if (y < 0 || Math.abs(x - cp.x) > 25 || Math.abs(z - cp.z) > 25) { x = cp.x + rand(-25, 25); z = cp.z + rand(-25, 25); y = y < 0 || p[i * 3 + 1] < -10 ? rand(10, 16) : rand(0, 16); }
+    // keep it outside (not under the roof or the canopy)
+    if (x > STORE.x0 - 0.5 && x < STORE.x1 + 0.5 && z < 9.8 && y < CEIL + 1) { p[i * 3] = x; p[i * 3 + 1] = -50; p[i * 3 + 2] = z; continue; }
+    p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z;
+  }
+  WX.pts.geometry.attributes.position.needsUpdate = true;
+}
+const _v3w = new THREE.Vector3();
+// controls rows
+$('#tabCtrl').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const c = b.dataset.c; let hit = true;
+  if (c === 'tmode') { const o = ['auto', 'day', 'sunset', 'night']; X.timeMode = o[(o.indexOf(X.timeMode) + 1) % 4]; applyEnv(); }
+  else if (c === 'tspeed') { const o = [0, 1, 10, 60]; X.timeSpeed = o[(o.indexOf(X.timeSpeed) + 1) % 4]; }
+  else if (c === 'wx') { const o = ['auto', 'clear', 'rain', 'snow']; setWeather(o[(o.indexOf(WX.mode) + 1) % 4]); }
+  else if (c === 'sbweek') rotateSB(true);
+  else if (c === 'skip') { X.tod = (X.tod + 3) % 24; applyEnv(); }
+  else hit = false;
+  if (hit) renderCtrl();
+});
+function extraCtrlRows(row) {
+  return row('🌗 Time of day', `<button data-c="tmode">${X.timeMode.toUpperCase()}</button>`) +
+    row('⏩ Time speed', `<button data-c="tspeed">${X.timeSpeed ? '×' + X.timeSpeed : 'PAUSED'}</button>`) +
+    row(`🕒 ${fmtTime(X.tod)} – skip 3 hours`, `<button data-c="skip">+3h</button>`) +
+    row('🌦 Weather', `<button data-c="wx">${WX.mode.toUpperCase()}</button>`) +
+    row('📅 Specialbuys week', `<button data-c="sbweek">NEXT</button>`);
+}
+buildSpecialAisle(); buildDayNight(); buildWeather(); applyEnv(); X.ready4 = true;
+Object.assign(window.__game, { SB, rotateSB, X, WX, setWeather, applyEnv, updateDayNight, updateWeather });
+
+// ===================== SHIFT MODE (timed shift + report card) =====================
+const SHIFT = { on: false, len: 300, t: 0, st: null, chip: null };
+function shiftZero() { return { scanned: 0, served: 0, restock: 0, spills: 0, mistakes: 0, wait: 0, takings: 0, bags: 0, baked: 0, sco: 0, fastest: 0 }; }
+{
+  const _task = task;
+  task = function (id, n = 1) {
+    _task(id, n);
+    if (!SHIFT.on) return; const s = SHIFT.st;
+    if (id === 'scan') s.scanned += n; else if (id === 'serve') { s.served++; s.takings += S.lastSale || 0; } else if (id === 'restock') s.restock += n; else if (id === 'spill') s.spills++; else if (id === 'bag') s.bags++; else if (id === 'bake') s.baked++; else if (id === 'sco') s.sco++;
+  };
+  const _buzz = sfx.buzz; sfx.buzz = (...a) => { if (SHIFT.on) SHIFT.st.mistakes++; return _buzz(...a); };
+}
+function shiftScore(s) { const spm = s.scanned / Math.max(1, (SHIFT.len - Math.max(0, SHIFT.t)) / 60); return Math.max(0, Math.round(s.scanned * 10 + s.served * 50 + s.restock * 30 + s.spills * 40 + s.bags * 5 + s.baked * 40 + s.sco * 25 + Math.min(60, spm) * 5 - s.mistakes * 25 - s.wait * 1)); }
+function startShift(mins = 5) {
+  SHIFT.on = true; SHIFT.len = mins * 60; SHIFT.t = SHIFT.len; SHIFT.st = shiftZero();
+  if (!SHIFT.chip) { const c = document.createElement('div'); c.className = 'shiftChip'; $('#hud').appendChild(c); SHIFT.chip = c; }
+  SHIFT.chip.classList.remove('hidden');
+  if (!S.open) say('⏱ Shift started! Scan your staff card to open Till 3 🪪', 3500); else say('⏱ Shift started – go go go! 🚀', 2500);
+  tone(523, 0.12, 'sine', 0.08); tone(784, 0.18, 'sine', 0.08, 0.14);
+}
+function endShift() {
+  if (!SHIFT.on) return; SHIFT.on = false; SHIFT.chip && SHIFT.chip.classList.add('hidden');
+  const s = SHIFT.st, score = shiftScore(s), mins = (SHIFT.len - Math.max(0, SHIFT.t)) / 60, spm = Math.round(s.scanned / Math.max(0.5, mins));
+  const stars = score >= 2500 ? 5 : score >= 1700 ? 4 : score >= 1000 ? 3 : score >= 450 ? 2 : 1;
+  let best = 0; try { best = +localStorage.getItem('till3.bestShift') || 0; } catch {}
+  const isBest = score > best; if (isBest) try { localStorage.setItem('till3.bestShift', String(score)); } catch {}
+  let m = $('#shiftReport'); if (!m) { m = document.createElement('div'); m.id = 'shiftReport'; m.className = 'modal'; document.body.appendChild(m); }
+  const row = (k, v) => `<div class="rcRow"><span>${k}</span><b>${v}</b></div>`;
+  m.innerHTML = `<div class="card reportCard"><div class="rcHead"><div class="rcLogo"></div><div><h2>End of day report</h2><small>Till 3 · Dominik · Day ${X.day || 1}</small></div></div>
+  <div class="rcStars">${'★'.repeat(stars)}<span>${'★'.repeat(5 - stars)}</span></div>
+  <div class="rcScore">${score.toLocaleString()} pts ${isBest ? '<em>🏆 NEW BEST!</em>' : `<small>Best: ${Math.max(best, score).toLocaleString()}</small>`}</div>
+  ${row('💷 Takings', money(s.takings))}${row('🛒 Items scanned', s.scanned)}${row('⚡ Scan speed', spm + ' / min')}${row('🙂 Customers served', s.served)}
+  ${row('⏳ Queue wait (customer-secs)', Math.round(s.wait))}${row('❌ Mistakes', s.mistakes)}${row('📦 Shelves filled', s.restock)}${row('🧽 Spills cleaned', s.spills)}
+  ${row('🥐 Bakery trays baked', s.baked)}${row('🛍 Bags sold', s.bags)}${row('🖥 Self-checkout helps', s.sco)}
+  <p class="rcNote">${stars >= 4 ? 'Outstanding shift – the area manager is impressed! 🌟' : stars === 3 ? 'Solid shift. Keep that scan speed up!' : 'Every pro started somewhere – try again! 💪'}</p>
+  <div class="rcBtns"><button id="rcAgain" class="big">⏱ New shift</button><button id="rcClose">Close</button></div></div>`;
+  openModal('shiftReport');
+  $('#rcAgain').onclick = () => { closeModal(); startShift(SHIFT.len / 60); }; $('#rcClose').onclick = () => closeModal();
+  sfx.ok && sfx.ok(); if (settings.sound) speak(`Shift complete. ${stars} stars.`);
+}
+function updateShift(dt) {
+  if (!SHIFT.on) return; SHIFT.t -= dt; const s = SHIFT.st;
+  s.wait += dt * Math.max(0, S.customers.filter(c => c.phase === 'waiting' || c.phase === 'walkIn').length - 0) * 0.5;
+  if (SHIFT.chip) { const t = Math.max(0, SHIFT.t), txt = `⏱ ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} · ${shiftScore(s)} pts · 🛒${s.scanned} 🙂${s.served} ❌${s.mistakes}`; if (SHIFT.chip.textContent !== txt) SHIFT.chip.textContent = txt; }
+  if (SHIFT.t <= 0) endShift();
+}
+
+// ===================== BAKERY (bake-off oven, bays, tongs & paper bags) =====================
+const BAKE_TYPES = [
+  { id: 'croissant', name: 'Butter Croissant', p: 39, col: 0xd9953f },
+  { id: 'baguette', name: 'French Baguette', p: 75, col: 0xd8a35a },
+  { id: 'painchoc', name: 'Pain au Chocolat', p: 45, col: 0xc98a3c },
+  { id: 'donut', name: 'Iced Ring Doughnut', p: 49, col: 0xf48fb1 },
+  { id: 'cookie', name: 'Triple Choc Cookie', p: 45, col: 0x6d4c41 },
+  { id: 'muffin', name: 'Blueberry Muffin', p: 65, col: 0x8d6e63 },
+];
+const BK = { x: -13.95, z: 3.55, bays: [], oven: null, state: 'idle', type: null, t: 0, carry: null, max: LOW ? 6 : 10 };
+for (const b of BAKE_TYPES) { const d = { id: 'bk_' + b.id, cat: 'bakery', name: `Bakery ${b.name}`, p: b.p, kind: 'bag', c: 0xd7b98e, lab: ['IN-STORE BAKERY', b.name, 'paper bag'], lc: ['#c49a6c', '#3e2723'], dims: [0.14, 0.2, 0.07], x: {} }; PRODUCTS.push(d); b.def = d; }
+function bakeGeo(id) {
+  switch (id) {
+    case 'croissant': return new THREE.TorusGeometry(0.045, 0.022, 6, 10, Math.PI * 1.2);
+    case 'baguette': return new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.028, 0.32, 3, 8) : new THREE.CylinderGeometry(0.028, 0.028, 0.36, 8);
+    case 'painchoc': return new THREE.BoxGeometry(0.1, 0.035, 0.07);
+    case 'donut': return new THREE.TorusGeometry(0.04, 0.02, 6, 12);
+    case 'cookie': return new THREE.CylinderGeometry(0.045, 0.045, 0.012, 12);
+    default: return new THREE.CylinderGeometry(0.045, 0.035, 0.07, 10);
+  }
+}
+function buildBakery() {
+  const g = new THREE.Group(), x0 = BK.x, z0 = BK.z, W = 2.7;
+  // unit: light wood frame + glass flaps, 2 rows x 3 bays, facing into the store (-z)
+  box(W, 1.65, 0.08, M(0xe9dcc6), x0, 0.825, z0 + 0.38, g); box(W, 0.3, 0.75, M(0xc8a77a), x0, 0.15, z0 + 0.05, g); for (const sx of [-1, 1]) box(0.05, 1.65, 0.75, M(0xc8a77a), x0 + sx * W / 2, 0.825, z0 + 0.05, g); box(W + 0.06, 0.08, 0.8, M(0x6d4c41), x0, 1.69, z0 + 0.05, g);
+  box(W, 0.32, 0.04, M(0x1f5fbf), x0, 1.95, z0 + 0.4, g);
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+    const bx = x0 - W / 2 + 0.45 + c * 0.9, by = 0.55 + r * 0.55;
+    box(0.86, 0.02, 0.62, M(0x5d4037), bx, by, z0 + 0.04, g); box(0.86, 0.06, 0.02, M(0xc8a77a), bx, by + 0.03, z0 - 0.27, g);
+    const type = BAKE_TYPES[r * 3 + c];
+    const im = new THREE.InstancedMesh(bakeGeo(type.id), M(type.col), BK.max); im.count = 0; scene.add(im);
+    BK.bays.push({ type, im, n: 0, x: bx, y: by, z: z0 + 0.1 });
+  }
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(W, 1.2, 0.02), clearMat(0xddeeff, 0.18)); glass.position.set(x0, 0.95, z0 - 0.36); glass.rotation.x = 0.12; scene.add(glass);
+  // tongs + paper bag dispenser
+  box(0.02, 0.22, 0.02, M(0xb0b6bc), x0 + W / 2 + 0.08, 1.2, z0 - 0.2, g); box(0.02, 0.22, 0.02, M(0xb0b6bc), x0 + W / 2 + 0.11, 1.2, z0 - 0.2, g);
+  box(0.25, 0.32, 0.14, M(0xc49a6c), x0 - W / 2 - 0.16, 1.15, z0 - 0.15, g);
+  // bake-off oven (stainless, glowing window) + dough freezer
+  const ox = x0 - W / 2 - 0.85;
+  box(0.8, 0.9, 0.75, M(0x9ea5ad), ox, 0.45, z0, g); box(0.84, 0.95, 0.78, M(0xb8bec4), ox, 1.37, z0, g); box(0.6, 0.05, 0.05, M(0x2b2f35), ox, 1.7, z0 - 0.4, g);
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.42), new THREE.MeshBasicMaterial({ color: 0x221a14 })); win.position.set(ox, 1.33, z0 - 0.395); win.rotation.y = Math.PI; scene.add(win); BK.win = win;
+  const lcd = canvasTex(128, 48, () => {}); BK.lcd = lcd; const lp = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), new THREE.MeshBasicMaterial({ map: lcd })); lp.position.set(ox, 1.68, z0 - 0.42); lp.rotation.y = Math.PI; scene.add(lp);
+  const fx = ox - 0.85; box(0.72, 1.85, 0.7, M(0xf4f6f8), fx, 0.925, z0, g); box(0.04, 0.5, 0.04, M(0x8d9399), fx + 0.28, 1.1, z0 - 0.37, g);
+  const fl = textPanel(0.6, 0.18, 'FROZEN DOUGH', { bg: '#2ab4ea', fg: '#fff' }, 256); fl.position.set(fx, 1.6, z0 - 0.36); fl.rotation.y = Math.PI; scene.add(fl);
+  const sign = textPanel(W, 0.3, 'IN-STORE BAKERY · Baked fresh all day', { bg: '#1f5fbf', fg: '#ffd400' }, 512); sign.position.set(x0, 1.95, z0 - 0.0 + 0.38); sign.rotation.y = Math.PI; scene.add(sign);
+  addCol(x0 - 0.85, z0, W + 1.9, 0.8);
+  scene.add(mergeGroup(g));
+  BK.oven = { x: ox, z: z0 - 0.4 }; BK.fz = { x: fx, z: z0 - 0.4 };
+  drawOvenLcd();
+  // interactions
+  addI({ pos: V(fx, 1.1, z0 - 0.5), r: 1.4, label: () => BK.carry ? `Holding: ${BK.carry.baked ? 'baked' : 'frozen'} ${BK.carry.type.name}s` : `Take a frozen dough tray (${nextBake().name}s) ❄️`, use: () => { if (BK.carry) return say('You are already holding a tray'); BK.carry = { type: nextBake(), baked: false }; tone(300, 0.08, 'sine', 0.05); say(`❄️ Frozen ${BK.carry.type.name} tray – put it in the bake-off oven`); } });
+  addI({ pos: V(ox, 1.2, z0 - 0.5), r: 1.4, label: () => BK.state === 'baking' ? `🔥 Baking ${BK.type.name}s… ${Math.ceil(BK.t)}s` : BK.state === 'done' ? `✅ Take out the baked ${BK.type.name}s` : BK.carry && !BK.carry.baked ? `Bake the ${BK.carry.type.name}s (oven)` : 'Bake-off oven – bring a frozen dough tray', use: ovenUse });
+  BK.bays.forEach(b => addI({ pos: V(b.x, b.y + 0.2, b.z - 0.4), r: 1.0, prio: () => BK.carry && BK.carry.baked ? 0.7 : 0, label: () => BK.carry && BK.carry.baked ? `Fill the bay with ${BK.carry.type.name}s` : b.n ? `Use tongs: ${b.type.name} into a paper bag – ${money(b.type.p)}` : `Empty bay (${b.type.name}) – bake some!`, use: () => bayUse(b) }));
+  // start with some stock
+  BK.bays.forEach((b, i) => setBay(b, i % 2 ? 3 : BK.max - 2));
+}
+function nextBake() { let best = BK.bays[0]; for (const b of BK.bays) if (b.n < best.n) best = b; return best.type; }
+function setBay(b, n) {
+  b.n = clamp(n, 0, BK.max); const d = new THREE.Object3D(); b.im.count = b.n;
+  for (let i = 0; i < b.n; i++) { const c = i % 5, r = Math.floor(i / 5); d.position.set(b.x - 0.32 + c * 0.16, b.y + 0.04 + r * 0.035, b.z - 0.15 + r * 0.14); d.rotation.set(b.type.id === 'croissant' || b.type.id === 'donut' ? -Math.PI / 2 : 0, b.type.id === 'baguette' ? 0 : i, b.type.id === 'baguette' ? Math.PI / 2 : 0); d.updateMatrix(); b.im.setMatrixAt(i, d.matrix); }
+  b.im.instanceMatrix.needsUpdate = true;
+}
+function drawOvenLcd() { const c = BK.lcd.userData.g; c.fillStyle = '#071a0f'; c.fillRect(0, 0, 128, 48); c.fillStyle = BK.state === 'baking' ? '#ff9a3c' : '#43e07a'; c.font = 'bold 20px monospace'; c.textAlign = 'center'; c.fillText(BK.state === 'baking' ? `${Math.ceil(BK.t)}s 190°` : BK.state === 'done' ? 'READY' : '190° IDLE', 64, 31); BK.lcd.needsUpdate = true; }
+function ovenUse() {
+  if (BK.state === 'baking') return say(`🔥 Still baking – ${Math.ceil(BK.t)}s to go`);
+  if (BK.state === 'done') { if (BK.carry) return say('Put down what you are holding first'); BK.carry = { type: BK.type, baked: true }; BK.state = 'idle'; BK.win.material.color.setHex(0x221a14); drawOvenLcd(); tone(600, 0.1, 'sine', 0.05); return say(`🥐 Hot tray of ${BK.type.name}s – fill the bakery bay (mind, it's hot!)`); }
+  if (!BK.carry || BK.carry.baked) return say('Bring a frozen dough tray from the white freezer ❄️');
+  BK.type = BK.carry.type; BK.carry = null; BK.state = 'baking'; BK.t = LOW ? 15 : 18; tone(200, 0.3, 'sawtooth', 0.04); say(`🔥 ${BK.type.name}s in the oven – ${BK.t}s timer started`); drawOvenLcd();
+}
+function bayUse(b) {
+  if (BK.carry && BK.carry.baked) {
+    if (BK.carry.type !== b.type) return say(`That's the ${b.type.name} bay – find the ${BK.carry.type.name} bay`);
+    setBay(b, BK.max); BK.carry = null; task('bake'); sfx.coin(); addCoins(2); return say(`✔ ${b.type.name} bay full – smells amazing! 🥐`);
+  }
+  if (!b.n) return say(`Empty – bake more ${b.type.name}s (freezer → oven → bay)`);
+  if (!containerOK()) return needContainer();
+  setBay(b, b.n - 1); addToBag(b.type.def); say(`🥢 Tongs → paper bag: ${b.type.name} (${money(b.type.p)})`);
+}
+function updateBakery(dt) {
+  if (BK.state === 'baking') {
+    BK.t -= dt; const k = 0.5 + Math.sin(now() / 160) * 0.15; BK.win.material.color.setRGB(1 * k + 0.3, 0.45 * k, 0.1);
+    BK.lcdT = (BK.lcdT || 0) + dt; if (BK.lcdT > 0.5) { BK.lcdT = 0; drawOvenLcd(); }
+    if (BK.t <= 0) { BK.state = 'done'; BK.win.material.color.setHex(0xff9a3c); drawOvenLcd(); tone(1046, 0.25, 'sine', 0.1); tone(1318, 0.35, 'sine', 0.1, 0.28); say(`🔔 Ding! ${BK.type.name}s are baked`); }
+  }
+  // shoppers buy bakery items now and then
+  BK.buyT = (BK.buyT ?? 15) - dt; if (BK.buyT <= 0) { BK.buyT = rand(10, 25); const b = pick(BK.bays.filter(b => b.n)); if (b) setBay(b, b.n - 1); }
+}
+
+// ===================== LEAFLETS & MAGAZINES =====================
+const LF = { pages: {}, cur: null, idx: 0 };
+function rr2(g, x, y, w, h, r, fill) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fillStyle = fill; g.fill(); }
+function priceTag(g, x, y, w, h, was, now, size, save, red) {
+  rr2(g, x, y, w, h, 6, '#ffd400'); if (red) rr2(g, x + 4, y + 4, w - 8, h - 8, 4, '#d0021b');
+  g.fillStyle = red ? '#fff' : '#111'; g.textAlign = 'left'; g.font = `bold ${h * 0.16}px Arial`; if (was) g.fillText(was, x + 8, y + h * 0.24);
+  g.font = `bold ${h * 0.12}px Arial`; if (was) g.fillText('now', x + 8, y + h * 0.42);
+  g.font = `bold ${h * 0.4}px Arial Black, Arial`; g.fillText(now, x + 8, y + h * 0.8);
+  g.font = `bold ${h * 0.12}px Arial`; g.fillText(size, x + 8, y + h * 0.95);
+  if (save) { g.fillStyle = '#d0021b'; g.beginPath(); g.arc(x + w - h * 0.2, y + h * 0.2, h * 0.19, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `bold ${h * 0.08}px Arial`; g.fillText('SAVE', x + w - h * 0.2, y + h * 0.16); g.font = `bold ${h * 0.12}px Arial`; g.fillText(save, x + w - h * 0.2, y + h * 0.29); }
+}
+function super6Badge(g, x, y, r) { g.fillStyle = '#ff7a00'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r * 0.86, 0, 7); g.fill(); g.fillStyle = '#d0021b'; g.beginPath(); g.arc(x, y, r * 0.78, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `bold ${r * 0.42}px Arial Black, Arial`; g.fillText('SUPER', x, y - r * 0.02); g.font = `bold ${r * 0.62}px Arial Black, Arial`; g.fillText('6', x, y + r * 0.56); }
+function drawCover(g, w, h) {
+  g.fillStyle = '#0d4a47'; g.fillRect(0, 0, w, h);
+  const gr = g.createRadialGradient(w * 0.5, h * 0.42, 20, w * 0.5, h * 0.42, w * 0.7); gr.addColorStop(0, 'rgba(40,140,130,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  drawAldiLogo(g, 24, 24, 92);
+  g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = 'bold 74px Arial Black, Arial'; g.fillText('Specialbuys', 132, 96);
+  g.font = 'bold 19px Arial'; g.fillText("Aldi. Officially Britain's Cheapest Supermarket", 134, 128);
+  rr2(g, 24, 140, 210, 40, 8, '#1f5fbf'); g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.fillText('In store Thur 3 Dec', 38, 168);
+  g.font = 'bold 40px Arial'; g.fillText('Gift ideas galore.', 24, 232);
+  // highland cow plush
+  const cx = 170, cy = 420; g.fillStyle = '#8d5a2b'; for (let i = 0; i < 70; i++) { const a = Math.random() * 7, r = Math.random() * 95; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8, 22, 0, 7); g.fill(); }
+  g.fillStyle = '#a86b34'; for (let i = 0; i < 40; i++) { const a = Math.random() * 7, r = Math.random() * 80; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy - 20 + Math.sin(a) * r * 0.7, 14, 0, 7); g.fill(); }
+  g.fillStyle = '#e8dcc0'; g.beginPath(); g.ellipse(cx - 70, cy - 70, 34, 10, -0.6, 0, 7); g.ellipse(cx + 70, cy - 70, 34, 10, 0.6, 0, 7); g.fill();
+  g.fillStyle = '#d9a07a'; g.beginPath(); g.ellipse(cx, cy + 30, 42, 30, 0, 0, 7); g.fill(); g.fillStyle = '#5d3a1a'; g.beginPath(); g.arc(cx - 14, cy + 32, 6, 0, 7); g.arc(cx + 14, cy + 32, 6, 0, 7); g.fill();
+  // dartboard
+  const dx = 470, dy = 330; [['#111', 80], ['#e8e0c8', 70], ['#c8102e', 50], ['#e8e0c8', 44], ['#1a7a3a', 22], ['#c8102e', 9]].forEach(([c, r]) => { g.fillStyle = c; g.beginPath(); g.arc(dx, dy, r, 0, 7); g.fill(); });
+  g.strokeStyle = '#111'; g.lineWidth = 2; for (let k = 0; k < 20; k++) { g.beginPath(); g.moveTo(dx, dy); g.lineTo(dx + Math.cos(k * Math.PI / 10) * 70, dy + Math.sin(k * Math.PI / 10) * 70); g.stroke(); }
+  // science kit box
+  rr2(g, 370, 440, 170, 120, 6, '#1e88e5'); g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText('SCIENCE KIT', 455, 474); g.fillStyle = '#7cff6b'; g.beginPath(); g.moveTo(430, 545); g.lineTo(450, 495); g.lineTo(462, 495); g.lineTo(482, 545); g.fill(); g.fillStyle = '#ffd400'; g.beginPath(); g.arc(510, 520, 14, 0, 7); g.fill();
+  // baby doll
+  g.fillStyle = '#f8bbd0'; rr2(g, 270, 470, 80, 110, 30, '#f8bbd0'); g.fillStyle = '#f2c9a0'; g.beginPath(); g.arc(310, 455, 30, 0, 7); g.fill(); g.fillStyle = '#6d4c41'; g.beginPath(); g.arc(310, 440, 28, Math.PI, 0); g.fill(); g.fillStyle = '#333'; g.beginPath(); g.arc(300, 458, 3, 0, 7); g.arc(320, 458, 3, 0, 7); g.fill();
+  // race track box
+  rr2(g, 40, 560, 230, 110, 6, '#ff7a00'); g.strokeStyle = '#333'; g.lineWidth = 14; g.beginPath(); g.ellipse(155, 625, 85, 30, 0, 0, 7); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([8, 8]); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#c8102e'; g.fillRect(200, 590, 30, 14); g.fillStyle = '#1f5fbf'; g.fillRect(90, 646, 30, 14); g.fillStyle = '#fff'; g.font = 'bold 18px Arial'; g.textAlign = 'left'; g.fillText('RACE TRACK', 52, 584);
+  // price tag
+  rr2(g, 340, 590, 220, 100, 8, '#ffd400'); rr2(g, 347, 597, 206, 86, 6, '#d0021b'); g.fillStyle = '#fff'; g.font = 'bold 15px Arial'; g.textAlign = 'left'; g.fillText('Christmas Gifts, from', 358, 620); g.font = 'bold 50px Arial Black, Arial'; g.fillText('£4.99', 358, 672);
+  // bottom strip
+  const by = 710, bh = h - by - 14, bw = (w - 48) / 3;
+  rr2(g, 12, by, bw, bh, 6, '#d0021b'); rr2(g, 24 + bw, by, bw, bh, 6, '#d0021b'); rr2(g, 36 + bw * 2, by, bw, bh, 6, '#efe3cf');
+  g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.fillText('SAVE 50%', 22, by + 24); g.font = 'bold 14px Arial'; g.fillText('British Apples', 22, by + 46); g.fillText('£1.39 now', 22, by + 66); g.font = 'bold 30px Arial Black, Arial'; g.fillText('69p', 22, by + 100); g.font = '12px Arial'; g.fillText('6 pack', 22, by + 118);
+  super6Badge(g, 12 + bw - 28, by + 34, 22); g.textAlign = 'left'; g.fillStyle = '#c81d25'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(120 + k * 22, by + 105, 12, 0, 7); g.fill(); }
+  const x2 = 34 + bw; g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.fillText('SAVE over £65', x2, by + 24); g.font = '12px Arial'; g.fillText('Nespresso Aeroccino £79', x2, by + 46); g.fillText('vs', x2, by + 62); g.font = 'bold 14px Arial'; g.fillText('Aldi Milk Frother', x2, by + 80); g.font = 'bold 30px Arial Black, Arial'; g.fillText('£12.99', x2, by + 114);
+  rr2(g, x2 + bw - 46, by + 84, 22, 44, 5, '#222'); g.fillStyle = '#ccc'; g.fillRect(x2 + bw - 42, by + 79, 14, 6);
+  const x3 = 46 + bw * 2; g.fillStyle = '#5d4037'; g.font = 'bold 14px Arial'; g.fillText('In store Sun 6 Dec', x3, by + 24); g.font = 'bold 26px Arial'; g.fillText('Cosy club.', x3, by + 56);
+  g.fillStyle = '#0d6b3a'; g.fillRect(x3, by + 70, 46, 40); g.fillStyle = '#c8102e'; g.fillRect(x3 + 50, by + 74, 40, 36); g.fillStyle = '#8d6e63'; g.beginPath(); g.ellipse(x3 + 115, by + 100, 22, 10, 0, 0, 7); g.fill(); g.fillStyle = '#c8102e'; g.fillRect(x3 + 140, by + 66, 10, 50); g.fillStyle = '#9e9e9e'; g.fillRect(x3 + 156, by + 80, 14, 34);
+}
+function drawSuper6(g, w, h) {
+  g.fillStyle = '#d0021b'; g.fillRect(0, 0, w, h);
+  super6Badge(g, 120, 120, 96);
+  g.fillStyle = '#e8b41a'; g.beginPath(); g.arc(320, 110, 70, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 20px Arial'; g.fillText('SAVE', 320, 88); g.font = 'bold 26px Arial'; g.fillText('UP TO', 320, 116); g.font = 'bold 34px Arial Black, Arial'; g.fillText('50%', 320, 152);
+  g.textAlign = 'left'; g.font = 'bold 28px Arial'; g.fillText('In store', 410, 96); g.font = 'bold 40px Arial Black, Arial'; g.fillText('3 - 18 Dec', 410, 142);
+  const tags = [['British Apples', '£1.39', '69p', '6 pack', '50%', '#c81d25'], ['Conference Pears', '£1.49', '99p', '610g', '33%', '#9ccc65'], ['Ginger', '99p', '59p', '125g', '40%', '#c8a165'], ['Large Brown Onions', '99p', '59p', '3 pack', '40%', '#a0622d'], ['White Garlic', '87p', '59p', '4 pack', '32%', '#f5f5f0'], ['Sweet Potatoes', '£1.19', '89p', '1kg', '25%', '#d2691e']];
+  tags.forEach(([n, was, nw, sz, sv, col], i) => {
+    const c = i % 2, r = Math.floor(i / 2), x = 20 + c * (w / 2), y = 240 + r * 210;
+    g.fillStyle = col; for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(x + 200 + (k % 2) * 40, y + 50 + Math.floor(k / 2) * 40, n.includes('Ginger') ? 30 : 24, n.includes('Sweet') ? 14 : n.includes('Ginger') ? 12 : 22, k, 0, 7); g.fill(); }
+    g.fillStyle = '#fff'; g.font = 'bold 18px Arial'; g.fillText(n, x, y + 14);
+    priceTag(g, x, y + 26, 170, 150, was, nw, sz, sv, false);
+  });
+  drawAldiLogo(g, w - 96, h - 96, 80);
+}
+function drawBack(g, w, h) {
+  g.fillStyle = '#0b1f5c'; g.fillRect(0, 0, w, h); drawAldiLogo(g, w / 2 - 70, 60, 140);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 34px Arial'; g.fillText('Your local store', w / 2, 260); g.font = '22px Arial';
+  ['Mon–Sat 8am – 10pm', 'Sunday 10am – 4pm', '', 'Free parking · Bakery · Specialbuys', 'Super 6 fruit & veg every fortnight', '', 'Scan your staff card at Till 3 😉'].forEach((t, i) => g.fillText(t, w / 2, 320 + i * 36));
+  g.fillStyle = '#ffd400'; g.font = 'bold 26px Arial'; g.fillText('When it\u2019s gone, it\u2019s gone!', w / 2, h - 60);
+}
+function drawMag(g, w, h, k) {
+  const M2 = [['THE DAILY CHRONICLE', '#f5f5f0', '#111', 'Shoppers flock to Big Store'], ['GARDEN LIFE', '#2e7d32', '#fff', 'Winter bulbs to plant now'], ['PUZZLE TIME', '#ffd400', '#0b1f5c', '200 crosswords & sudokus'], ['TASTY KITCHEN', '#c8102e', '#fff', 'Christmas dinner for less']][k];
+  g.fillStyle = M2[1]; g.fillRect(0, 0, w, h); g.fillStyle = M2[2]; g.textAlign = 'center'; g.font = `bold ${k ? 54 : 42}px Georgia, serif`; g.fillText(M2[0], w / 2, 80);
+  g.fillRect(30, 100, w - 60, 4); g.font = 'bold 34px Arial'; g.fillText(M2[3], w / 2, 170);
+  for (let i = 0; i < 8; i++) { g.globalAlpha = 0.25; g.fillRect(40, 220 + i * 70, w - 80, 40); } g.globalAlpha = 1; g.font = 'bold 30px Arial'; g.fillText(k === 0 ? '£1.20' : '£2.99', w - 80, h - 40);
+}
+function pageTex(key, fn) { if (LF.pages[key]) return LF.pages[key]; const c = document.createElement('canvas'); c.width = 600; c.height = 850; fn(c.getContext('2d'), 600, 850); return (LF.pages[key] = c); }
+const LEAFLETS = { aldi: [['cover', drawCover], ['super6', drawSuper6], ['back', drawBack]] };
+for (let k = 0; k < 4; k++) LEAFLETS['mag' + k] = [['mag' + k, (g, w, h) => drawMag(g, w, h, k)]];
+function openLeaflet(id) {
+  LF.cur = id; LF.idx = 0; let m = $('#leaflet');
+  if (!m) { m = document.createElement('div'); m.id = 'leaflet'; m.className = 'modal'; m.innerHTML = `<div class="lfWrap"><div class="lfBook"><img id="lfImg"><div id="lfFlip" class="lfFlip"></div></div><div class="lfBar"><button id="lfPrev">◀</button><span id="lfNum"></span><button id="lfNext">▶</button><button id="lfClose">✖</button></div></div>`; document.body.appendChild(m);
+    $('#lfPrev').onclick = () => flipLeaflet(-1); $('#lfNext').onclick = () => flipLeaflet(1); $('#lfClose').onclick = () => closeModal();
+    let sx = null; const bk = m.querySelector('.lfBook'); bk.addEventListener('pointerdown', e => sx = e.clientX); bk.addEventListener('pointerup', e => { if (sx === null) return; const d = e.clientX - sx; sx = null; if (Math.abs(d) > 30) flipLeaflet(d < 0 ? 1 : -1); else flipLeaflet(e.clientX > innerWidth / 2 ? 1 : -1); }); }
+  showLeafletPage(); openModal('leaflet'); tone(900, 0.04, 'sine', 0.04);
+}
+function showLeafletPage() { const pg = LEAFLETS[LF.cur][LF.idx]; $('#lfImg').src = pageTex(pg[0], pg[1]).toDataURL('image/jpeg', 0.85); $('#lfNum').textContent = `${LF.idx + 1} / ${LEAFLETS[LF.cur].length}`; }
+function flipLeaflet(d) {
+  const n = LEAFLETS[LF.cur].length, ni = LF.idx + d; if (ni < 0 || ni >= n) return;
+  const f = $('#lfFlip'); f.style.backgroundImage = `url(${$('#lfImg').src})`; f.className = 'lfFlip ' + (d > 0 ? 'fwd' : 'back'); void f.offsetWidth; f.classList.add('go');
+  LF.idx = ni; showLeafletPage(); tone(1400, 0.03, 'triangle', 0.03); setTimeout(() => f.className = 'lfFlip', 600);
+}
+function buildLeafletStands() {
+  const cov = new THREE.CanvasTexture(pageTex('cover', drawCover)), s6 = new THREE.CanvasTexture(pageTex('super6', drawSuper6));
+  for (const t of [cov, s6]) t.colorSpace = THREE.SRGBColorSpace;
+  const cm = new THREE.MeshBasicMaterial({ map: cov }), sm = new THREE.MeshBasicMaterial({ map: s6 });
+  const g = new THREE.Group();
+  const stand = (x, z, ry, label) => {
+    const s = new THREE.Group(), sg0 = new THREE.Group(); box(0.5, 1.25, 0.06, M(0x1f5fbf), 0, 0.62, 0, sg0); box(0.55, 0.05, 0.3, M(0x2b2f35), 0, 0.02, 0, sg0); s.add(mergeGroup(sg0));
+    for (let k = LOW ? 1 : 0; k < (LOW ? 2 : 3); k++) { if (!LOW) box(0.46, 0.02, 0.07, clearMat(0xffffff, 0.5), 0, 0.42 + k * 0.32, 0.06, s); const p = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.28), k === 1 ? sm : cm); p.position.set(-0.11, 0.55 + k * 0.32, 0.07); p.rotation.x = -0.15; s.add(p); const p2 = p.clone(); p2.material = k === 1 ? cm : sm; p2.position.x = 0.11; s.add(p2); }
+    const hd = textPanel(0.5, 0.12, 'FREE · Take one', { bg: '#ffd400', fg: '#0b1f5c' }, 256); hd.position.set(0, 1.32, 0.04); s.add(hd);
+    s.position.set(x, 0, z); s.rotation.y = ry; scene.add(s); addCol(x, z, 0.5, 0.35);
+    addI({ pos: V(x, 1.0, z), r: 1.4, label: () => `📰 Read the ${label} leaflet`, use: () => openLeaflet('aldi') });
+  };
+  stand(-7.3, 2.9, 0, 'Specialbuys'); stand(-3.4, 2.9, 0, 'Specialbuys'); stand(1.6, 1.2, Math.PI, 'Super 6'); stand(-3.0, 1.2, Math.PI, 'Specialbuys');
+  // magazine / newspaper rack
+  const mx = 22.6, mz = 1.0, r = new THREE.Group(); box(1.6, 1.3, 0.35, M(0x6d4c41), 0, 0.65, 0, r);
+  for (let k = 0; k < 4; k++) { const t = new THREE.CanvasTexture(pageTex('mag' + k, (gg, w, h) => drawMag(gg, w, h, k))); t.colorSpace = THREE.SRGBColorSpace; const mm = new THREE.MeshBasicMaterial({ map: t }); for (let row = 0; row < 2; row++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.42), mm); p.position.set(-0.57 + k * 0.38, 0.45 + row * 0.55, -0.19); p.rotation.set(0.2, Math.PI, 0); r.add(p); } }
+  const mh = textPanel(1.6, 0.18, 'NEWSPAPERS & MAGAZINES', { bg: '#0b1f5c', fg: '#fff' }, 512); mh.position.set(0, 1.42, -0.18); mh.rotation.y = Math.PI; r.add(mh);
+  r.position.set(mx, 0, mz); scene.add(r); addCol(mx, mz, 1.65, 0.4);
+  addI({ pos: V(mx, 1.0, mz - 0.4), r: 1.5, label: () => '📰 Browse the newspapers & magazines', use: () => openLeaflet('mag' + randi(0, 3)) });
+  // Super 6 shelf signs in fruit & veg
+  const s6T = canvasTex(256, 160, (c, w, h) => { c.fillStyle = '#d0021b'; c.fillRect(0, 0, w, h); super6Badge(c, 60, 72, 52); c.fillStyle = '#fff'; c.textAlign = 'left'; c.font = 'bold 26px Arial'; c.fillText('Super 6', 122, 56); c.font = 'bold 16px Arial'; c.fillText('Save up to 50%', 122, 82); c.fillText('In store 3-18 Dec', 122, 106); c.font = 'bold 13px Arial'; c.fillText('Apples · Pears · Ginger · Onions', 12, 146); });
+  const s6m = new THREE.MeshBasicMaterial({ map: s6T, side: THREE.DoubleSide });
+  for (const z of LOW ? [-14] : [-10.5, -16, -21.5]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), s6m); p.position.set(-12.25, 2.55, z); p.rotation.y = Math.PI / 2; scene.add(p); box(0.01, 0.6, 0.01, M(0x555555), -12.25, 3.2, z, scene); }
+  // Super 6 price cards on the island
+  const s6p = PRODUCTS.filter(p => p.x && p.x.super6);
+  s6p.forEach((d, i) => { const t = canvasTex(128, 96, (c, w, h) => priceTag(c, 2, 2, w - 4, h - 4, money(d.x.super6), money(d.p), d.name.split(' ').pop(), Math.round((1 - d.p / d.x.super6) * 100) + '%', false)); const p = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.24), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); p.position.set(-11.2 + (i % 2 ? 0.52 : -0.52), 1.12, -9.3 - Math.floor(i / 2) * 1.6); p.rotation.y = i % 2 ? -Math.PI / 2 : Math.PI / 2; scene.add(p);
+    addI({ pos: V(p.position.x, 1.0, p.position.z), r: 0.9, label: () => `Pick up ${d.name} – Super 6 ${money(d.p)} (was ${money(d.x.super6)})`, use: () => { if (!containerOK()) return needContainer(); addToBag(d); say(`🧺 ${d.name} – Super 6!`); } }); });
+}
+function updateMore(dt) { updateShift(dt); updateBakery(dt); }
+$('#tabCtrl').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const c = b.dataset.c; if (c === 'shift') { closeModal(); SHIFT.on ? endShift() : startShift(+b.dataset.m || 5); } if (c === 'leaflet') { openLeaflet('aldi'); } });
+{
+  const _x = extraCtrlRows; extraCtrlRows = row => (SHIFT.on ? row('⏱ Shift in progress', `<button data-c="shift">END NOW</button>`) : row('⏱ Shift mode', `<button data-c="shift" data-m="3">3 MIN</button> <button data-c="shift" data-m="5">5 MIN</button> <button data-c="shift" data-m="10">10</button>`)) + row('📰 Aldi leaflet', `<button data-c="leaflet">READ</button>`) + _x(row);
+}
+buildBakery(); buildLeafletStands(); X.ready5 = true;
+Object.assign(window.__game, { SHIFT, startShift, endShift, BK, ovenUse, bayUse, openLeaflet, flipLeaflet, LF });

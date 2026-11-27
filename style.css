@@ -152,3 +152,21 @@ button{font:inherit;cursor:pointer;border:0;touch-action:manipulation}
 .icNum{font-size:7px;text-align:center;color:#333}
 .banner.ann{background:#0b2a6b;top:calc(var(--st) + 210px);white-space:normal;max-width:88vw;text-align:center;border:2px solid #ffc20e}
 .stCardBtn{width:100%;margin:6px 0;padding:10px;border-radius:10px;border:0;background:#ffc20e;color:#0b1f5c;font-weight:900;font-size:15px}
+.clock{position:absolute;top:calc(var(--st) + 128px);left:calc(var(--sl) + 10px);background:rgba(11,31,92,.85);color:#fff;font-weight:800;font-size:12px;border-radius:10px;padding:4px 8px;pointer-events:none}
+.shiftChip{position:absolute;top:calc(var(--st) + 156px);left:calc(var(--sl) + 10px);background:#c8102e;color:#fff;font-weight:900;font-size:13px;border-radius:10px;padding:5px 9px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.reportCard{max-width:360px;width:92vw;border-top:8px solid #ffc20e}
+.rcHead{display:flex;gap:10px;align-items:center}.rcHead h2{margin:0;font-size:20px;color:#0b1f5c}.rcHead small{color:#555}
+.rcLogo{width:44px;height:44px;flex:none;background:linear-gradient(#1f5fbf,#1f5fbf) padding-box;border:3px solid #ff7a00;outline:3px solid #ffc20e;border-radius:3px}
+.rcStars{font-size:38px;color:#ffc20e;text-align:center;letter-spacing:4px;margin:6px 0 0}.rcStars span{color:#d5d9de}
+.rcScore{text-align:center;font-size:24px;font-weight:900;color:#0b1f5c;margin-bottom:8px}.rcScore em{display:block;font-style:normal;color:#c8102e;font-size:16px}.rcScore small{display:block;font-size:13px;color:#666;font-weight:700}
+.rcRow{display:flex;justify-content:space-between;padding:5px 2px;border-bottom:1px solid #eef1f4;font-size:14px}.rcRow b{color:#0b1f5c}
+.rcNote{text-align:center;font-weight:700;color:#333;margin:10px 0}.rcBtns{display:flex;gap:8px}.rcBtns button{flex:1}
+#leaflet{background:rgba(0,0,0,.82)}
+.lfWrap{position:absolute;inset:calc(var(--st) + 10px) 8px calc(var(--sb) + 8px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.lfBook{position:relative;perspective:1600px;max-height:calc(100% - 60px);aspect-ratio:600/850;width:min(94vw,560px);box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.lfBook img{width:100%;height:100%;display:block;border-radius:4px}
+.lfFlip{position:absolute;inset:0;background-size:cover;transform-origin:left center;display:none;border-radius:4px;backface-visibility:hidden}
+.lfFlip.fwd,.lfFlip.back{display:block}.lfFlip.back{transform-origin:right center}
+.lfFlip.fwd.go{transition:transform .55s ease-in,opacity .55s;transform:rotateY(-100deg);opacity:.4}
+.lfFlip.back.go{transition:transform .55s ease-in,opacity .55s;transform:rotateY(100deg);opacity:.4}
+.lfBar{display:flex;gap:10px;align-items:center;color:#fff;font-weight:900}.lfBar button{border:0;border-radius:12px;background:#ffc20e;color:#0b1f5c;font-weight:900;font-size:18px;padding:10px 16px}
