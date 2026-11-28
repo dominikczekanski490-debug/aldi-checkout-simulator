@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.5c · produce and entrance detail · 28 Nov 2026';
+const VERSION = 'v8.5d · fridges, freezers and bakery detail · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -15370,4 +15370,570 @@ Object.assign(window.__game || (window.__game = {}), {
   p2.position.set(1.0, 1.5, 5.08); scene.add(p2);
 
   console.log('[v8.5c] produce + entrance ready');
+})();
+// v8.5d — hero fridges, freezers and bakery wall (append-only)
+(function v85dFridgesBakery() {
+  const TMP = new THREE.Object3D();
+  const MAT = new THREE.Matrix4();
+  const POS = new THREE.Vector3();
+  const QUA = new THREE.Quaternion();
+  const SCL = new THREE.Vector3();
+  const outHide = [];
+  const tagHide = (o, interior) => {
+    if (!o) return;
+    o.userData.chill85 = true;
+    if (interior) { o.userData.outHide85 = true; outHide.push(o); }
+  };
+  const addIM = (geo, mat, items, place, interior) => {
+    if (!items.length) return null;
+    const im = new THREE.InstancedMesh(geo, mat, items.length);
+    items.forEach((it, i) => place(it, i, im));
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.computeBoundingSphere();
+    im.frustumCulled = true;
+    tagHide(im, interior !== false);
+    scene.add(im);
+    return im;
+  };
+  const placeTRS = (it) => {
+    TMP.position.set(it.x, it.y, it.z);
+    TMP.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+    TMP.scale.set(it.sx || 1, it.sy || 1, it.sz || 1);
+    TMP.updateMatrix();
+    return TMP.matrix;
+  };
+
+  // ---------- hide flat painted fridge/freezer faces and solid chests ----------
+  scene.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry) return;
+    const p = o.geometry.parameters || {};
+    const x = o.position.x, y = o.position.y, z = o.position.z;
+    const typ = o.geometry.type;
+    // island painted door planes (h=1.85, x = 33.6 ± 0.81)
+    if (typ === 'PlaneGeometry' && Math.abs((p.height || 0) - 1.85) < 0.04 && Math.abs(Math.abs(x - 33.6) - 0.81) < 0.06) {
+      o.visible = false; o.userData.hide85d = true; return;
+    }
+    // upright freezer painted door plane
+    if (typ === 'PlaneGeometry' && Math.abs(x - 13.04) < 0.05 && Math.abs((p.height || 0) - 1.9) < 0.05) {
+      o.visible = false; o.userData.hide85d = true; return;
+    }
+    // chest painted lid (long plane at y≈0.8)
+    if (typ === 'PlaneGeometry' && Math.abs(x - 10.4) < 0.05 && Math.abs(y - 0.8) < 0.05 && (p.width || 0) > 10) {
+      o.visible = false; o.userData.hide85d = true; return;
+    }
+    // solid chest body (replaced by an open-top shell)
+    if (typ === 'BoxGeometry' && Math.abs((p.width || 0) - 1.6) < 0.05 && Math.abs((p.height || 0) - 0.85) < 0.05 && Math.abs(x - 10.4) < 0.15 && Math.abs(y - 0.425) < 0.1) {
+      o.visible = false; o.userData.hide85d = true; return;
+    }
+    // solid upright freezer cabinet (replaced by an open-front shell)
+    if (typ === 'BoxGeometry' && Math.abs((p.width || 0) - 0.9) < 0.05 && Math.abs((p.height || 0) - 2.15) < 0.08 && Math.abs(x - 13.5) < 0.2 && Math.abs(y - 1.075) < 0.15) {
+      o.visible = false; o.userData.hide85d = true; return;
+    }
+    // fallback: any large unmapped mesh coloured like the freezer cabinet / chest
+    const hex = o.material && !Array.isArray(o.material) && o.material.color && o.material.color.getHex && o.material.color.getHex();
+    if (hex === 0x3a3f45 && Math.abs(x - 13.5) < 0.4 && (p.depth || 0) > 8) {
+      o.visible = false; o.userData.hide85d = true; return;
+    }
+    if (hex === 0xf0f2f4 && Math.abs(x - 10.4) < 0.4 && (p.depth || 0) > 8 && (p.height || 0) > 0.5) {
+      o.visible = false; o.userData.hide85d = true; return;
+    }
+    // single bakery glass pane — replaced by per-bay perspex
+    if (typ === 'BoxGeometry' && Math.abs((p.width || 0) - 2.7) < 0.05 && Math.abs((p.height || 0) - 1.2) < 0.05 && (p.depth || 0) < 0.04) {
+      if (typeof BK !== 'undefined' && Math.abs(x - BK.x) < 0.2) {
+        o.visible = false; o.userData.hide85d = true; return;
+      }
+    }
+  });
+
+  // existing interactive freezer doors + chest lids — hide from the car park
+  scene.traverse(o => {
+    if (!o.isMesh) return;
+    const par = o.parent && o.parent.position;
+    if (par && Math.abs(par.x - 12.99) < 0.08 && par.z <= -7.5 && par.z >= -28) {
+      o.userData.outHide85 = true; outHide.push(o);
+    }
+    if (Math.abs(o.position.y - 0.87) < 0.04 && Math.abs(o.position.x - 10.4) < 0.95 && o.position.z < -8 && o.position.z > -27 && o.geometry && o.geometry.type === 'PlaneGeometry' && (o.geometry.parameters.height || 0) > 1.2) {
+      o.userData.outHide85 = true; outHide.push(o);
+    }
+  });
+
+  // ---------- pack art (original names only) ----------
+  const milkT = canvasTex(256, 384, (g, w, h) => {
+    g.fillStyle = '#f4f7f4'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2e7d32'; g.fillRect(0, 0, w, 70);
+    g.fillStyle = '#fff'; g.font = 'bold 36px Arial'; g.textAlign = 'center';
+    g.fillText('Meadow Hill', w / 2, 48);
+    g.fillStyle = '#1b5e20'; g.fillRect(0, 70, w, 14);
+    g.fillStyle = '#1565c0'; g.font = 'bold 28px Arial';
+    g.fillText('Semi-Skimmed', w / 2, 130);
+    g.fillStyle = '#333'; g.font = 'bold 22px Arial';
+    g.fillText('2 litres', w / 2, 168);
+    g.fillStyle = '#2e7d32'; g.fillRect(20, 190, w - 40, 70);
+    g.fillStyle = '#fff'; g.font = 'bold 40px Arial'; g.fillText('£1.29', w / 2, 238);
+    g.fillStyle = '#555'; g.font = '16px Arial'; g.fillText('64.5p / litre', w / 2, 268);
+    g.fillStyle = '#222'; g.fillRect(40, 300, w - 80, 50);
+    g.fillStyle = '#fff'; g.font = '12px monospace';
+    g.fillText('||||| 2084 11029 |||||', w / 2, 332);
+  });
+  const yogT = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#f8e8ef'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#c2185b'; g.fillRect(0, 0, w, 58);
+    g.fillStyle = '#fff'; g.font = 'bold 32px Arial'; g.textAlign = 'center';
+    g.fillText('Orchard Pot', w / 2, 40);
+    g.fillStyle = '#ad1457'; g.font = 'bold 26px Arial';
+    g.fillText('Strawberry', w / 2, 100);
+    g.fillStyle = '#c2185b'; g.beginPath(); g.arc(w / 2, 155, 28, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.fillText('45p', w / 2, 162);
+    g.fillStyle = '#555'; g.font = '16px Arial'; g.fillText('150g  ·  30p/100g', w / 2, 210);
+    g.fillStyle = '#222'; g.fillRect(30, 222, w - 60, 28);
+    g.fillStyle = '#fff'; g.font = '10px monospace'; g.fillText('||||| 2084 44011 |||||', w / 2, 242);
+  });
+  const meatT = canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = '#f3d6d0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let i = 0; i < 8; i++) g.fillRect(0, i * 32, w, 10);
+    g.fillStyle = '#fff'; g.fillRect(16, 16, 220, 150);
+    g.fillStyle = '#b71c1c'; g.fillRect(16, 16, 220, 36);
+    g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.textAlign = 'center';
+    g.fillText("Butcher's Select", 126, 42);
+    g.fillStyle = '#222'; g.font = 'bold 20px Arial';
+    g.fillText('British Beef Mince', 126, 80);
+    g.font = '16px Arial'; g.fillText('500g  ·  12% fat', 126, 106);
+    g.fillStyle = '#b71c1c'; g.font = 'bold 36px Arial'; g.fillText('£2.49', 126, 150);
+    g.fillStyle = '#444'; g.font = '14px Arial'; g.fillText('£4.98 / kg', 126, 172);
+    g.fillStyle = '#c62828'; g.globalAlpha = 0.35;
+    g.beginPath(); g.ellipse(380, 140, 90, 55, 0, 0, 7); g.fill();
+    g.globalAlpha = 1;
+  });
+  const frozenT = canvasTex(256, 384, (g, w, h) => {
+    g.fillStyle = '#0d47a1'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e3f2fd'; g.fillRect(0, 0, w, 64);
+    g.fillStyle = '#0d47a1'; g.font = 'bold 32px Arial'; g.textAlign = 'center';
+    g.fillText('Frost Valley', w / 2, 44);
+    g.fillStyle = '#fff'; g.font = 'bold 28px Arial';
+    g.fillText('Garden Peas', w / 2, 130);
+    g.font = '20px Arial'; g.fillText('1 kg', w / 2, 168);
+    g.fillStyle = '#ffd400'; g.fillRect(30, 200, w - 60, 70);
+    g.fillStyle = '#0d47a1'; g.font = 'bold 40px Arial'; g.fillText('89p', w / 2, 248);
+    g.fillStyle = '#bbdefb'; g.font = '16px Arial'; g.fillText('89p / kg', w / 2, 290);
+    g.fillStyle = '#fff'; g.font = '10px monospace';
+    g.fillText('||||| 2084 77015 |||||', w / 2, 340);
+    g.fillStyle = 'rgba(255,255,255,0.25)';
+    for (let i = 0; i < 20; i++) g.fillRect(Math.random() * w, Math.random() * h, 8, 8);
+  });
+  const bagT = canvasTex(256, 192, (g, w, h) => {
+    g.fillStyle = '#1a4f8b'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 28px Arial'; g.textAlign = 'center';
+    g.fillText('Ice Box', w / 2, 50);
+    g.font = 'bold 22px Arial'; g.fillText('Oven Chips', w / 2, 90);
+    g.fillStyle = '#ffd400'; g.font = 'bold 36px Arial'; g.fillText('£1.09', w / 2, 140);
+    g.fillStyle = '#cfe8ff'; g.font = '14px Arial'; g.fillText('1.5 kg', w / 2, 168);
+  });
+
+  const milkMat = new THREE.MeshLambertMaterial({ map: milkT });
+  const yogMat = new THREE.MeshLambertMaterial({ map: yogT });
+  const meatMat = new THREE.MeshLambertMaterial({ map: meatT });
+  const frozenMat = new THREE.MeshLambertMaterial({ map: frozenT });
+  const bagMat = new THREE.MeshLambertMaterial({ map: bagT });
+  const glassMat = new THREE.MeshLambertMaterial({ color: 0xcfefff, transparent: true, opacity: 0.18, depthWrite: false });
+  const frameMat = M(0xc5ccd2);
+  const handleMat = M(0x9aa3ab);
+  const lightMat = B(0xfff6de);
+  const backMat = B(0xe8f4ff);
+
+  const milkItems = [], yogItems = [], meatItems = [], frozItems = [], chestItems = [];
+  const doorGlass = [], doorFrame = [], doorHandle = [], shelfLight = [], backs = [];
+
+  const doorW = 0.74;
+  function addDoor(x, y0, z0, rotY, h, inset) {
+    const zc = z0;
+    doorGlass.push({ x, y: y0 + h / 2, z: zc, ry: rotY, sx: doorW - 0.05, sy: h - 0.1, sz: 1 });
+    const fw = 0.05;
+    doorFrame.push({ x, y: y0 + h - 0.02, z: zc, ry: rotY, sx: doorW, sy: fw, sz: 0.03 });
+    doorFrame.push({ x, y: y0 + 0.02, z: zc, ry: rotY, sx: doorW, sy: fw, sz: 0.03 });
+    const edge = doorW / 2 - 0.015;
+    const sideOff = Math.cos(rotY) * 0; // frames sit on the same plane; sides along local Z
+    // left/right after rotY: offset along local x (which is world z if rotY = ±PI/2)
+    const lx = Math.sin(rotY), lz = Math.cos(rotY);
+    // for rotY = ±PI/2, local width is along Z
+    doorFrame.push({ x, y: y0 + h / 2, z: zc - (doorW / 2 - 0.015), ry: rotY, sx: fw, sy: h, sz: 0.03 });
+    doorFrame.push({ x, y: y0 + h / 2, z: zc + (doorW / 2 - 0.015), ry: rotY, sx: fw, sy: h, sz: 0.03 });
+    // handle on the right of the pane (along +local z for ±X-facing doors)
+    const hs = (inset || 1);
+    doorHandle.push({ x: x + Math.cos(rotY) * 0.02, y: y0 + h * 0.5, z: zc + hs * (doorW / 2 - 0.12), ry: rotY, sx: 0.018, sy: 0.42, sz: 0.02 });
+  }
+
+  // ---- wall multideck (open dairy run) at X ≈ 37.4, facing -X ----
+  const WX = (typeof STORE !== 'undefined' ? STORE.x1 : 38) - 0.6;
+  const wallX = WX - 0.86;
+  const wallLevels = (typeof LOW !== 'undefined' && LOW) ? [0.5, 1.2] : [0.45, 0.8, 1.15, 1.5];
+  for (let z = -39.6, di = 0; z < -8.4; z += doorW, di++) {
+    addDoor(wallX, 0.28, z + doorW / 2, -Math.PI / 2, 1.72, -1);
+    shelfLight.push({ x: WX - 0.45, y: 2.0, z: z + doorW / 2, ry: 0, sx: 0.5, sy: 0.02, sz: doorW - 0.08 });
+  }
+  backs.push({ x: WX + 0.04, y: 1.15, z: -24, ry: -Math.PI / 2, sx: 32, sy: 1.7, sz: 1 });
+  for (const y of wallLevels) {
+    shelfLight.push({ x: WX - 0.4, y: y + 0.32, z: -24, ry: 0, sx: 0.45, sy: 0.015, sz: 31.5 });
+    for (let z = -39.5; z < -8.5; z += 0.16) {
+      const kind = z < -28 ? 2 : z < -18 ? 1 : 0;
+      const jitter = (Math.random() - 0.5) * 0.02;
+      const item = { x: WX - 0.70, y: y + 0.11, z: z + jitter, ry: -Math.PI / 2 };
+      if (kind === 0) { item.y = y + 0.12; milkItems.push(item); }
+      else if (kind === 1) { item.y = y + 0.06; yogItems.push(item); }
+      else { item.y = y + 0.03; meatItems.push(item); }
+    }
+  }
+
+  // ---- island glass-door fridges at x=33.6 ----
+  const fx = 33.6;
+  const islandRuns = [[-40, -29.6], [-26.8, -8]];
+  const isleLevels = (typeof LOW !== 'undefined' && LOW) ? [0.5, 1.15] : [0.42, 0.78, 1.14, 1.50];
+  for (const [a, b] of islandRuns) {
+    const L = b - a, C = (a + b) / 2;
+    for (const s of [-1, 1]) {
+      const face = fx + s * 0.93;
+      const prodX = fx + s * 0.85;
+      const backX = fx + s * 0.805;
+      backs.push({ x: backX, y: 1.05, z: C, ry: s * Math.PI / 2, sx: L - 0.08, sy: 1.85, sz: 1 });
+      for (let z = a + 0.08; z + doorW <= b - 0.04; z += doorW) {
+        addDoor(face, 0.18, z + doorW / 2, s * Math.PI / 2, 1.78, s);
+      }
+      for (const y of isleLevels) {
+        shelfLight.push({ x: fx + s * 0.86, y: y + 0.30, z: C, ry: 0, sx: 0.16, sy: 0.015, sz: L - 0.1 });
+        for (let z = a + 0.14; z < b - 0.1; z += 0.15) {
+          const slot = Math.floor((z - a) / 1.1) % 3;
+          const item = { x: prodX, y: y + 0.10, z, ry: s * Math.PI / 2 };
+          if (slot === 0) { item.y = y + 0.12; milkItems.push(item); }
+          else if (slot === 1) { item.y = y + 0.06; yogItems.push(item); }
+          else { item.y = y + 0.03; meatItems.push(item); }
+        }
+      }
+    }
+  }
+
+  // ---- upright freezers: open-front shell + packed shelves + frost ----
+  const FZ0 = -27, FZ1 = -8, FZLEN = FZ1 - FZ0, FZC = (FZ0 + FZ1) / 2;
+  const shell = new THREE.Group();
+  const cabCol = M(0x3a3f45);
+  const mk = (w, h, d, mat, x, y, z, host) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); (host || shell).add(m);
+  };
+  mk(0.12, 2.15, FZLEN, cabCol, 13.72, 1.075, FZC);           // back
+  mk(0.9, 0.08, FZLEN, cabCol, 13.5, 2.11, FZC);              // top
+  mk(0.9, 0.10, FZLEN, cabCol, 13.5, 0.08, FZC);              // plinth
+  mk(0.9, 2.15, 0.08, cabCol, 13.5, 1.075, FZ0 + 0.04);      // end
+  mk(0.9, 2.15, 0.08, cabCol, 13.5, 1.075, FZ1 - 0.04);
+  const fzLevels = (typeof LOW !== 'undefined' && LOW) ? [0.45, 1.05, 1.6] : [0.40, 0.78, 1.16, 1.54, 1.88];
+  for (const y of fzLevels) {
+    mk(0.7, 0.025, FZLEN - 0.1, M(0xd0d6dc), 13.40, y, FZC);
+    shelfLight.push({ x: 13.38, y: y + 0.30, z: FZC, ry: 0, sx: 0.45, sy: 0.015, sz: FZLEN - 0.2 });
+    for (let z = FZ0 + 0.16; z < FZ1 - 0.12; z += 0.17) {
+      frozItems.push({ x: 13.018, y: y + 0.10, z, ry: -Math.PI / 2 });
+    }
+  }
+  backs.push({ x: 13.64, y: 1.15, z: FZC, ry: -Math.PI / 2, sx: FZLEN - 0.1, sy: 1.9, sz: 1 });
+  const shellMesh = mergeGroup(shell);
+  tagHide(shellMesh, true);
+  scene.add(shellMesh);
+
+  // frost patches on the upright glass (in front of existing doors)
+  const frostT = canvasTex(256, 512, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    // patchy edge frost, centre mostly clear so packs read through the glass
+    g.fillStyle = 'rgba(230,245,255,0.28)';
+    g.fillRect(0, 0, w, 70);
+    g.fillRect(0, h - 90, w, 90);
+    g.fillRect(0, 0, 28, h);
+    g.fillRect(w - 28, 0, 28, h);
+    for (let i = 0; i < 18; i++) {
+      const a = 0.08 + Math.random() * 0.22;
+      g.fillStyle = 'rgba(255,255,255,' + a.toFixed(2) + ')';
+      const rw = 10 + Math.random() * 36, rh = 8 + Math.random() * 28;
+      const edge = Math.random() < 0.7;
+      const x = edge ? (Math.random() < 0.5 ? Math.random() * 50 : w - Math.random() * 50) : Math.random() * w;
+      const y = edge ? (Math.random() < 0.5 ? Math.random() * 80 : h - Math.random() * 90) : 80 + Math.random() * (h - 160);
+      g.beginPath(); g.ellipse(x, y, rw, rh, Math.random() * 3, 0, 7); g.fill();
+    }
+    for (let i = 0; i < 12; i++) {
+      g.strokeStyle = 'rgba(255,255,255,0.15)';
+      g.beginPath();
+      const x = Math.random() * w, y = Math.random() * 80 + (Math.random() < 0.5 ? 0 : h - 80);
+      g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 30, y + 10 + Math.random() * 24);
+      g.stroke();
+    }
+  });
+  const frostMat = new THREE.MeshBasicMaterial({ map: frostT, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+  const frostPts = [];
+  for (let z = FZ0 + 0.38; z < FZ1; z += 0.76) {
+    frostPts.push({ x: 12.96, y: 1.05, z, ry: -Math.PI / 2, sx: 0.72, sy: 1.82, sz: 1 });
+  }
+
+  // ---- chest freezers: open-top shell + bags + frost lids ----
+  const CZ0 = -26, CZ1 = -9, CLEN = CZ1 - CZ0, CZC = (CZ0 + CZ1) / 2;
+  const chest = new THREE.Group();
+  const chCol = M(0xf0f2f4);
+  mk(1.56, 0.08, CLEN, chCol, 10.4, 0.06, CZC, chest);          // floor
+  mk(0.06, 0.78, CLEN, chCol, 10.4 - 0.77, 0.45, CZC, chest);
+  mk(0.06, 0.78, CLEN, chCol, 10.4 + 0.77, 0.45, CZC, chest);
+  mk(1.56, 0.78, 0.06, chCol, 10.4, 0.45, CZ0 + 0.03, chest);
+  mk(1.56, 0.78, 0.06, chCol, 10.4, 0.45, CZ1 - 0.03, chest);
+  // inner well
+  mk(1.40, 0.02, CLEN - 0.1, M(0x2a3a4a), 10.4, 0.18, CZC, chest);
+  const chestMesh = mergeGroup(chest);
+  tagHide(chestMesh, true);
+  scene.add(chestMesh);
+  for (const side of [-1, 1]) {
+    for (let z = CZ0 + 0.28; z < CZ1 - 0.2; z += 0.28) {
+      chestItems.push({ x: 10.4 + side * 0.32, y: 0.858, z, ry: (side > 0 ? 0.2 : -0.15), rz: 0, sy: 0.22 });
+    }
+    // frost on lids
+    for (let z = CZ0 + 0.85; z < CZ1; z += 1.7) {
+      frostPts.push({ x: 10.4 + side * 0.4, y: 0.885, z, rx: -Math.PI / 2, ry: 0, sx: 0.76, sy: 1.62, sz: 1 });
+    }
+  }
+
+  // ---------- bake instanced batches ----------
+  addIM(new THREE.BoxGeometry(0.07, 0.20, 0.055), milkMat, milkItems, (it, i, im) => {
+    im.setMatrixAt(i, placeTRS(it));
+  });
+  addIM(new THREE.CylinderGeometry(0.032, 0.034, 0.07, 10), yogMat, yogItems, (it, i, im) => {
+    im.setMatrixAt(i, placeTRS(it));
+  });
+  addIM(new THREE.BoxGeometry(0.18, 0.03, 0.12), meatMat, meatItems, (it, i, im) => {
+    im.setMatrixAt(i, placeTRS(it));
+  });
+  addIM(new THREE.BoxGeometry(0.10, 0.16, 0.032), frozenMat, frozItems, (it, i, im) => {
+    im.setMatrixAt(i, placeTRS(it));
+  });
+  addIM(new THREE.BoxGeometry(0.22, 0.08, 0.16), bagMat, chestItems, (it, i, im) => {
+    im.setMatrixAt(i, placeTRS(it));
+  });
+  addIM(new THREE.PlaneGeometry(1, 1), glassMat, doorGlass, (it, i, im) => {
+    TMP.position.set(it.x, it.y, it.z);
+    TMP.rotation.set(0, it.ry || 0, 0);
+    TMP.scale.set(it.sx, it.sy, 1);
+    TMP.updateMatrix(); im.setMatrixAt(i, TMP.matrix);
+  });
+  addIM(new THREE.BoxGeometry(1, 1, 1), frameMat, doorFrame, (it, i, im) => {
+    im.setMatrixAt(i, placeTRS(it));
+  });
+  addIM(new THREE.BoxGeometry(1, 1, 1), handleMat, doorHandle, (it, i, im) => {
+    im.setMatrixAt(i, placeTRS(it));
+  });
+  addIM(new THREE.BoxGeometry(1, 1, 1), lightMat, shelfLight, (it, i, im) => {
+    im.setMatrixAt(i, placeTRS(it));
+  }, true);
+  addIM(new THREE.PlaneGeometry(1, 1), backMat, backs, (it, i, im) => {
+    TMP.position.set(it.x, it.y, it.z);
+    TMP.rotation.set(0, it.ry || 0, 0);
+    TMP.scale.set(it.sx, it.sy, 1);
+    TMP.updateMatrix(); im.setMatrixAt(i, TMP.matrix);
+  });
+  addIM(new THREE.PlaneGeometry(1, 1), frostMat, frostPts, (it, i, im) => {
+    TMP.position.set(it.x, it.y, it.z);
+    TMP.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+    TMP.scale.set(it.sx || 1, it.sy || 1, 1);
+    TMP.updateMatrix(); im.setMatrixAt(i, TMP.matrix);
+  });
+
+  // ---------- bakery wall: perspex bays, tongs, loaves, bags, menu ----------
+  if (typeof BK !== 'undefined' && BK.bays && BK.bays.length) {
+    const x0 = BK.x, z0 = BK.z, W = 2.7;
+    const pxGlass = [], pxFrame = [];
+    BK.bays.forEach(b => {
+      // perspex front flap, slightly tilted, sits in front of the stock
+      pxGlass.push({ x: b.x, y: b.y + 0.20, z: z0 - 0.35, rx: 0.10, sx: 0.82, sy: 0.40 });
+      // frame: top + two sides + low front lip (lip already exists; reinforce)
+      pxFrame.push({ x: b.x, y: b.y + 0.40, z: z0 - 0.35, sx: 0.86, sy: 0.02, sz: 0.02 });
+      pxFrame.push({ x: b.x - 0.42, y: b.y + 0.20, z: z0 - 0.35, sx: 0.02, sy: 0.42, sz: 0.02 });
+      pxFrame.push({ x: b.x + 0.42, y: b.y + 0.20, z: z0 - 0.35, sx: 0.02, sy: 0.42, sz: 0.02 });
+      pxFrame.push({ x: b.x, y: b.y + 0.03, z: z0 - 0.355, sx: 0.86, sy: 0.05, sz: 0.02 });
+    });
+    const bakGlass = new THREE.MeshLambertMaterial({ color: 0xddeeff, transparent: true, opacity: 0.14, depthWrite: false });
+    addIM(new THREE.PlaneGeometry(1, 1), bakGlass, pxGlass, (it, i, im) => {
+      TMP.position.set(it.x, it.y, it.z);
+      TMP.rotation.set(it.rx || 0, Math.PI, 0);
+      TMP.scale.set(it.sx, it.sy, 1);
+      TMP.updateMatrix(); im.setMatrixAt(i, TMP.matrix);
+    }, false);
+    addIM(new THREE.BoxGeometry(1, 1, 1), M(0xe8d9c0), pxFrame, (it, i, im) => {
+      im.setMatrixAt(i, placeTRS(it));
+    }, false);
+
+    // crusty loaves on a wooden tray to the oven-side of the unit
+    const loafPts = [];
+    const trayX = x0 - 0.55, trayZ = z0 - 0.52;
+    const tray = new THREE.Group();
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.03, 0.38), M(0x8d6e4c));
+    board.position.set(trayX, 0.92, trayZ); tray.add(board);
+    scene.add(mergeGroup(tray));
+    for (let i = 0; i < 6; i++) {
+      loafPts.push({
+        x: trayX - 0.16 + (i % 3) * 0.16,
+        y: 0.98,
+        z: trayZ - 0.08 + Math.floor(i / 3) * 0.16,
+        ry: (i * 0.4) + 0.2, rz: 0.08
+      });
+    }
+    const loafGeo = (THREE.CapsuleGeometry)
+      ? new THREE.CapsuleGeometry(0.045, 0.16, 4, 8)
+      : new THREE.CylinderGeometry(0.045, 0.05, 0.22, 10);
+    const loafIM = addIM(loafGeo, M(0xc49a6c), loafPts, (it, i, im) => {
+      TMP.position.set(it.x, it.y, it.z);
+      TMP.rotation.set(Math.PI / 2, it.ry || 0, it.rz || 0);
+      TMP.scale.set(1, 1, 1);
+      TMP.updateMatrix(); im.setMatrixAt(i, TMP.matrix);
+    }, false);
+
+    // extra croissant row on the top of the unit (visible over the perspex)
+    const extraC = [];
+    for (let i = 0; i < 8; i++) extraC.push({ x: x0 - 0.9 + i * 0.22, y: 1.74, z: z0 + 0.02, ry: i * 0.5 });
+    addIM(new THREE.TorusGeometry(0.045, 0.022, 6, 10, Math.PI * 1.2), M(0xd9953f), extraC, (it, i, im) => {
+      TMP.position.set(it.x, it.y, it.z);
+      TMP.rotation.set(-Math.PI / 2, it.ry || 0, 0);
+      TMP.updateMatrix(); im.setMatrixAt(i, TMP.matrix);
+    }, false);
+
+    // paper bag stack + a couple of standing bags (one instanced mesh)
+    const pbagT = canvasTex(256, 256, (g, w, h) => {
+      g.fillStyle = '#e6d0a8'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#c49a6c'; g.fillRect(0, 0, 8, h); g.fillRect(w - 8, 0, 8, h);
+      g.fillStyle = '#5d4037'; g.textAlign = 'center';
+      g.font = 'bold 28px Arial'; g.fillText('IN-STORE', w / 2, 90);
+      g.font = 'bold 32px Arial'; g.fillText('BAKERY', w / 2, 130);
+      g.font = '16px Arial'; g.fillText('Fresh today', w / 2, 170);
+    });
+    const pbagM = new THREE.MeshLambertMaterial({ map: pbagT });
+    const stackX = x0 - 0.62, stackZ = z0 - 0.58;
+    const pbagPts = [];
+    for (let i = 0; i < 7; i++) {
+      pbagPts.push({ x: stackX, y: 0.72 + i * 0.022, z: stackZ, ry: (i % 2 ? 0.08 : -0.04), sx: 0.16, sy: 0.02, sz: 0.22 });
+    }
+    for (const s of [-0.12, 0.12]) {
+      pbagPts.push({ x: stackX + 0.18, y: 0.84, z: stackZ + s, ry: 0, sx: 0.10, sy: 0.22, sz: 0.06 });
+    }
+    addIM(new THREE.BoxGeometry(1, 1, 1), pbagM, pbagPts, (it, i, im) => {
+      im.setMatrixAt(i, placeTRS(it));
+    }, false);
+
+    // proper hanging tongs (merged)
+    const tongs = new THREE.Group();
+    const metal = M(0xb0b6bc);
+    const arm = (sx) => {
+      const a = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.28, 6), metal);
+      a.position.set(sx, 0, 0); tongs.add(a);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.008, 0.03), metal);
+      tip.position.set(sx, -0.15, 0.01); tongs.add(tip);
+    };
+    arm(-0.015); arm(0.015);
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 8), metal);
+    hinge.rotation.z = Math.PI / 2; hinge.position.set(0, 0.12, 0); tongs.add(hinge);
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 10, Math.PI), metal);
+    hook.position.set(0, 0.16, 0); tongs.add(hook);
+    tongs.position.set(x0 + 0.05, 1.22, z0 - 0.58);
+    tongs.rotation.set(0.2, 0.15, 0.1);
+    tongs.scale.set(1.45, 1.45, 1.45);
+    scene.add(mergeGroup(tongs));
+
+    // menu board with today's bake and prices
+    const types = (typeof BAKE_TYPES !== 'undefined') ? BAKE_TYPES : [];
+    const menuT = canvasTex(512, 768, (g, w, h) => {
+      g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#3e2723'; g.fillRect(16, 16, w - 32, h - 32);
+      g.fillStyle = '#ffd400'; g.fillRect(16, 16, w - 32, 12); g.fillRect(16, h - 28, w - 32, 12);
+      g.fillStyle = '#fff8e1'; g.textAlign = 'center';
+      g.font = 'bold 48px Arial'; g.fillText("TODAY'S BAKE", w / 2, 90);
+      g.font = '22px Arial'; g.fillText('In-store bakery  ·  baked fresh all day', w / 2, 130);
+      g.strokeStyle = '#ffd400'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(60, 150); g.lineTo(w - 60, 150); g.stroke();
+      const rows = types.length ? types : [
+        { name: 'Butter Croissant', p: 39 }, { name: 'French Baguette', p: 75 },
+        { name: 'Pain au Chocolat', p: 45 }, { name: 'Iced Ring Doughnut', p: 49 },
+        { name: "Triple Choc Cookie", p: 45 }, { name: 'Blueberry Muffin', p: 65 }
+      ];
+      rows.forEach((t, i) => {
+        const y = 200 + i * 80;
+        g.fillStyle = '#fff8e1'; g.textAlign = 'left';
+        g.font = 'bold 28px Arial'; g.fillText(t.name, 50, y);
+        g.textAlign = 'right';
+        const pence = (t.p < 100) ? (t.p + 'p') : ((typeof money === 'function') ? money(t.p) : ('£' + (t.p / 100).toFixed(2)));
+        g.fillStyle = '#ffd400'; g.font = 'bold 30px Arial';
+        g.fillText(pence, w - 50, y);
+        g.strokeStyle = 'rgba(255,248,225,0.25)'; g.setLineDash([4, 8]);
+        g.beginPath(); g.moveTo(50, y + 16); g.lineTo(w - 50, y + 16); g.stroke(); g.setLineDash([]);
+      });
+      g.fillStyle = '#ffd400'; g.textAlign = 'center'; g.font = '18px Arial';
+      g.fillText('Use the tongs  ·  paper bags provided', w / 2, h - 60);
+    });
+    const menu = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.42), new THREE.MeshBasicMaterial({ map: menuT }));
+    menu.position.set(x0 + W / 2 + 0.48, 1.42, z0 - 0.42);
+    menu.rotation.y = Math.PI;
+    scene.add(menu);
+    const menuBack = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.48, 0.04), M(0x3e2723));
+    menuBack.position.set(x0 + W / 2 + 0.48, 1.42, z0 - 0.39);
+    scene.add(menuBack);
+  }
+
+  // hide the old generic pack IMs sitting on the wall dairy run (x≈36.7)
+  if (typeof packTextures === 'function') {
+    const maps = packTextures();
+    scene.traverse(o => {
+      if (!o.isInstancedMesh || !o.material || !o.material.map || maps.indexOf(o.material.map) < 0) return;
+      const n = Math.min(o.count || 0, 8);
+      let hit = 0;
+      for (let i = 0; i < n; i++) { o.getMatrixAt(i, MAT); MAT.decompose(POS, QUA, SCL); if (POS.x > 35.6 && POS.x < 38.2 && POS.z < -7 && POS.z > -41) hit++; }
+      if (hit >= Math.max(2, n * 0.4)) { o.visible = false; o.userData.hide85d = true; }
+    });
+  }
+
+  // also hide main-hall aisle packs, SRP trays and produce detail from the car park
+  if (typeof aisleInst !== 'undefined' && aisleInst.packIMs) {
+    aisleInst.packIMs.forEach(o => { o.userData.outHide85 = true; outHide.push(o); });
+  }
+  scene.traverse(o => {
+    if (!o.userData) return;
+    if (o.userData.srp85 || o.userData.prod85) {
+      o.userData.outHide85 = true;
+      if (outHide.indexOf(o) < 0) outHide.push(o);
+    }
+  });
+
+  // ---------- entrance / outside interior cull + tighter far ----------
+  const _cap = (typeof capFar84 === 'function') ? capFar84 : null;
+  function outsideCam() {
+    if (!camera) return false;
+    if (typeof S !== 'undefined' && S.mode && S.mode !== 'walk') return false;
+    const x = camera.position.x, z = camera.position.z;
+    return z > 5.2 && x > -24 && x < 16;
+  }
+  function applyOutsideCull() {
+    const out = outsideCam();
+    for (let i = 0; i < outHide.length; i++) {
+      if (outHide[i]) outHide[i].visible = !out;
+    }
+    if (out && camera) {
+      const cap = Math.max(16, Math.min(22, camera.position.z + 8.5));
+      if (camera.far > cap) {
+        camera.far = cap;
+        if (scene.fog) { scene.fog.near = camera.far * 0.55; scene.fog.far = camera.far; }
+        camera.updateProjectionMatrix();
+      }
+    }
+  }
+  if (_cap) {
+    capFar84 = function () {
+      _cap();
+      applyOutsideCull();
+    };
+    if (window.__game) window.__game.capFar84 = capFar84;
+  }
+  (function loopD() { applyOutsideCull(); requestAnimationFrame(loopD); })();
+
+  let hidN = 0; scene.traverse(o => { if (o.userData && o.userData.hide85d) hidN++; });
+  console.log('[v8.5d] fridges + freezers + bakery ready', { hid: hidN,
+    milk: milkItems.length, yog: yogItems.length, meat: meatItems.length,
+    frozen: frozItems.length, chest: chestItems.length, doors: doorGlass.length, outHide: outHide.length
+  });
 })();
