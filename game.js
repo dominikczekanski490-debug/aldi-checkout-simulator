@@ -1141,7 +1141,7 @@ function buildWorld() {
   const wall = (cx, cz, w, d, h = WH, y = h / 2) => { box(w, h, d, wallM, cx, y, cz, scene); addCol(cx, cz, w, d); };
   // back wall with the delivery dock opening
   const DK = DOCK; const bz = STORE.z0 - T / 2;
-  wall((STORE.x0 - T + DK.x - DK.w / 2) / 2, bz, DK.x - DK.w / 2 - STORE.x0 + T, T);
+  wall((STORE.x0 - T - 36.2) / 2, bz, -36.2 - (STORE.x0 - T), T); wall((-23.2 + DK.x - DK.w / 2) / 2, bz, (DK.x - DK.w / 2) - (-23.2), T); box(13.0, WH - 3.4, T, wallM, -29.7, 3.4 + (WH - 3.4) / 2, bz, scene);
   wall((DK.x + DK.w / 2 + STORE.x1 + T) / 2, bz, STORE.x1 + T - DK.x - DK.w / 2, T);
   box(DK.w, WH - DK.h, T, wallM, DK.x, DK.h + (WH - DK.h) / 2, bz, scene);
   world.wallM = wallM;
@@ -2149,7 +2149,7 @@ function buildBackOfHouse() {
     g.position.set(-2 + sd * 1.0, 0.05, SHOP_Z0); scene.add(g); world.flaps.push({ g, sd });
   }
   // warehouse / staff room / office walls
-  iw(-14.1, -36, 0.2, 12); iw(14.1, -36, 0.2, 12);
+  iw(-14.1, -31.2, 0.2, 2.4); iw(-14.1, -40.4, 0.2, 3.2); box(0.2, WHI - 3.2, 5.6, wallIn, -14.1, 3.2 + (WHI - 3.2) / 2, -35.8, scene); iw(14.1, -36, 0.2, 12);
   iw(4, (-30 + -31.5) / 2, 0.2, 1.5); iw(4, (-32.7 + -42) / 2, 0.2, 9.3);
   iw((4 + 5) / 2, -36, 1, 0.2); iw((6.2 + 14) / 2, -36, 7.8, 0.2);
   // toilet cubicle
@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.6 · zoomable lane screen & till keypad, fuller store, warehouse controls, fire evacuation · 28 Nov 2026';
+const VERSION = 'v7.7 · 3D zoom on lane screen & keypad, bigger warehouse, store control panel, till buttons · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -7666,22 +7666,20 @@ function drawZoomSco(g, W, H, st) {
 
 // open 2D overlays from the 3D screen / keyboard
 const _kbHit76 = kbHit;
+// v7.7: 3D inspect + physical keys (see v77 chunk). Overlay hooks left inert.
 kbHit = function (ray) {
   if (!KB.group) return false;
   const hits = ray.intersectObjects(KB.keys.concat([KB.base, KB.lock, KB.keyMesh]), true);
-  if (hits.length) { openZoom('kb'); return true; }
-  return false;
+  if (!hits.length) return false;
+  if (typeof inspectKb === 'function' && (!CAMZ || !CAMZ.on || CAMZ.kind !== 'kb')) { inspectKb(); return true; }
+  const h = hits[0];
+  const m = (h.object.userData && h.object.userData.i != null) ? h.object : h.object.parent;
+  const i = m && m.userData ? m.userData.i : -1;
+  if (i >= 0) pressKey(i);
+  else if (m === KB.lock) { KB.locked = !KB.locked; say(KB.locked ? '🔒 Keylock – locked' : '🔓 Keylock – unlocked'); }
+  return true;
 };
-zoomKb = function (on) { if (on) openZoom('kb'); else closeZoom(); };
-
-// till-mode: tapping the monitor opens the zoom overlay
-const _pd = [];
-canvas.addEventListener('pointerdown', e => {
-  if (!S.started || S.paused || S.modal || S.mode === 'walk') return;
-  if (!world.tillScreen) return;
-  setNDC(e);
-  if (ray.intersectObject(world.tillScreen, false).length) { e.stopImmediatePropagation(); e.preventDefault(); openZoom('lane'); }
-}, { capture: true });
+zoomKb = function (on) { if (on && typeof inspectKb === 'function') inspectKb(); else if (typeof zoomOut3D === 'function') zoomOut3D(); };
 
 addI({ pos: V(0.24, 1.15, -0.35), r: 1.35, prio: 1.8, label: () => 'Look at the lane screen 🖥', use: () => openZoom('lane') });
 addI({ pos: V(0.66, 1.05, -0.12), r: 1.15, prio: 1.6, label: () => 'Use the till keyboard ⌨️', use: () => openZoom('kb') });
@@ -8206,3 +8204,490 @@ dest && dest('Fire assembly point', ASM.x, ASM.z, 0, 0, 'Outside');
 dest && dest('Warehouse controls', -0.4, -40.5, 0, Math.PI, 'Hubs');
 
 Object.assign(window.__game, { v76b: { ASM, WH76, whAction, openWHPanel, evacEveryone, fireAlarm, resetAlarm }, fireAlarm, resetAlarm, uiAction, whAction });
+
+/* ===== v7.7 — 3D inspect zoom, bigger warehouse, store panel, till buttons ===== */
+const CAMZ = { on: false, leaving: false, kind: null, t: 1, dur: 0.48, aP: V(0,0,0), aT: V(0,0,0), bP: V(0,0,0), bT: V(0,0,0), aF: 60, bF: 40, walk: null };
+const TILLBTNS = { hits: [] };
+const PANEL = { hits: [], leds: {}, state: { shop: true, wh: true, park: true, heat: 21, music: X.music !== false, fz: false, openSign: true, doors: 'auto' } };
+
+function inspect3D(kind, pos, look, fov) {
+  try { if (typeof closeZoom === 'function') closeZoom(); } catch {}
+  CAMZ.kind = kind; CAMZ.on = true; CAMZ.leaving = false; CAMZ.t = 0; CAMZ.dur = 0.48;
+  CAMZ.aP.copy(camera.position);
+  if (S.mode === 'walk') {
+    CAMZ.walk = { mode: 'walk', x: player.pos.x, z: player.pos.z, yaw: player.yaw, pitch: player.pitch };
+    CAMZ.aT.set(camera.position.x - Math.sin(player.yaw) * Math.cos(player.pitch) * 2,
+                camera.position.y + Math.sin(player.pitch) * 2,
+                camera.position.z - Math.cos(player.yaw) * Math.cos(player.pitch) * 2);
+  } else {
+    CAMZ.walk = { mode: S.mode, view };
+    CAMZ.aT.copy(camTarget);
+  }
+  CAMZ.aF = camera.fov || 60;
+  CAMZ.bP.copy(pos); CAMZ.bT.copy(look); CAMZ.bF = fov || 40;
+  view = kind;
+  const bo = document.getElementById('bZoomOut');
+  if (bo) bo.classList.remove('hidden');
+  const bm = document.getElementById('bMore');
+  if (bm) bm.textContent = '✖';
+}
+function inspectLane() {
+  if (!world.tillScreen) return;
+  world.tillScreen.updateMatrixWorld(true);
+  const p = new THREE.Vector3(), n = new THREE.Vector3();
+  world.tillScreen.getWorldPosition(p);
+  world.tillScreen.getWorldDirection(n);
+  const pos = p.clone().add(n.multiplyScalar(0.48)); pos.y += 0.02;
+  inspect3D('lane', pos, p, 36);
+  say('🖥 Lane screen – tap the buttons on the 3D screen. Back to zoom out.', 2600);
+}
+function inspectKb() {
+  if (!KB.group) return;
+  KB.group.updateMatrixWorld(true);
+  const kp = new THREE.Vector3(); KB.group.getWorldPosition(kp);
+  const pos = KB.group.localToWorld(new THREE.Vector3(0, 0.26, 0.32));
+  inspect3D('kb', pos, kp.clone().add(new THREE.Vector3(0, 0.02, 0)), 38);
+  say('⌨️ Till keypad – press the 3D keys. Back to zoom out.', 2400);
+}
+function inspectPanel() {
+  if (!PANEL.group) return;
+  PANEL.group.updateMatrixWorld(true);
+  const p = new THREE.Vector3(); PANEL.group.getWorldPosition(p);
+  const pos = p.clone().add(new THREE.Vector3(0.62, 0.05, 0));
+  inspect3D('panel', pos, p.clone().add(new THREE.Vector3(0, 0.05, 0)), 36);
+  say('🎛️ Store control panel – flip the 3D switches. Back to zoom out.', 2600);
+}
+function zoomOut3D() {
+  if (!CAMZ.on || CAMZ.leaving) return;
+  CAMZ.leaving = true; CAMZ.t = 0; CAMZ.dur = 0.42;
+  CAMZ.bP.copy(camera.position); CAMZ.bT.copy(camTarget); CAMZ.bF = camera.fov;
+}
+function updateCamZoom(dt) {
+  if (!CAMZ.on && !CAMZ.leaving) return false;
+  CAMZ.t = Math.min(CAMZ.dur, CAMZ.t + dt);
+  const q = CAMZ.dur ? CAMZ.t / CAMZ.dur : 1;
+  const e = q * q * (3 - 2 * q);
+  if (CAMZ.leaving) {
+    camera.position.lerpVectors(CAMZ.bP, CAMZ.aP, e);
+    camTarget.lerpVectors(CAMZ.bT, CAMZ.aT, e);
+    camera.fov = CAMZ.bF + (CAMZ.aF - CAMZ.bF) * e;
+  } else {
+    camera.position.lerpVectors(CAMZ.aP, CAMZ.bP, e);
+    camTarget.lerpVectors(CAMZ.aT, CAMZ.bT, e);
+    camera.fov = CAMZ.aF + (CAMZ.bF - CAMZ.aF) * e;
+  }
+  camera.lookAt(camTarget);
+  camera.updateProjectionMatrix();
+  if (q >= 1) {
+    if (CAMZ.leaving) {
+      CAMZ.on = false; CAMZ.leaving = false;
+      const bo = document.getElementById('bZoomOut'); if (bo) bo.classList.add('hidden');
+      const bm = document.getElementById('bMore'); if (bm) bm.textContent = '⌨️';
+      const w = CAMZ.walk;
+      if (w && w.mode === 'walk') {
+        S.mode = 'walk'; view = 'pov';
+        player.pos.x = w.x; player.pos.z = w.z; player.yaw = w.yaw; player.pitch = w.pitch;
+      } else {
+        view = (w && w.view) || 'pov';
+        layout();
+      }
+    }
+  }
+  return true;
+}
+function pressMesh(m) {
+  if (!m) return;
+  const y0 = m.userData.y0 != null ? m.userData.y0 : m.position.y;
+  m.userData.y0 = y0;
+  m.position.y = y0 - 0.008;
+  setTimeout(() => { if (m) m.position.y = y0; }, 130);
+  tone(880, 0.05, 'square', 0.05);
+}
+
+/* 2D overlay is hidden fallback only */
+const _openZoom2 = typeof openZoom === 'function' ? openZoom : null;
+openZoom = function (kind, extra) {
+  if (window.__force2dZoom && _openZoom2) return _openZoom2(kind, extra);
+  if (kind === 'kb') inspectKb();
+  else if (kind === 'lane' || kind === 'sco') inspectLane();
+  else if (kind === 'panel') inspectPanel();
+};
+
+/* till desk buttons */
+(function buildTillButtons() {
+  function addBtn(x, y, z, col, label, act, parent, sx, sz) {
+    const cap = box(sx || 0.036, 0.016, sz || 0.036, M(col), x, y, z, parent || scene);
+    const lab = textPanel(0.07, 0.02, label, { bg: '#111', fg: '#fff', px: 0.7 }, 128);
+    lab.rotation.x = -Math.PI / 2; lab.position.set(x, y + 0.011, z + 0.002); (parent || scene).add(lab);
+    cap.userData.act = act; cap.userData.y0 = y; TILLBTNS.hits.push(cap);
+    return cap;
+  }
+  const y = DESK_Y + 0.028;
+  addBtn(-0.22, y, -0.18, 0x22c55e, 'LANE', () => {
+    const on = !X.open;
+    setOpen(on);
+    say(on ? '🟢 Lane light ON – till is open' : '🔴 Lane light OFF – till closed', 2200);
+  });
+  addBtn(-0.12, y, -0.18, 0xff5252, 'HELP', () => { callSupervisor(); say('🔔 Call for help – supervisor notified', 2200); });
+  addBtn(-0.02, y, -0.18, 0xf59e0b, 'BELT', () => { togglePedal(); say(X.beltOn ? '▶️ Belt running' : '⏹️ Belt stopped', 1800); });
+  addBtn(0.08, y, -0.18, 0x3b82f6, 'DRAWER', () => { openDrawer(); say('💵 Drawer released', 1600); });
+  addBtn(0.18, y, -0.18, 0x94a3b8, 'TARE', () => { setScale(0); if (typeof kpShow === 'function') kpShow('TARE  0.000 kg'); say('⚖️ Scale tared – 0.000 kg', 1800); });
+  addBtn(0.28, y, -0.18, 0x111111, 'FEED', () => { printReceipt(); say('🧾 Printer feed', 1600); });
+  /* card machine keys */
+  if (typeof termGroup !== 'undefined' && termGroup) {
+    function padBtn(lx, lz, col, lab, act) {
+      const cap = box(0.018, 0.008, 0.014, M(col), lx, 0.012, lz, termGroup);
+      cap.userData.act = act; cap.userData.y0 = 0.012; TILLBTNS.hits.push(cap);
+    }
+    padBtn(-0.02, 0.02, 0x22c55e, 'OK', () => { sfx.ok(); say('💳 Card accepted', 1400); if (termGroup.userData && termGroup.userData.mat) { /* flash */ } });
+    padBtn(0.02, 0.02, 0xff5252, 'X', () => { sfx.err(); say('💳 Card declined / cancelled', 1400); });
+    padBtn(0, -0.01, 0x64748b, '*', () => { tone(700, 0.06, 'square', 0.05); say('💳 Card machine menu', 1400); });
+  }
+  addI({ pos: V(0.02, 1.0, -0.18), r: 0.7, prio: 1.2, label: () => 'Till control buttons', use: () => {
+    const p = V(0.05, 1.35, 0.22), l = V(0.05, 0.9, -0.18);
+    inspect3D('btns', p, l, 40);
+    say('🎛️ Press the 3D till buttons', 2000);
+  } });
+})();
+
+function hitTillBtns(ray) {
+  if (!TILLBTNS.hits.length) return false;
+  const hits = ray.intersectObjects(TILLBTNS.hits, false);
+  if (!hits.length) return false;
+  const m = hits[0].object;
+  pressMesh(m);
+  if (typeof m.userData.act === 'function') m.userData.act();
+  return true;
+}
+
+/* ===== bigger high-bay warehouse ===== */
+(function buildHighBay() {
+  const WHH = 8.2;
+  const floorM = new THREE.MeshLambertMaterial({ color: 0x6d7278 });
+  const wallM = new THREE.MeshLambertMaterial({ color: 0xc8ccd1 });
+  const roofM = new THREE.MeshLambertMaterial({ color: 0x4a4f55 });
+  const zx0 = -58.4, zx1 = -42.15, xx0 = -37.4, xx1 = -23.0;
+  const fw = xx1 - xx0, fd = zx1 - zx0, cx = (xx0 + xx1) / 2, cz = (zx0 + zx1) / 2;
+  const fl = box(fw, 0.08, fd, floorM, cx, 0.04, cz, scene); fl.receiveShadow = true;
+  /* markings */
+  const yel = M(0xf5c400);
+  for (let z = zx0 + 1.2; z < zx1 - 0.4; z += 2.4) {
+    box(0.08, 0.01, 1.6, yel, xx0 + 0.4, 0.09, z, scene);
+    box(0.08, 0.01, 1.6, yel, xx1 - 0.4, 0.09, z, scene);
+  }
+  /* walls: west, east, south; north is the punched opening */
+  box(0.3, WHH, fd, wallM, xx0 - 0.15, WHH / 2, cz, scene);
+  box(0.3, WHH, fd, wallM, xx1 + 0.15, WHH / 2, cz, scene);
+  box(fw + 0.6, WHH, 0.3, wallM, cx, WHH / 2, zx0 - 0.15, scene);
+  /* lintels already on punched back wall; side returns at north */
+  box(0.4, WHH, 0.3, wallM, xx0 + 0.1, WHH / 2, zx1 + 0.1, scene);
+  box(0.4, WHH, 0.3, wallM, xx1 - 0.1, WHH / 2, zx1 + 0.1, scene);
+  const roof = box(fw + 0.8, 0.35, fd + 0.6, roofM, cx, WHH + 0.1, cz, scene);
+  addColL(xx0 + 0.2, cz, 0.6, fd);
+  addColL(xx1 - 0.2, cz, 0.6, fd);
+  addColL(cx, zx0 + 0.2, fw, 0.6);
+  /* high racking: 3 aisles, 4 long runs, 5 levels */
+  const SKU = ['PALLET', 'WATER', 'CEREAL', 'TINS', 'PAPER', 'FROZEN', 'PET', 'CLEAN'];
+  function highRack(x, z0, z1, facing) {
+    const d = z1 - z0, mid = (z0 + z1) / 2;
+    const posts = M(0xec7a00), beam = M(0xf5c400), deck = M(0x6b5344);
+    const H = 6.8;
+    box(0.07, H, 0.07, posts, x - 0.42, H / 2, z0 + 0.1, scene);
+    box(0.07, H, 0.07, posts, x + 0.42, H / 2, z0 + 0.1, scene);
+    box(0.07, H, 0.07, posts, x - 0.42, H / 2, z1 - 0.1, scene);
+    box(0.07, H, 0.07, posts, x + 0.42, H / 2, z1 - 0.1, scene);
+    const levels = [0.25, 1.55, 2.85, 4.15, 5.45];
+    for (const y of levels) {
+      box(0.95, 0.05, d, beam, x, y, mid, scene);
+      box(0.88, 0.03, d - 0.1, deck, x, y + 0.04, mid, scene);
+      for (let z = z0 + 0.7; z < z1 - 0.4; z += (LOW ? 2.4 : 1.5)) {
+        const c = [0xc45c26, 0x2b6cb0, 0x2f6b3a, 0x8a2b2b, 0x5a4a3a][Math.abs((x * 3 + z) | 0) % 5];
+        box(0.7, 0.85, 1.1, M(c), x, y + 0.48, z, scene);
+      }
+    }
+    const sign = textPanel(0.7, 0.22, 'BAY ' + Math.abs((x * 2) | 0), { bg: '#0b1f5c', fg: '#fff', px: 0.7 }, 128);
+    sign.position.set(x, 7.05, mid); sign.rotation.y = facing; scene.add(sign);
+    addColL(x, mid, 1.1, d);
+  }
+  const runs = [-35.6, -33.4, -30.2, -28.0, -25.6];
+  for (const x of runs) highRack(x, -56.8, -43.4, 0);
+  /* west annex of the original warehouse: fill x=-37..-14.8, z=-41.4..-30.8 */
+  function midRack(x, z0, z1) {
+    const d = z1 - z0, mid = (z0 + z1) / 2, H = 4.6;
+    const posts = M(0xec7a00), beam = M(0xf5c400), deck = M(0x6b5344);
+    box(0.06, H, 0.06, posts, x - 0.38, H / 2, z0 + 0.08, scene);
+    box(0.06, H, 0.06, posts, x + 0.38, H / 2, z0 + 0.08, scene);
+    box(0.06, H, 0.06, posts, x - 0.38, H / 2, z1 - 0.08, scene);
+    box(0.06, H, 0.06, posts, x + 0.38, H / 2, z1 - 0.08, scene);
+    for (const y of [0.2, 1.4, 2.6, 3.8]) {
+      box(0.82, 0.04, d, beam, x, y, mid, scene);
+      box(0.76, 0.03, d - 0.08, deck, x, y + 0.035, mid, scene);
+      for (let z = z0 + 0.55; z < z1 - 0.3; z += (LOW ? 2.0 : 1.25)) box(0.62, 0.7, 0.95, M(0x2b6cb0 + ((z * 13) | 0) % 0x202020), x, y + 0.4, z, scene);
+    }
+    addColL(x, mid, 0.95, d);
+  }
+  if (!LOW) {
+    midRack(-35.8, -41.2, -31.2);
+    midRack(-33.4, -41.2, -31.2);
+    midRack(-31.0, -41.2, -31.2);
+    midRack(-28.4, -41.2, -31.2);
+    midRack(-25.8, -41.2, -31.2);
+    midRack(-23.2, -41.2, -31.2);
+    midRack(-20.6, -41.2, -31.2);
+    midRack(-17.8, -41.2, -31.2);
+  } else {
+    midRack(-33.4, -41.2, -31.2);
+    midRack(-28.4, -41.2, -31.2);
+    midRack(-23.2, -41.2, -31.2);
+  }
+  /* aisle numbers + header */
+  const hdr = textPanel(6.4, 0.7, 'HIGH BAY WAREHOUSE', { bg: '#0b1f5c', fg: '#f5c400', sub: 'AISLES A–C  ·  BAYS 40–72  ·  6.8 m RACKING', subFg: '#fff', px: 0.55 }, 512);
+  hdr.position.set(cx, 7.4, zx0 + 0.2); hdr.rotation.y = 0; scene.add(hdr);
+  const portal = textPanel(4.2, 0.45, 'HIGH BAY  ▶', { bg: '#f5c400', fg: '#111', px: 0.7 }, 256);
+  portal.position.set(-29.7, 2.6, -41.85); scene.add(portal);
+  /* warehouse floodlights */
+  PANEL.whLights = [];
+  for (let x = -35; x <= -25; x += 5) for (let z = -55; z <= -44; z += 5.5) {
+    const l = new THREE.PointLight(0xfff3d0, LOW ? 0 : 0.55, 8);
+    l.position.set(x, 7.4, z); scene.add(l); PANEL.whLights.push(l);
+    box(0.35, 0.08, 0.35, M(0x222222), x, 7.85, z, scene);
+  }
+  dest('High bay warehouse', -29.7, -50);
+  area('HIGH BAY', -37.4, -58.4, -23.0, -42.15, 0xf5c400);
+})();
+
+/* ===== wall-mounted store control panel in the office ===== */
+(function buildStorePanel() {
+  const g = new THREE.Group();
+  g.position.set(4.22, 1.55, -39.1);
+  g.rotation.y = Math.PI / 2; /* face +x into the office */
+  scene.add(g);
+  PANEL.group = g;
+  box(0.72, 1.15, 0.1, M(0x2a2e33), 0, 0, -0.02, g);
+  box(0.76, 1.2, 0.04, M(0x4b5158), 0, 0, -0.07, g);
+  const title = textPanel(0.68, 0.12, 'STORE CONTROL', { bg: '#0b1f5c', fg: '#fff', sub: 'MANAGER  ·  AUTHORISED', subFg: '#f5c400', px: 0.55 }, 256);
+  title.position.set(0, 0.50, 0.04); g.add(title);
+  PANEL.statC = document.createElement('canvas'); PANEL.statC.width = 384; PANEL.statC.height = 96;
+  PANEL.statT = new THREE.CanvasTexture(PANEL.statC);
+  const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.16), new THREE.MeshBasicMaterial({ map: PANEL.statT }));
+  sm.position.set(0, 0.36, 0.035); g.add(sm);
+  function drawStat() {
+    const c = PANEL.statC, ctx = c.getContext('2d');
+    ctx.fillStyle = '#0a1220'; ctx.fillRect(0, 0, 384, 96);
+    ctx.fillStyle = '#7dffb0'; ctx.font = 'bold 22px monospace';
+    const st = PANEL.state;
+    ctx.fillText((st.openSign ? 'STORE OPEN' : 'STORE CLOSED') + '  ·  ' + (st.heat) + '°C', 12, 32);
+    ctx.fillStyle = '#cfe8ff'; ctx.font = '16px monospace';
+    ctx.fillText('Lights S:' + (st.shop ? 'ON' : 'OFF') + ' W:' + (st.wh ? 'ON' : 'OFF') + ' P:' + (st.park ? 'ON' : 'OFF') + '  Doors:' + st.doors, 12, 60);
+    ctx.fillText((st.fz ? '⚠ FREEZER ALARM' : 'Freezers OK') + '  Music:' + (st.music ? 'ON' : 'OFF'), 12, 84);
+    PANEL.statT.needsUpdate = true;
+  }
+  PANEL.drawStat = drawStat; drawStat();
+
+  const rows = [
+    ['SHOP LIGHTS', 'shop', 0x22c55e],
+    ['WHSE LIGHTS', 'wh', 0x22c55e],
+    ['CAR PARK LT', 'park', 0x22c55e],
+    ['SHUTTERS', 'shut', 0xf59e0b],
+    ['DOOR LOCK', 'doors', 0x3b82f6],
+    ['FIRE TEST', 'fire', 0xff2d2d],
+    ['TANNOY', 'tannoy', 0x8b5cf6],
+    ['MUSIC', 'music', 0x06b6d4],
+    ['ALL TILLS', 'tills', 0xf5c400],
+    ['ALL SCOs', 'scos', 0xf5c400],
+    ['HEATING/AC', 'heat', 0xfb923c],
+    ['FREEZER ALM', 'fz', 0xef4444],
+    ['BARRIER', 'bar', 0x94a3b8],
+    ['OPEN SIGN', 'sign', 0x22c55e]
+  ];
+  PANEL.btns = {};
+  rows.forEach((r, i) => {
+    const col = i % 2, row = (i / 2) | 0;
+    const x = col ? 0.16 : -0.16, y = 0.22 - row * 0.105;
+    const cap = box(0.07, 0.028, 0.05, M(r[2]), x - 0.08, y, 0.04, g);
+    const led = box(0.016, 0.01, 0.01, B(0x14532d), x - 0.08, y + 0.022, 0.055, g);
+    const lab = textPanel(0.20, 0.04, r[0], { bg: '#1a1d22', fg: '#fff', px: 0.7 }, 128);
+    lab.position.set(x + 0.06, y, 0.04); g.add(lab);
+    cap.userData.key = r[1]; cap.userData.y0 = y; cap.userData.led = led;
+    PANEL.hits.push(cap); PANEL.btns[r[1]] = cap; PANEL.leds[r[1]] = led;
+  });
+  function setLed(k, on) {
+    const l = PANEL.leds[k]; if (!l) return;
+    l.material = B(on ? 0x4ade80 : 0x14532d);
+  }
+  function allTills(on) {
+    setOpen(on);
+    if (typeof signs !== 'undefined') for (const sg of signs) {
+      try { if (sg && sg !== world && typeof setOtherTill === 'function') setOtherTill(sg, on); } catch {}
+    }
+    say(on ? '🟢 All staffed tills OPEN' : '🔴 All staffed tills CLOSED', 2200);
+  }
+  function allSCOs(on) {
+    if (typeof stations === 'undefined') return;
+    for (const st of stations) if (st.kind === 'sco') {
+      st.oos = !on;
+      try { if (typeof drawKiosk === 'function') drawKiosk(st); } catch {}
+    }
+    say(on ? '🟢 All self-checkouts OPEN' : '🔴 All self-checkouts CLOSED', 2200);
+  }
+  /* store open/closed lightbox at the main entrance */
+  const signG = new THREE.Group();
+  signG.position.set(-2.2, 4.15, 5.35);
+  scene.add(signG);
+  box(1.6, 0.55, 0.08, M(0x111111), 0, 0, 0, signG);
+  PANEL.signC = document.createElement('canvas'); PANEL.signC.width = 512; PANEL.signC.height = 160;
+  PANEL.signT = new THREE.CanvasTexture(PANEL.signC);
+  const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.46), new THREE.MeshBasicMaterial({ map: PANEL.signT }));
+  sp.position.z = 0.05; signG.add(sp);
+  function drawOpenSign() {
+    const ctx = PANEL.signC.getContext('2d');
+    const on = PANEL.state.openSign;
+    ctx.fillStyle = on ? '#14532d' : '#3f1212'; ctx.fillRect(0, 0, 512, 160);
+    ctx.fillStyle = on ? '#4ade80' : '#ff6b6b'; ctx.font = 'bold 72px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(on ? 'STORE OPEN' : 'STORE CLOSED', 256, 100);
+    PANEL.signT.needsUpdate = true;
+  }
+  PANEL.drawOpenSign = drawOpenSign; drawOpenSign();
+  /* car park floodlights */
+  PANEL.parkLights = [];
+  for (const [x, z] of [[18, 22], [8, 28], [28, 18], [-10, 20]]) {
+    const pole = box(0.12, 5.2, 0.12, M(0x333333), x, 2.6, z, scene);
+    const l = new THREE.PointLight(0xffe7b0, 0.7, 16);
+    l.position.set(x, 5.3, z); scene.add(l); PANEL.parkLights.push(l);
+    box(0.4, 0.1, 0.4, M(0x222), x, 5.25, z, scene);
+  }
+  /* shop / warehouse intensity helpers */
+  PANEL.hemi0 = hemi ? hemi.intensity : 0.7;
+  function setZoneLights(zone, on) {
+    if (zone === 'shop') {
+      PANEL.state.shop = on;
+      if (hemi) hemi.intensity = on ? PANEL.hemi0 : PANEL.hemi0 * 0.22;
+      if (world.strip) world.strip.visible = on;
+    } else if (zone === 'wh') {
+      PANEL.state.wh = on;
+      for (const l of (PANEL.whLights || [])) l.visible = on;
+    } else if (zone === 'park') {
+      PANEL.state.park = on;
+      for (const l of PANEL.parkLights) l.visible = on, l.intensity = on ? 0.7 : 0;
+    }
+    setLed(zone === 'shop' ? 'shop' : zone === 'wh' ? 'wh' : 'park', on);
+    say((on ? '💡 Lights ON – ' : '🌙 Lights OFF – ') + (zone === 'shop' ? 'shop floor' : zone === 'wh' ? 'warehouse' : 'car park'), 2000);
+    drawStat();
+  }
+  PANEL.act = function (key) {
+    const st = PANEL.state;
+    if (key === 'shop') setZoneLights('shop', !st.shop);
+    else if (key === 'wh') setZoneLights('wh', !st.wh);
+    else if (key === 'park') setZoneLights('park', !st.park);
+    else if (key === 'shut') { setShutters(!SH.target); setLed('shut', !!SH.target); say(SH.target ? '🔻 Shutters lowering' : '🔺 Shutters rising', 2000); }
+    else if (key === 'doors') {
+      const cycle = { auto: 'locked', locked: 'open', open: 'auto' };
+      X.doorMode = cycle[X.doorMode] || 'locked';
+      st.doors = X.doorMode;
+      setLed('doors', X.doorMode !== 'locked');
+      say(X.doorMode === 'locked' ? '🔒 Entrance doors LOCKED' : X.doorMode === 'open' ? '🚪 Entrance doors held OPEN' : '🚪 Entrance doors on AUTO', 2200);
+    }
+    else if (key === 'fire') { fireAlarm(); say('🚨 Fire alarm TEST – evac to the assembly point', 2600); setLed('fire', true); }
+    else if (key === 'tannoy') { tannoy(); }
+    else if (key === 'music') { setMusic(!X.music); st.music = !!X.music; setLed('music', st.music); }
+    else if (key === 'tills') { const on = !X.open; allTills(on); setLed('tills', on); }
+    else if (key === 'scos') { const anyOpen = (stations || []).some(s => s.kind === 'sco' && !s.oos); allSCOs(anyOpen ? false : true); setLed('scos', !anyOpen); }
+    else if (key === 'heat') {
+      st.heat = st.heat >= 23 ? 18 : st.heat + 1;
+      if (hemi) hemi.color.setHSL(st.heat > 21 ? 0.08 : 0.58, 0.15, 0.92);
+      say('🌡️ Heating/AC set to ' + st.heat + '°C', 2000);
+      setLed('heat', st.heat >= 20);
+    }
+    else if (key === 'fz') {
+      st.fz = !st.fz;
+      setLed('fz', !st.fz);
+      if (st.fz) { tone(980, 0.4, 'square', 0.08); say('❄️ FREEZER ALARM – check the frozen cabinets!', 2600); }
+      else { say('❄️ Freezer alarm silenced – cabinets OK', 2000); }
+    }
+    else if (key === 'bar') {
+      if (world.barrier) { world.barrier.want = !world.barrier.want; world.barrier.closeT = 12; }
+      setLed('bar', !!(world.barrier && world.barrier.want));
+      say(world.barrier && world.barrier.want ? '🚧 Car park barrier UP' : '🚧 Car park barrier DOWN', 2000);
+    }
+    else if (key === 'sign') {
+      st.openSign = !st.openSign;
+      drawOpenSign(); setLed('sign', st.openSign);
+      say(st.openSign ? '🟢 Store OPEN sign lit' : '🔴 Store CLOSED sign lit', 2000);
+    }
+    drawStat();
+  };
+  ['shop', 'wh', 'park', 'music', 'tills', 'scos', 'sign', 'heat'].forEach(k => setLed(k, true));
+  setLed('fz', true);
+  addI({ pos: V(5.0, 1.5, -39.1), r: 1.6, prio: 2, label: () => 'Store control panel 🎛️', use: () => inspectPanel() });
+})();
+
+function hitPanel(ray) {
+  if (!PANEL.hits.length) return false;
+  const hits = ray.intersectObjects(PANEL.hits, false);
+  if (!hits.length) return false;
+  if (!CAMZ.on || CAMZ.kind !== 'panel') { inspectPanel(); return true; }
+  const m = hits[0].object;
+  pressMesh(m);
+  if (PANEL.act) PANEL.act(m.userData.key);
+  return true;
+}
+
+/* pointer: first tap zooms, later taps operate 3D controls */
+canvas.addEventListener('pointerdown', e => {
+  if (!S.started || S.paused || S.modal) return;
+  setNDC(e);
+  if (CAMZ.on && !CAMZ.leaving) {
+    if (CAMZ.kind === 'lane' && world.tillScreen) {
+      const h = ray.intersectObject(world.tillScreen, false);
+      if (h.length && h[0].uv) { tillUITap(h[0].uv); e.stopImmediatePropagation(); e.preventDefault(); return; }
+    }
+    if (CAMZ.kind === 'kb') {
+      if (kbHit(ray)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+    }
+    if (hitTillBtns(ray)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if (hitPanel(ray)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+    return;
+  }
+  /* not zoomed: tapping a 3D control dollies in */
+  if (S.mode !== 'walk') {
+    if (world.tillScreen && ray.intersectObject(world.tillScreen, false).length) { inspectLane(); e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if (KB.group && ray.intersectObjects(KB.keys.concat([KB.base, KB.lock, KB.keyMesh]), true).length) { inspectKb(); e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if (hitTillBtns(ray)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+  } else if (hitPanel(ray)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+}, { capture: true });
+
+const bo = document.getElementById('bZoomOut');
+if (bo) bo.onclick = ev => { ev.preventDefault(); zoomOut3D(); };
+{
+  const bm = document.getElementById('bMore');
+  if (bm) {
+    const _c = bm.onclick;
+    bm.onclick = ev => {
+      if (CAMZ.on) { ev.preventDefault(); ev.stopImmediatePropagation(); zoomOut3D(); return; }
+      if (typeof _c === 'function') _c.call(bm, ev);
+    };
+  }
+}
+
+{
+  const _uw = updateWalk;
+  updateWalk = function (dt) {
+    if (CAMZ.on || CAMZ.leaving) { updateCamZoom(dt); return; }
+    _uw(dt);
+  };
+  const _um = updateMore;
+  updateMore = function (dt) {
+    _um(dt);
+    if ((CAMZ.on || CAMZ.leaving) && S.mode !== 'walk') updateCamZoom(dt);
+    if (PANEL.state && PANEL.state.fz) {
+      PANEL._fzT = (PANEL._fzT || 0) + dt;
+      if (PANEL._fzT > 1.2) { PANEL._fzT = 0; tone(980, 0.15, 'square', 0.06); }
+    }
+  };
+}
+
+Object.assign(window.__game, {
+  inspectLane, inspectKb, inspectPanel, zoomOut3D, CAMZ, PANEL, TILLBTNS, hitTillBtns, hitPanel,
+  fireAlarm, resetAlarm, VERSION
+});
+
