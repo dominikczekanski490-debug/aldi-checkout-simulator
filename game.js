@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.9.1 · ranks, chat, trolley race, locker, achievements · 28 Nov 2026';
+const VERSION = 'v7.9.2 · readable till button zoom · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -11773,6 +11773,16 @@ inspectBtnCluster = function (objs, cid, normal, up) {
   const u = up || new THREE.Vector3(0, 0, -1);
   const f = frameInspect(list, n, u, 0.90);
   if (!f) return;
+  /* sit the button rows near the top of the safe area so the till screen is not in frame */
+  if (f.up && f.dist) {
+    const canvH = (typeof canvas !== 'undefined' && canvas.clientHeight) || 844;
+    const vFov = ((f.fov || 40) * Math.PI) / 180;
+    const safeH = Math.max(200, canvH - 72 - 8);
+    const visH = 2 * f.dist * Math.tan(vFov / 2) * (safeH / canvH);
+    const lift = Math.max(0, (visH - (f.H || 0.3)) / 2 - 0.05);
+    f.look.addScaledVector(f.up, -lift);
+    f.pos.addScaledVector(f.up, -lift);
+  }
   CAMZ.cluster = cid || 'till-desk';
   inspect3D('btns', f.pos, f.look, f.fov, f.up || u);
   say('🎛️ All till buttons – tap one, or Back to zoom out', 1800);
@@ -11951,3 +11961,213 @@ tillDeskCluster = function (m) {
     }
   });
 })();
+
+/* ===== v7.9.2 — angled till console + readable face-on button zoom ===== */
+
+(function mountAngledTillConsoles() {
+  const recs = (TILLBTNS && TILLBTNS.recs) || [];
+  const tmp = new THREE.Vector3();
+  const ROW6_FAR = ['LANE', 'HELP', 'BELT', 'DRAWER', 'TARE', 'FEED'];
+  const ROW6_NEAR = ['OPEN', 'CLEAN', 'PRICE', 'STAFF', 'REPRINT', 'PICKUP'];
+  const ROW5 = ['WEIGH', 'BAG', 'CLOSED', 'ESTOP', 'TALK'];
+  const TILT = 1.05; /* panel faces the cashier (~60°) */
+
+  function worldPos(o, t) {
+    t = t || tmp;
+    o.updateMatrixWorld(true);
+    o.getWorldPosition(t);
+    return t;
+  }
+  function isTermCap(b) {
+    if (b.userData && b.userData.cid === 'radio') return true;
+    if (typeof termGroup !== 'undefined' && termGroup && (b.parent === termGroup || (termGroup.getObjectById && termGroup.getObjectById(b.id)))) return true;
+    let p = b.parent;
+    while (p) {
+      if (typeof termGroup !== 'undefined' && p === termGroup) return true;
+      p = p.parent;
+    }
+    return false;
+  }
+  function findLabel(cap, rec) {
+    const wp = worldPos(cap, new THREE.Vector3());
+    let best = null, bestD = 0.09;
+    const roots = [];
+    if (cap.parent) roots.push(cap.parent);
+    if (rec.group && rec.group !== cap.parent) roots.push(rec.group);
+    if (roots.indexOf(scene) < 0) roots.push(scene);
+    for (const root of roots) {
+      for (const ch of root.children) {
+        if (!ch.isMesh || ch === cap || !ch.geometry) continue;
+        const w = ch.geometry.parameters && ch.geometry.parameters.width;
+        const h = ch.geometry.parameters && ch.geometry.parameters.height;
+        if (!(w && h && w <= 0.2 && h <= 0.08)) continue;
+        const q = worldPos(ch, new THREE.Vector3());
+        const d = q.distanceTo(wp);
+        if (d < bestD) { bestD = d; best = ch; }
+      }
+    }
+    return best;
+  }
+
+  for (const rec of recs) {
+    if (!rec.group) continue;
+    const caps = [];
+    for (const b of (TILLBTNS.hits || [])) {
+      if (!b || isTermCap(b)) continue;
+      const p = worldPos(b, new THREE.Vector3());
+      if (Math.abs(p.y - (DESK_Y + 0.033)) > 0.09) continue;
+      if (Math.abs(p.x - rec.x) > 0.7) continue;
+      if (Math.abs(p.z - rec.z) > 0.55) continue;
+      caps.push(b);
+    }
+    if (!caps.length) continue;
+
+    /* rows, far (more -Z) first */
+    const rows = [];
+    const used = new Set();
+    const zs = caps.map(c => worldPos(c, new THREE.Vector3()).z).sort((a, b) => a - b);
+    for (const cap of caps) {
+      if (used.has(cap)) continue;
+      const z0 = worldPos(cap, new THREE.Vector3()).z;
+      const row = caps.filter(c => !used.has(c) && Math.abs(worldPos(c, new THREE.Vector3()).z - z0) < 0.05);
+      row.sort((a, b) => worldPos(a, new THREE.Vector3()).x - worldPos(b, new THREE.Vector3()).x);
+      row.forEach(c => used.add(c));
+      rows.push(row);
+    }
+    rows.sort((a, b) => worldPos(a[0], new THREE.Vector3()).z - worldPos(b[0], new THREE.Vector3()).z);
+
+    let zMin = Infinity, zMax = -Infinity, xMin = Infinity, xMax = -Infinity;
+    for (const c of caps) {
+      const p = worldPos(c, new THREE.Vector3());
+      if (p.z < zMin) zMin = p.z; if (p.z > zMax) zMax = p.z;
+      if (p.x < xMin) xMin = p.x; if (p.x > xMax) xMax = p.x;
+    }
+    const zMid = (zMin + zMax) / 2 - rec.z;
+    const xMid = (xMin + xMax) / 2 - rec.x;
+
+    const cons = new THREE.Group();
+    cons.name = 'tillConsole';
+    cons.position.set(xMid, DESK_Y + 0.028, zMid);
+    rec.group.add(cons);
+    rec.console = cons;
+
+    const nRows = rows.length;
+    const rowPitch = 0.155;
+    const z0 = -((nRows - 1) * rowPitch) / 2;
+    const xPitch = 0.122;
+
+    rows.forEach((row, ri) => {
+      const names = row.length === 5 ? ROW5
+        : (ri === 0 ? ROW6_FAR : ROW6_NEAR);
+      const x0 = -((row.length - 1) * xPitch) / 2;
+      const lz = z0 + ri * rowPitch;
+      row.forEach((cap, i) => {
+        const oldLab = findLabel(cap, rec);
+        if (oldLab && oldLab.parent) oldLab.parent.remove(oldLab);
+        rec.group.attach ? cons.attach(cap) : cons.add(cap);
+        cap.position.set(x0 + i * xPitch, 0.016, lz);
+        cap.rotation.set(0, 0, 0);
+        cap.scale.set(1.35, 1.15, 1.2);
+        cap.userData.y0 = cap.position.y;
+        cap.userData.isTillDesk = true;
+
+        const text = names[i] || ('BTN');
+        cap.userData.label = text;
+        const lab = textPanel(0.114, 0.048, text, { bg: '#111111', fg: '#ffffff', font: 'bold', px: 0.8 }, 384);
+        lab.rotation.x = -Math.PI / 2;
+        lab.position.set(x0 + i * xPitch, 0.030, lz);
+        if (lab.material) lab.material.side = THREE.DoubleSide;
+        lab.userData.isBtnLabel = true;
+        cons.add(lab);
+      });
+    });
+
+    const plateW = Math.max(0.62, (Math.max(...rows.map(r => r.length)) - 1) * xPitch + 0.18);
+    const plateD = Math.max(0.28, (nRows - 1) * rowPitch + 0.14);
+    const plate = box(plateW, 0.016, plateD, M(0x1a1d22), 0, 0.0, 0, cons);
+    plate.userData.consolePlate = true;
+
+    cons.rotation.x = TILT; /* normal tips toward the cashier at +Z */
+    cons.updateMatrixWorld(true);
+  }
+})();
+
+function consoleOf(m) {
+  let p = m;
+  while (p) {
+    if (p.name === 'tillConsole') return p;
+    p = p.parent;
+  }
+  const recs = (TILLBTNS && TILLBTNS.recs) || [];
+  for (const r of recs) {
+    if (!r.console) continue;
+    let ok = false;
+    r.console.traverse(c => { if (c === m) ok = true; });
+    if (ok) return r.console;
+  }
+  return null;
+}
+
+tillDeskCluster = function (m) {
+  const cons = consoleOf(m);
+  const list = [];
+  if (cons) {
+    cons.traverse(c => {
+      if (!c.isMesh) return;
+      if (c.userData && c.userData.consolePlate) return;
+      if ((c.userData && (c.userData.isTillDesk || c.userData.isBtnLabel || c.userData.act)) ||
+          (TILLBTNS.hits && TILLBTNS.hits.indexOf(c) >= 0)) list.push(c);
+    });
+    if (list.length) return list;
+  }
+  /* fallback: same-height desk caps + their labels only */
+  const wp = new THREE.Vector3(); m.updateMatrixWorld(true); m.getWorldPosition(wp);
+  const caps = [], seen = new Set();
+  function add(o) { if (!o || seen.has(o)) return; seen.add(o); caps.push(o); }
+  for (const b of (TILLBTNS.hits || [])) {
+    const p = new THREE.Vector3(); b.updateMatrixWorld(true); b.getWorldPosition(p);
+    if (Math.abs(p.y - wp.y) < 0.10 && p.distanceTo(wp) < 0.75) {
+      add(b);
+      if (b.parent) b.parent.children.forEach(ch => {
+        if (ch !== b && ch.isMesh && ch.userData && ch.userData.isBtnLabel) add(ch);
+      });
+    }
+  }
+  return caps.length ? caps : [m];
+};
+
+inspectBtnCluster = function (objs, cid, normal, up) {
+  const seed = Array.isArray(objs) ? objs[0] : objs;
+  const cons = seed && consoleOf(seed);
+  const list = (seed && tillDeskCluster(seed)) || (Array.isArray(objs) ? objs.filter(Boolean) : [objs]);
+  const n = new THREE.Vector3(0, 1, 0);
+  const u = new THREE.Vector3(0, 0, -1);
+  if (cons) {
+    cons.updateMatrixWorld(true);
+    n.set(0, 1, 0).transformDirection(cons.matrixWorld).normalize();
+    u.set(0, 0, -1).transformDirection(cons.matrixWorld).normalize();
+  } else if (normal) n.copy(normal).normalize();
+  if (up && !cons) u.copy(up).normalize();
+  const f = frameInspect(list, n, u, 0.90);
+  if (!f) return;
+  /* sit the button rows near the top of the safe area so the till screen is not in frame */
+  if (f.up && f.dist) {
+    const canvH = (typeof canvas !== 'undefined' && canvas.clientHeight) || 844;
+    const vFov = ((f.fov || 40) * Math.PI) / 180;
+    const safeH = Math.max(200, canvH - 72 - 8);
+    const visH = 2 * f.dist * Math.tan(vFov / 2) * (safeH / canvH);
+    const lift = Math.max(0, (visH - (f.H || 0.3)) / 2 - 0.05);
+    f.look.addScaledVector(f.up, -lift);
+    f.pos.addScaledVector(f.up, -lift);
+  }
+  CAMZ.cluster = cid || 'till-desk';
+  inspect3D('btns', f.pos, f.look, f.fov, f.up || u);
+  say('🎛️ Till buttons – tap one, or Back to zoom out', 1800);
+  CAMZ.last = f;
+};
+
+try {
+  if (typeof window !== 'undefined' && window.__game) {
+    Object.assign(window.__game, { inspectBtnCluster, tillDeskCluster, VERSION });
+  }
+} catch (e) {}
