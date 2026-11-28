@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.2 · halloween, storm, opening, celebrity, specialbuys · 28 Nov 2026';
+const VERSION = 'v8.3 · jobs, owner mode, phone, giant, staff games · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -13313,3 +13313,217 @@ updateMore = function (dt) {
 };
 
 Object.assign(window.__game, { EV82, startHalloween, startStorm, startOpening, startCeleb, startSpecials, ev82Clear });
+
+/* v8.3 — jobs & progress: mystery shopper, guard duty, EOTM wall, staff games, giant/tiny, boss phone, owner mode */
+const JOB83 = { scale: 1, owner: !!(typeof LS === 'function' && (LS('prog') || {}).owner83), guard: false, cams: {}, guardWalk: false, inbox: [], unread: 0, lastMys: 0, eotm: 'DOMINIK', wallTex: null };
+
+(function seedInbox() {
+  JOB83.inbox.push(
+    { from: 'Pat Quinn', t: '08:12', txt: 'Morning! Can you check the self-checkouts for me please? 😊' },
+    { from: 'Pat Quinn', t: '10:40', txt: 'A mystery shopper may pop in later – just be your usual lovely self.' },
+    { from: 'Pat Quinn', t: '12:05', txt: 'Don’t forget a fresh batch in the bakery oven if you get a minute.' }
+  );
+  JOB83.unread = 1;
+})();
+
+function setScale83(s) {
+  JOB83.scale = s;
+  say(s > 1.2 ? '🦒 Giant mode! The aisles look tiny from up here.' : s < 0.8 ? '🐭 Tiny mode! Everything looks huge.' : '👤 Back to normal size.');
+  tone(s > 1 ? 220 : s < 1 ? 880 : 440, 0.12, 'sine', 0.07);
+}
+
+function buildEotmWall() {
+  const t = canvasTex(512, 640, (c, w, h) => {
+    c.fillStyle = '#3e2723'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#ffd400'; c.fillRect(14, 14, w - 28, h - 28);
+    c.fillStyle = '#fff8e7'; c.fillRect(28, 28, w - 56, h - 56);
+    c.fillStyle = '#00005f'; c.font = 'bold 36px Arial'; c.textAlign = 'center';
+    c.fillText('EMPLOYEE OF', w / 2, 80); c.fillText('THE MONTH', w / 2, 122);
+    c.fillStyle = '#c8b48a'; c.fillRect(w / 2 - 90, 150, 180, 220);
+    c.fillStyle = '#f3d6b5'; c.beginPath(); c.arc(w / 2, 230, 44, 0, 7); c.fill();
+    c.fillStyle = '#00005f'; c.fillRect(w / 2 - 50, 275, 100, 80);
+    c.fillStyle = '#c8102e'; c.font = 'bold 32px Arial'; c.fillText(JOB83.eotm, w / 2, 420);
+    c.fillStyle = '#333'; c.font = '22px Arial'; c.fillText('Star of the store!', w / 2, 460);
+    c.fillStyle = '#00005f'; c.font = '18px Arial'; c.fillText('Tap to put your name up', w / 2, 530);
+  });
+  JOB83.wallTex = t;
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.32), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
+  p.position.set(4.13, 1.62, -32.05); p.rotation.y = Math.PI / 2; scene.add(p); JOB83.wall = p;
+  addI({ pos: V(4.6, 1.5, -32.05), r: 1.4, label: () => '⭐ Employee of the month wall', use: () => {
+    JOB83.eotm = 'DOMINIK';
+    const c = t.userData.g, w = t.userData.canvas.width, h = t.userData.canvas.height;
+    if (c) { c.fillStyle = '#fff8e7'; c.fillRect(40, 390, w - 80, 50); c.fillStyle = '#c8102e'; c.font = 'bold 32px Arial'; c.textAlign = 'center'; c.fillText(JOB83.eotm, w / 2, 420); t.needsUpdate = true; }
+    say('⭐ You’re Employee of the Month! Your photo is on the staff-room wall.', 3200); addCoins(2); tone(880, 0.1, 'sine', 0.07);
+  } });
+}
+
+function openPhone83() {
+  JOB83.unread = 0; refreshPhone83();
+  const rows = JOB83.inbox.map(m => `<div class="phMsg"><b>${m.from}</b> <small>${m.t}</small><br>${m.txt}</div>`).join('');
+  showInfo('📱 Texts from your boss', `<p>Pat Quinn, area manager, keeps in touch on your work phone.</p><div class="phThread">${rows}</div><p class="fine">New messages pop up as you work.</p>`);
+}
+function pushText83(txt, silent) {
+  const h = typeof fmtTime === 'function' ? fmtTime(X.tod || 13) : '15:00';
+  JOB83.inbox.push({ from: 'Pat Quinn', t: h, txt }); JOB83.unread++;
+  refreshPhone83();
+  if (!silent) say('📱 New text from Pat Quinn, your boss.', 2400);
+}
+function ensurePhoneBtn() {
+  if ($('#bPhone')) return $('#bPhone');
+  const b = document.createElement('button'); b.id = 'bPhone'; b.type = 'button'; b.title = 'Work phone';
+  b.innerHTML = '📱<span class="n" hidden></span>';
+  b.onclick = () => { ac(); openPhone83(); };
+  document.body.appendChild(b);
+  if (!$('#css83')) {
+    const s = document.createElement('style'); s.id = 'css83';
+    s.textContent = `#bPhone{position:fixed;right:12px;bottom:210px;z-index:35;width:48px;height:48px;border:0;border-radius:50%;background:#00005f;color:#fff;font-size:22px;box-shadow:0 2px 8px #0006}
+      #bPhone .n{position:absolute;top:-4px;right:-4px;background:#c8102e;color:#fff;border-radius:10px;min-width:18px;padding:0 5px;font:bold 11px Arial}
+      .phThread{max-height:240px;overflow:auto;text-align:left}
+      .phMsg{background:#eef2ff;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px}
+      .phMsg small{color:#666;margin-left:6px}`;
+    document.head.appendChild(s);
+  }
+  return b;
+}
+function refreshPhone83() {
+  const b = ensurePhoneBtn(), n = b.querySelector('.n');
+  if (n) { n.hidden = !JOB83.unread; n.textContent = JOB83.unread || ''; }
+}
+
+function startMystery() {
+  if (JOB83.mys && JOB83.mys.parent) scene.remove(JOB83.mys);
+  const p = buildPerson(); p.position.set(-2, 0, -12); scene.add(p); JOB83.mys = p; JOB83.mysT = 18;
+  say('🕵️ A mystery shopper is in the store… be helpful and keep things tidy!', 3200);
+  announce('Just a normal shopping day – please look after every customer.', 3000);
+}
+function finishMystery() {
+  if (!JOB83.mys) return;
+  scene.remove(JOB83.mys); JOB83.mys = null;
+  const stars = (world.lightsOn !== false && !X.closed && !PWR.on) ? 5 : 4;
+  JOB83.lastMys = stars;
+  const comment = stars >= 5 ? 'Friendly staff, tidy aisles and a lovely welcome. Gold star!' : 'Nice staff – just a few bits to tidy and the store will shine.';
+  showInfo('🕵️ Mystery shopper report', `<p>Alex Hart, mystery shopper, has left a rating.</p><p style="font-size:28px">${'⭐'.repeat(stars)}${'☆'.repeat(5 - stars)}</p><p>${comment}</p>`);
+  addCoins(3 + stars); pushText83(`The mystery shopper gave us ${stars} stars. Proud of you! – Pat`);
+}
+
+function startGuard() {
+  JOB83.guard = true; JOB83.cams = {}; JOB83.guardWalk = false; JOB83.parkOk = false; JOB83.shopOk = false;
+  say('🛡 Security shift started. Check 3 CCTV cameras in the office, then walk the shop and the car park.', 4000);
+}
+function maybeEndGuard() {
+  if (!JOB83.guard || !JOB83.guardWalk || !JOB83.parkOk || !JOB83.shopOk) return;
+  JOB83.guard = false;
+  showInfo('🛡 Shift complete', '<p>All cameras checked and the store is quiet. Well done, officer!</p>');
+  addCoins(5); pushText83('Thanks for covering a security shift today. The CCTV log looks great. – Pat');
+}
+
+function setOwner83(on) {
+  JOB83.owner = !!on;
+  try { const p = LS('prog') || {}; p.owner83 = JOB83.owner; SS('prog', p); } catch (e) {}
+  if (JOB83.owner) {
+    if ((X.rank || 0) < 4) { X.rank = 4; X.xp = Math.max(X.xp || 0, 750); if (typeof refreshRankHUD === 'function') refreshRankHUD(); }
+    say('🏬 You’re the store owner now! Spend takings on upgrades, read texts from Pat, and check the office PC.', 4000);
+    pushText83('Congratulations – this store is yours to run. I’m only a text away if you need me. – Pat');
+  } else say('You’re back on the shop floor as a colleague.');
+}
+
+function openMugGame() {
+  let n = 0;
+  showInfo('☕ Mug stack', `<p>Tap <b>Stack</b> to add a mug. Get 5 in a tower without rushing!</p><div id="mugTower" style="font-size:32px;min-height:40px"></div><button id="mugGo" class="big">Stack</button><p id="mugMsg"></p>`);
+  setTimeout(() => {
+    const b = $('#mugGo'); if (!b) return;
+    let last = 0;
+    b.onclick = () => {
+      const t = now();
+      if (t - last < 280 && n > 0) { $('#mugMsg').textContent = 'Whoops – the tower wobbled! Try a steadier rhythm.'; n = 0; $('#mugTower').textContent = ''; tone(200, 0.1, 'square', 0.05); last = t; return; }
+      last = t; n++; $('#mugTower').textContent = '☕'.repeat(n);
+      tone(600 + n * 80, 0.06, 'sine', 0.06);
+      if (n >= 5) { $('#mugMsg').textContent = 'Perfect tower! +2 🪙'; addCoins(2); b.disabled = true; }
+    };
+  }, 30);
+}
+function openQuiz83() {
+  const Q = [
+    ['What bus goes into town?', ['Route 7', 'Route 99', 'The night bus'], 0],
+    ['Specialbuys signs are…', ['Yellow and blue', 'All green', 'Pink and gold'], 0],
+    ['Who is the Starlight Saturday visitor?', ['Pippa Bright', 'Captain Toast', 'Mr Monday'], 0]
+  ];
+  let i = 0, score = 0;
+  const ask = () => {
+    const [q, opts, a] = Q[i];
+    showInfo('🎮 Tea-break quiz', `<p><b>${q}</b></p><div class="drinkGrid">${opts.map((o, k) => `<button data-q="${k}">${o}</button>`).join('')}</div>`);
+    setTimeout(() => {
+      $('#infoB').querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+        if (+b.dataset.q === a) { score++; say('Correct! ✔'); tone(880, 0.08, 'sine', 0.07); } else { say('Not quite – the answer was ' + opts[a]); tone(200, 0.08, 'square', 0.05); }
+        i++; if (i < Q.length) ask(); else { closeModal(); S.paused = false; showInfo('🎮 Quiz done', `<p>You scored <b>${score}/${Q.length}</b>!</p>`); addCoins(score); }
+      });
+    }, 30);
+  };
+  ask();
+}
+
+buildEotmWall();
+ensurePhoneBtn(); refreshPhone83();
+addI({ pos: V(7.8, 1.0, -33.6), r: 1.5, label: () => '🎮 Staff-room mini games', use: () => {
+  showInfo('🎮 Tea-break games', '<p>Have a quick break in the staff room.</p><div class="drinkGrid"><button id="gMug">☕ Mug stack</button><button id="gQuiz">❓ Store quiz</button></div>');
+  setTimeout(() => { const a = $('#gMug'), b = $('#gQuiz'); if (a) a.onclick = () => openMugGame(); if (b) b.onclick = () => openQuiz83(); }, 30);
+} });
+dest('Staff room ☕', 7.8, -33.2, 0, 0, 'Back of house');
+
+const _setCCTV83 = setCCTV;
+setCCTV = function (i) {
+  _setCCTV83(i);
+  if (JOB83.guard) {
+    JOB83.cams[i] = 1; const n = Object.keys(JOB83.cams).length;
+    if (n >= 3 && !JOB83.guardWalk) { JOB83.guardWalk = true; say('🛡 Three cameras checked – now walk the shop floor and the car park.', 3200); }
+    else if (n < 3) say(`🛡 Camera logged (${n}/3)`, 1800);
+  }
+};
+
+const _uw83 = updateWalk;
+updateWalk = function (dt) {
+  _uw83(dt);
+  if (S.mode === 'walk' && JOB83.scale !== 1 && !(typeof CAR === 'object' && CAR.in)) {
+    camera.position.y = 1.62 * JOB83.scale + (camera.position.y - 1.62);
+  }
+};
+
+const _um83 = updateMore;
+updateMore = function (dt) {
+  _um83(dt);
+  if (JOB83.mys) {
+    JOB83.mysT -= dt;
+    const m = JOB83.mys, tx = Math.sin(now() / 1800) * 6, tz = -12 + Math.cos(now() / 2200) * 4;
+    const dx = tx - m.position.x, dz = tz - m.position.z, d = Math.hypot(dx, dz);
+    if (d > 0.05) { m.position.x += dx / d * dt * 1.4; m.position.z += dz / d * dt * 1.4; m.rotation.y = Math.atan2(dx, dz); animLimbs(m, true); }
+    if (JOB83.mysT <= 0) finishMystery();
+  }
+  if (JOB83.guard && JOB83.guardWalk) {
+    if (player.pos.z > 8) JOB83.parkOk = true;
+    if (player.pos.z < 2 && player.pos.z > -20 && Math.abs(player.pos.x) < 20) JOB83.shopOk = true;
+    maybeEndGuard();
+  }
+};
+
+const _xcr83 = extraCtrlRows;
+extraCtrlRows = function (row) {
+  return _xcr83(row) +
+    row('🕵️ Mystery shopper', `<button data-c="j83_mys">START</button>`) +
+    row('🛡 Security shift', `<button data-c="j83_guard">START</button>`) +
+    row('🦒 Size', `<button data-c="j83_giant">GIANT</button> <button data-c="j83_tiny">TINY</button> <button data-c="j83_norm">NORMAL</button>`) +
+    row('🏬 Run your own Aldi', `<button data-c="j83_own">${JOB83.owner ? 'YOU OWN IT' : 'BECOME OWNER'}</button>`) +
+    row('📱 Work phone', `<button data-c="j83_ph">OPEN</button>`);
+};
+$('#tabCtrl').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !b.dataset.c || !b.dataset.c.startsWith('j83_')) return;
+  const c = b.dataset.c; closeModal(); S.paused = false;
+  if (c === 'j83_mys') startMystery();
+  else if (c === 'j83_guard') startGuard();
+  else if (c === 'j83_giant') setScale83(2.4);
+  else if (c === 'j83_tiny') setScale83(0.42);
+  else if (c === 'j83_norm') setScale83(1);
+  else if (c === 'j83_own') setOwner83(!JOB83.owner);
+  else if (c === 'j83_ph') openPhone83();
+});
+
+Object.assign(window.__game, { JOB83, setScale83, startMystery, startGuard, setOwner83, openPhone83, openMugGame, openQuiz83, pushText83 });
