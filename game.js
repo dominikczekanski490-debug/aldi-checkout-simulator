@@ -1840,7 +1840,7 @@ function collide(p, r = 0.3) {
       }
     }
   }
-  p.x = clamp(p.x, -205, 70); p.z = clamp(p.z, -66, 82);
+  p.x = clamp(p.x, -205, 205); p.z = clamp(p.z, -66, 100);
 }
 function updateWalk(dt) {
   const k = player.keys;
@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.7.2 · tighter 3D zoom, keypad fills the screen · 28 Nov 2026';
+const VERSION = 'v7.8 · fireworks night, town, second Aldi, sales floor restyle · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -4642,7 +4642,7 @@ updateWalk = function (dt) {
     const n = Math.max(1, Math.ceil(dist * mv.length() / 0.08));    // sub-steps: never tunnel through walls/shelves
     for (let i = 0; i < n; i++) {
       player.pos.addScaledVector(mv, dist / n);
-      if (X.free && FREE.noclip) { player.pos.x = clamp(player.pos.x, -205, 70); player.pos.z = clamp(player.pos.z, -66, 82); } else collide(player.pos);
+      if (X.free && FREE.noclip) { player.pos.x = clamp(player.pos.x, -205, 205); player.pos.z = clamp(player.pos.z, -66, 100); } else collide(player.pos);
     }
     if ((inv.carry === 'trolley' || inv.carry === 'pallettruck') && typeof probeFront === 'function') probeFront();
     RUN.stepT -= dt * (running ? 1.75 : 1) * Math.max(0.5, mag);
@@ -5904,7 +5904,7 @@ function buildMegaOutside() {
 }
 
 // ---------- map: minimap with "you are here", full map, fast travel ----------
-const MAP = { x0: -205, x1: 70, z0: -66, z1: 82, s: 3, cv: null };
+const MAP = { x0: -205, x1: 205, z0: -66, z1: 100, s: 3, cv: null };
 function buildMapCanvas() {
   const s = MAP.s, W = (MAP.x1 - MAP.x0) * s, H = (MAP.z1 - MAP.z0) * s, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const X_ = x => (x - MAP.x0) * s, Z_ = z => (z - MAP.z0) * s;
@@ -9388,3 +9388,619 @@ Object.assign(window.__game, { inspectLane, inspectKb, inspectPanel, inspectSco,
     updateCamZoom, zoomOut3D, hideInspectHUD, measureFill: window.measureFill, VERSION, CAMZ
   });
 })();
+
+/* ===== v7.8 — Aldi sales-floor restyle, fireworks night, town, second store ===== */
+const NAVY = 0x00005f, ORANGE = 0xf39200, YELLOW = 0xffd400, ALDI_RED = 0xc8102e, LTBLUE = 0x2ab4ea;
+const CHARC = 0x3a3e44;
+
+/* ---- restyle main sales floor to match a UK Aldi look ---- */
+(function restyleAldiLook() {
+  /* glossy light-grey terrazzo floor overlay */
+  const terr = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#d4d7db'; g.fillRect(0, 0, w, h);
+    const cols = ['#c9ccd1', '#dfe2e6', '#bcbfc4', '#e8eaed', '#b7babf'];
+    for (let i = 0; i < 1800; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect((Math.random() * w) | 0, (Math.random() * h) | 0, 1 + (Math.random() * 2) | 0, 1 + (Math.random() * 2) | 0); }
+    g.strokeStyle = 'rgba(180,184,190,.35)'; g.lineWidth = 2; for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(Math.random() * w, 0); g.lineTo(Math.random() * w, h); g.stroke(); }
+  });
+  terr.wrapS = terr.wrapT = THREE.RepeatWrapping; terr.repeat.set(28, 18);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(76, 47), new THREE.MeshPhongMaterial({ map: terr, shininess: 70, specular: 0x888888, color: 0xe8eaed }));
+  fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.012, -18.5); fl.receiveShadow = !LOW; scene.add(fl);
+
+  /* charcoal gondola frames already in the scene */
+  const oldFrame = 0x7a8087;
+  scene.traverse(o => {
+    if (!o.isMesh || !o.material || o.material.map) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!m.color) continue;
+      const hex = m.color.getHex();
+      if (hex === oldFrame || hex === 0x7a8087) m.color.setHex(CHARC);
+      /* packing desks / light till bodies → dark grey */
+      if (hex === 0xb9bfc6 || hex === 0xb0b6bc || hex === 0x9aa1a8) m.color.setHex(0x2a2e33);
+    }
+  });
+
+  /* cardboard trays on the main gondolas (products sit in trays, not loose) */
+  const trayGeo = new THREE.BoxGeometry(0.62, 0.07, 0.28);
+  const trayCols = [0xc45c26, 0xa85a2b, 0xd06a2a, 0x8b4a22, 0xe07a30];
+  const trayMats = trayCols.map(c => new THREE.MeshLambertMaterial({ color: c }));
+  const trayI = trayMats.map(m => new THREE.InstancedMesh(trayGeo, m, LOW ? 80 : 260));
+  const dummy = new THREE.Object3D();
+  const counts = [0, 0, 0, 0, 0];
+  const aislesX = [-8, -4, 0, 4, 8];
+  const levels = LOW ? [0.14, 0.74, 1.34] : [0.12, 0.50, 0.88, 1.26, 1.64];
+  for (const x of aislesX) for (const side of [-1, 1]) for (const y of levels) {
+    for (let z = -25.4; z < -8.4; z += LOW ? 1.35 : 0.95) {
+      const k = Math.abs((x * 3 + z * 5 + y * 7) | 0) % 5;
+      if (counts[k] >= trayI[k].count) continue;
+      dummy.position.set(x + side * 0.42, y + 0.04, z);
+      dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+      trayI[k].setMatrixAt(counts[k]++, dummy.matrix);
+    }
+  }
+  for (let i = 0; i < 5; i++) { trayI[i].count = counts[i]; trayI[i].instanceMatrix.needsUpdate = true; if (counts[i]) scene.add(trayI[i]); }
+
+  /* yellow shelf-edge strips already exist; add a brighter front lip on each gondola run */
+  const lipGeo = new THREE.BoxGeometry(0.04, 0.03, 17.6);
+  const lipM = new THREE.MeshBasicMaterial({ color: YELLOW });
+  const lip = new THREE.InstancedMesh(lipGeo, lipM, aislesX.length * 2 * levels.length);
+  let li = 0;
+  for (const x of aislesX) for (const side of [-1, 1]) for (const y of levels) {
+    dummy.position.set(x + side * 0.54, y - 0.02, -17);
+    dummy.updateMatrix(); lip.setMatrixAt(li++, dummy.matrix);
+  }
+  lip.count = li; scene.add(lip);
+
+  /* charcoal header fascia around the shop perimeter */
+  const fasH = 0.7, fasY = CEIL - 0.45;
+  const fasM = new THREE.MeshLambertMaterial({ color: 0x2b2e33 });
+  const navyM = new THREE.MeshLambertMaterial({ color: NAVY });
+  function fascia(w, d, x, z) {
+    box(w, fasH, d, fasM, x, fasY, z, scene);
+    box(w, 0.08, d, navyM, x, fasY - fasH / 2 + 0.02, z, scene);
+    box(w, 0.05, d, new THREE.MeshBasicMaterial({ color: ORANGE }), x, fasY - fasH / 2 + 0.08, z, scene);
+  }
+  fascia(76, 0.12, 0, STORE.z1 - 0.15);
+  fascia(76, 0.12, 0, SHOP_Z0 + 0.12);
+  fascia(0.12, 28, STORE.x0 + 0.2, -18);
+  fascia(0.12, 28, STORE.x1 - 0.2, -18);
+
+  /* white ceiling grid bars + long LED strips + CCTV domes */
+  const barGeo = new THREE.BoxGeometry(76, 0.04, 0.06);
+  const barM = new THREE.MeshBasicMaterial({ color: 0xf4f5f7 });
+  const bars = new THREE.InstancedMesh(barGeo, barM, 14);
+  for (let i = 0; i < 14; i++) { dummy.position.set(0, CEIL - 0.06, -4 - i * 2.4); dummy.updateMatrix(); bars.setMatrixAt(i, dummy.matrix); }
+  scene.add(bars);
+  const bar2Geo = new THREE.BoxGeometry(0.06, 0.04, 36);
+  const bars2 = new THREE.InstancedMesh(bar2Geo, barM, 16);
+  for (let i = 0; i < 16; i++) { dummy.position.set(-36 + i * 4.8, CEIL - 0.06, -18); dummy.updateMatrix(); bars2.setMatrixAt(i, dummy.matrix); }
+  scene.add(bars2);
+  const ledGeo = new THREE.BoxGeometry(6.2, 0.05, 0.18);
+  const ledM = new THREE.MeshBasicMaterial({ color: 0xfffff2 });
+  const leds = new THREE.InstancedMesh(ledGeo, ledM, LOW ? 10 : 22);
+  let le = 0;
+  for (let z = -8; z > -30; z -= 4.2) for (const x of [-18, -6, 6, 18]) {
+    if (le >= leds.count) break;
+    dummy.position.set(x, CEIL - 0.12, z); dummy.updateMatrix(); leds.setMatrixAt(le++, dummy.matrix);
+  }
+  leds.count = le; scene.add(leds);
+  const domeG = new THREE.SphereGeometry(0.09, 8, 6);
+  const domeM = new THREE.MeshPhongMaterial({ color: 0x222222, shininess: 80 });
+  const domes = new THREE.InstancedMesh(domeG, domeM, 8);
+  [[-12, -10], [12, -10], [-12, -22], [12, -22], [0, -8], [0, -24], [-20, -16], [20, -16]].forEach((p, i) => {
+    dummy.position.set(p[0], CEIL - 0.14, p[1]); dummy.updateMatrix(); domes.setMatrixAt(i, dummy.matrix);
+  });
+  scene.add(domes);
+
+  /* black hanging category boards + blue/orange promo banners */
+  function hangBoard(txt, x, z, w, col, sub) {
+    const p = textPanel(w || 2.6, 0.55, txt, { bg: '#111111', fg: '#ffffff', sub: sub || '', subFg: '#ffd400', px: 0.6 }, 512);
+    p.position.set(x, 3.15, z); scene.add(p);
+    return p;
+  }
+  hangBoard('FRUIT & VEGETABLES', -11.2, -10, 3.0);
+  hangBoard('EVERYDAY ESSENTIALS', 0, -14, 3.2);
+  hangBoard('CHILLED', 11.4, -12, 2.2);
+  hangBoard('FROZEN', 11.4, -20, 2.0);
+  const sb = textPanel(3.4, 0.7, 'SPECIALBUYS', { bg: '#00005f', fg: '#ffffff', sub: 'New this week', subFg: '#ffd400', px: 0.55 }, 512);
+  sb.position.set(8, 3.25, -14); scene.add(sb);
+  function promo(txt, sub, col, x, z, rot) {
+    const p = textPanel(3.6, 1.15, txt, { bg: col, fg: '#ffffff', sub, subFg: '#fff8dc', px: 0.5 }, 512);
+    p.position.set(x, 3.05, z); if (rot) p.rotation.y = rot; scene.add(p);
+  }
+  promo('SUPER LOW PRICES', 'This week’s deals', '#00005f', -4, -7.2, 0);
+  promo('FRESH BAKERY', 'Baked in store today', '#f39200', -11, -18, 0);
+  promo('PRICE MATCH', 'Big brands, low prices', '#00005f', 4, -21, Math.PI / 2);
+
+  /* chest freezers down the middle aisle */
+  const fzM = new THREE.MeshLambertMaterial({ color: 0xcfd5da });
+  const lidM = new THREE.MeshPhongMaterial({ color: 0x9ad0ea, transparent: true, opacity: 0.45, shininess: 90 });
+  for (let i = 0; i < (LOW ? 3 : 5); i++) {
+    const z = -11 - i * 2.3, x = 2.0;
+    box(1.35, 0.72, 2.1, fzM, x, 0.36, z, scene);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.04, 1.95), lidM); lid.position.set(x, 0.74, z); scene.add(lid);
+    box(1.37, 0.04, 2.12, M(CHARC), x, 0.08, z, scene);
+  }
+  hangBoard('CHEST FREEZERS', 2.0, -10.2, 2.4);
+
+  /* glass-door chiller run along the right wall if space */
+  if (!LOW) {
+    for (let i = 0; i < 4; i++) {
+      const z = -10 - i * 2.4;
+      box(0.7, 1.9, 2.2, M(0x2a2e33), STORE.x1 - 1.0, 0.95, z, scene);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(2.05, 1.55), new THREE.MeshPhongMaterial({ color: 0x87c5e0, transparent: true, opacity: 0.28, shininess: 120 }));
+      gl.position.set(STORE.x1 - 0.64, 1.05, z); gl.rotation.y = -Math.PI / 2; scene.add(gl);
+    }
+  }
+
+  /* navy staff uniforms (existing colleagues) */
+  if (typeof staff !== 'undefined') for (const s of staff) {
+    if (!s.mesh) continue;
+    s.mesh.traverse(o => {
+      if (!o.isMesh || !o.material || !o.material.color) return;
+      const h = o.material.color.getHex();
+      if (h === 0x1f3f9a || h === 0x283593 || h === 0x0b1f5c) o.material.color.setHex(NAVY);
+    });
+  }
+  if (typeof cashierMesh !== 'undefined' && cashierMesh.userData.body) {
+    cashierMesh.userData.body.traverse(o => {
+      if (o.isMesh && o.material && o.material.color) {
+        const h = o.material.color.getHex();
+        if (h === 0x0b1f5c || h === 0x1f3f9a || h === 0x283593) o.material.color.setHex(NAVY);
+      }
+    });
+  }
+})();
+
+/* ---- fireworks night ---- */
+const FW = { on: false, rockets: [], sparks: [], t: 0, next: 1, fire: null };
+function fwBang(v) {
+  const a = 0.04 + 0.08 * (settings.vol ?? 0.8) * (v || 1);
+  if (!settings.sound) return;
+  tone(80 + Math.random() * 40, 0.18, 'sawtooth', a);
+  noise(0.28, a * 0.9);
+  setTimeout(() => tone(180 + Math.random() * 80, 0.08, 'square', a * 0.5), 80);
+}
+function spawnRocket() {
+  const x = -8 + Math.random() * 28, z = 16 + Math.random() * 22;
+  const col = pick([ORANGE, YELLOW, ALDI_RED, LTBLUE, 0xffffff, 0x7c3aed, 0x22c55e]);
+  const m = box(0.06, 0.22, 0.06, B(col), x, 0.2, z, scene);
+  const trail = [];
+  FW.rockets.push({ m, x, z, y: 0.2, vy: 11 + Math.random() * 6, col, age: 0, life: 0.9 + Math.random() * 0.5, trail });
+  tone(520, 0.08, 'sine', 0.03);
+}
+function burst(x, y, z, col) {
+  const n = LOW ? 18 : 42;
+  for (let i = 0; i < n; i++) {
+    const sp = box(0.07, 0.07, 0.07, B(col), x, y, z, scene);
+    const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI;
+    const s = 4 + Math.random() * 7;
+    FW.sparks.push({ m: sp, vx: Math.cos(a) * Math.sin(b) * s, vy: Math.cos(b) * s, vz: Math.sin(a) * Math.sin(b) * s, life: 0.7 + Math.random() * 0.5 });
+  }
+  fwBang(1);
+}
+function setFireworks(on) {
+  FW.on = !!on;
+  say(FW.on ? '🎆 Fireworks night! Rockets over the car park – there’s a bonfire too' : '🎆 Fireworks have finished', 2600);
+  if (FW.fire && FW.fire.light) FW.fire.light.visible = FW.on;
+  if (FW.on && !FW._built) buildBonfire();
+}
+function buildBonfire() {
+  FW._built = true;
+  const gx = -22, gz = 18;
+  const g = new THREE.Group(); g.position.set(gx, 0, gz); scene.add(g);
+  const wood = M(0x5c3a1e);
+  for (let i = 0; i < 7; i++) { const l = box(0.7, 0.1, 0.12, wood, 0, 0.12, 0, g); l.rotation.y = i * 0.9; l.rotation.z = 0.25; l.position.y = 0.16; }
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.1, 7), B(0xff6a00, { transparent: true, opacity: 0.85 }));
+  flame.position.y = 0.85; g.add(flame);
+  const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 6), B(0xffd400, { transparent: true, opacity: 0.9 }));
+  flame2.position.y = 1.05; g.add(flame2);
+  const light = new THREE.PointLight(0xff7a18, LOW ? 0.4 : 1.1, 14); light.position.set(0, 1.4, 0); g.add(light);
+  FW.fire = { g, flame, flame2, light, t: 0 };
+  /* people with sparklers */
+  const nP = LOW ? 2 : 5;
+  FW.people = [];
+  for (let i = 0; i < nP; i++) {
+    const p = buildPerson();
+    p.position.set(gx + 1.6 + (i % 3) * 0.9, 0, gz + 1.3 + Math.floor(i / 3) * 1.1);
+    p.rotation.y = Math.PI + 0.3; scene.add(p);
+    const stick = box(0.02, 0.35, 0.02, M(0xdddddd), 0.22, 1.25, 0.12, p);
+    FW.people.push({ p, stick, spark: 0 });
+  }
+  const sign = textPanel(2.4, 0.4, 'FIREWORKS NIGHT', { bg: '#00005f', fg: '#ffd400', px: 0.65 }, 256);
+  sign.position.set(gx, 2.2, gz + 2.6); scene.add(sign);
+  addI({ pos: V(gx, 1, gz + 1.6), r: 2.4, label: () => 'Warm up by the bonfire 🔥', use: () => { say('🔥 The bonfire is toasting your hands. Nice night for fireworks!'); tone(180, 0.2, 'sine', 0.03); } });
+}
+function updateFireworks(dt) {
+  const night = (typeof dnState === 'function' && dnState(X.timeMode === 'auto' ? X.tod : { day: 13, sunset: 17.9, night: 22.5 }[X.timeMode] || X.tod).n > 0.55);
+  if (night && !FW.on && !FW._autoOff) { setFireworks(true); FW._autoOn = true; }
+  if (!night && FW._autoOn && FW.on) { setFireworks(false); FW._autoOn = false; }
+  if (FW.fire) {
+    FW.fire.t += dt;
+    const k = 0.85 + Math.sin(FW.fire.t * 9) * 0.12;
+    FW.fire.flame.scale.y = k; FW.fire.flame2.scale.y = 1.1 - k * 0.2;
+    if (FW.fire.light) FW.fire.light.intensity = (LOW ? 0.35 : 1.0) * (0.85 + Math.sin(FW.fire.t * 11) * 0.2);
+    if (FW.people) for (const pe of FW.people) {
+      pe.spark += dt;
+      if (FW.on && Math.random() < 0.4) {
+        const wp = new THREE.Vector3(); pe.stick.getWorldPosition(wp);
+        const s = box(0.03, 0.03, 0.03, B(pick([0xffd400, 0xffffff, 0xf39200])), wp.x, wp.y + 0.2, wp.z, scene);
+        FW.sparks.push({ m: s, vx: (Math.random() - 0.5) * 1.2, vy: 1 + Math.random(), vz: (Math.random() - 0.5) * 1.2, life: 0.25 });
+      }
+    }
+  }
+  if (!FW.on && !FW.rockets.length && !FW.sparks.length) return;
+  if (FW.on) {
+    FW.next -= dt;
+    if (FW.next <= 0) { spawnRocket(); FW.next = LOW ? 2.8 + Math.random() * 2 : 0.9 + Math.random() * 1.6; }
+  }
+  for (let i = FW.rockets.length - 1; i >= 0; i--) {
+    const r = FW.rockets[i]; r.age += dt; r.vy -= 4 * dt; r.y += r.vy * dt; r.m.position.y = r.y;
+    if (r.age > r.life || r.vy < 1) { scene.remove(r.m); burst(r.m.position.x, r.y, r.m.position.z, r.col); FW.rockets.splice(i, 1); }
+  }
+  for (let i = FW.sparks.length - 1; i >= 0; i--) {
+    const s = FW.sparks[i]; s.life -= dt; s.vy -= 9 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt;
+    if (s.m.material && s.m.material.opacity != null) s.m.material.opacity = Math.max(0, s.life);
+    if (s.life <= 0) { scene.remove(s.m); FW.sparks.splice(i, 1); }
+  }
+}
+
+/* ---- town + second Aldi ---- */
+const TOWN = { x0: 72, x1: 198, z0: 40, z1: 96, aldi: { x: 158, z: 58 }, sit: null, cars: [] };
+(function buildTown() {
+  const T = TOWN;
+  /* main road east from the existing bus road, plus a south loop and a high street */
+  const roadM = new THREE.MeshLambertMaterial({ color: 0x4a4e55 });
+  const paveM = new THREE.MeshLambertMaterial({ color: 0xb9b6ae });
+  function road(w, d, x, z, rot) {
+    const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadM); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.02, z); if (rot) r.rotation.z = rot; scene.add(r);
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.5), paveM); p1.rotation.x = -Math.PI / 2; p1.position.set(x, 0.025, z + d / 2 + 0.75); scene.add(p1);
+    const p2 = p1.clone(); p2.position.z = z - d / 2 - 0.75; scene.add(p2);
+  }
+  road(140, 7.2, 130, 76, 0);           /* high street / bus road east */
+  road(7.2, 50, 120, 58, 0);            /* south spur to the town Aldi */
+  road(50, 7.2, 150, 46, 0);            /* front of town Aldi */
+  /* dashed lines */
+  const dashG = new THREE.BoxGeometry(2.2, 0.02, 0.12);
+  const dashM = new THREE.MeshBasicMaterial({ color: 0xf5f0d0 });
+  const dashes = new THREE.InstancedMesh(dashG, dashM, 40);
+  const dum = new THREE.Object3D();
+  let di = 0;
+  for (let x = 80; x < 190 && di < 40; x += 5.5) { dum.position.set(x, 0.04, 76); dum.updateMatrix(); dashes.setMatrixAt(di++, dum.matrix); }
+  dashes.count = di; scene.add(dashes);
+  /* zebra crossings */
+  function zebra(x, z, alongX) {
+    for (let i = 0; i < 6; i++) {
+      const zx = alongX ? x : x - 1.5 + i * 0.55, zz = alongX ? z - 1.5 + i * 0.55 : z;
+      box(alongX ? 3.2 : 0.35, 0.03, alongX ? 0.35 : 3.2, M(0xf5f0d0), zx, 0.04, zz, scene);
+    }
+  }
+  zebra(120, 76, true); zebra(158, 46, false);
+  /* traffic lights */
+  function tlight(x, z, ry) {
+    const g = new THREE.Group(); box(0.12, 3.2, 0.12, M(0x333333), 0, 1.6, 0, g);
+    const head = box(0.2, 0.7, 0.18, M(0x222222), 0, 3.2, 0.1, g);
+    box(0.12, 0.12, 0.04, B(0x22c55e), 0, 3.0, 0.2, g);
+    box(0.12, 0.12, 0.04, B(0xf59e0b), 0, 3.2, 0.2, g);
+    box(0.12, 0.12, 0.04, B(0xef4444), 0, 3.4, 0.2, g);
+    g.position.set(x, 0, z); g.rotation.y = ry || 0; scene.add(g); addCol(x, z, 0.3, 0.3);
+  }
+  tlight(117, 80, 0); tlight(123, 72, Math.PI);
+  /* street lamps – instanced */
+  const poleG = new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6);
+  const poleM = M(0x3a3a3a);
+  const lampN = LOW ? 8 : 16;
+  const poles = new THREE.InstancedMesh(poleG, poleM, lampN);
+  const spots = [];
+  for (let i = 0; i < lampN; i++) {
+    const x = 85 + i * 7.2, z = i % 2 ? 81.2 : 70.8;
+    dum.position.set(x, 2.6, z); dum.updateMatrix(); poles.setMatrixAt(i, dum.matrix);
+    spots.push([x, z]);
+    if (!LOW) { const l = new THREE.PointLight(0xffe7b0, 0.35, 12); l.position.set(x, 5.1, z); scene.add(l); }
+    box(0.4, 0.08, 0.4, M(0x222222), x, 5.2, z, scene);
+  }
+  scene.add(poles);
+
+  /* houses with gardens – instanced bodies + unique roofs */
+  const wallG = new THREE.BoxGeometry(6.2, 4.2, 6.2);
+  const wallCols = [0xe8e0d4, 0xf3efe6, 0xd9cbb8, 0xeee6da, 0xcfc6b8];
+  const roofM = new THREE.MeshLambertMaterial({ color: 0x6b2b2b });
+  const roofG = new THREE.BoxGeometry(6.8, 0.35, 6.8);
+  const lots = [];
+  for (let i = 0; i < (LOW ? 6 : 10); i++) lots.push([85 + i * 9.2, 88, Math.PI]); /* north of high street */
+  for (let i = 0; i < (LOW ? 5 : 8); i++) lots.push([90 + i * 9.2, 64, 0]);       /* south side, west of spur */
+  const houseI = wallCols.map(c => new THREE.InstancedMesh(wallG, new THREE.MeshLambertMaterial({ color: c }), lots.length));
+  const roofs = new THREE.InstancedMesh(roofG, roofM, lots.length);
+  const hcnt = [0, 0, 0, 0, 0];
+  lots.forEach((lot, i) => {
+    const [x, z, ry] = lot;
+    const k = i % 5;
+    dum.position.set(x, 2.1, z); dum.rotation.set(0, ry, 0); dum.updateMatrix();
+    houseI[k].setMatrixAt(hcnt[k]++, dum.matrix);
+    dum.position.y = 4.4; dum.updateMatrix(); roofs.setMatrixAt(i, dum.matrix);
+    /* garden */
+    const gd = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 4.2), new THREE.MeshLambertMaterial({ color: 0x4f8a46 }));
+    gd.rotation.x = -Math.PI / 2; gd.position.set(x, 0.03, z + (ry ? 5.4 : -5.4)); scene.add(gd);
+    addCol(x, z, 6.4, 6.4);
+  });
+  houseI.forEach((im, i) => { im.count = hcnt[i]; if (im.count) scene.add(im); });
+  scene.add(roofs);
+  /* doors / windows (a few, not every house in LOW) */
+  lots.forEach((lot, i) => {
+    if (LOW && i % 2) return;
+    const [x, z, ry] = lot;
+    const dir = ry ? 1 : -1;
+    box(1.0, 2.0, 0.08, M(0x4a2c12), x, 1.0, z + dir * 3.12, scene);
+    box(1.1, 1.0, 0.05, M(0x89c4e8), x - 1.6, 2.3, z + dir * 3.14, scene);
+    box(1.1, 1.0, 0.05, M(0x89c4e8), x + 1.6, 2.3, z + dir * 3.14, scene);
+  });
+
+  /* corner shops – made-up names */
+  const shops = [
+    ['PENNYWELL NEWS', 0x1d4e3a, 112, 82.6],
+    ['OAK & ACORN BAKERY', 0x7a3b12, 128, 82.6],
+    ['NOOK PHARMACY', 0x0b4f6c, 112, 69.4],
+    ['BRAMBLE CONVENIENCE', 0x5a1a3a, 136, 69.4]
+  ];
+  for (const [nm, col, x, z] of shops) {
+    box(7.2, 3.6, 5.2, M(0xe6e2da), x, 1.8, z, scene);
+    box(7.4, 0.8, 5.4, M(col), x, 3.8, z, scene);
+    const sg = textPanel(4.6, 0.55, nm, { bg: '#' + col.toString(16).padStart(6, '0'), fg: '#fff', px: 0.55 }, 256);
+    sg.position.set(x, 3.8, z + (z > 76 ? -2.7 : 2.7)); if (z < 76) sg.rotation.y = Math.PI; scene.add(sg);
+    box(3.2, 1.8, 0.08, M(0x88c4e0), x, 1.4, z + (z > 76 ? -2.62 : 2.62), scene);
+    addCol(x, z, 7.4, 5.4);
+    addI({ pos: V(x, 1, z + (z > 76 ? -3.4 : 3.4)), r: 2, label: () => nm, use: () => say(`🏪 ${nm} – closed now, but the windows are lit.`) });
+  }
+
+  /* park */
+  const pkx = 96, pkz = 52;
+  const park = new THREE.Mesh(new THREE.CircleGeometry(11, 16), new THREE.MeshLambertMaterial({ color: 0x4c8a4a }));
+  park.rotation.x = -Math.PI / 2; park.position.set(pkx, 0.03, pkz); scene.add(park);
+  const trunkG = new THREE.CylinderGeometry(0.18, 0.24, 2.2, 6);
+  const leafG = new THREE.SphereGeometry(1.3, 8, 6);
+  const nTree = LOW ? 4 : 8;
+  const trunks = new THREE.InstancedMesh(trunkG, M(0x5c3a1e), nTree);
+  const leaves = new THREE.InstancedMesh(leafG, M(0x2f6b32), nTree);
+  for (let i = 0; i < nTree; i++) {
+    const a = i / nTree * Math.PI * 2, x = pkx + Math.cos(a) * 6.5, z = pkz + Math.sin(a) * 6.5;
+    dum.position.set(x, 1.1, z); dum.rotation.set(0, 0, 0); dum.updateMatrix(); trunks.setMatrixAt(i, dum.matrix);
+    dum.position.y = 2.6; dum.updateMatrix(); leaves.setMatrixAt(i, dum.matrix);
+    addCol(x, z, 0.8, 0.8);
+  }
+  scene.add(trunks, leaves);
+  const pkSign = textPanel(3.2, 0.5, 'MILLFIELD PARK', { bg: '#2f6b32', fg: '#fff', px: 0.65 }, 256);
+  pkSign.position.set(pkx, 1.6, pkz + 11.2); scene.add(pkSign);
+  dest('Millfield Park', pkx, pkz + 8, 0, Math.PI, 'Outside');
+  area('TOWN', 72, 40, 200, 98, 0x8fbc8f);
+
+  /* driving cars on the high street */
+  const nCar = LOW ? 2 : 4;
+  for (let i = 0; i < nCar; i++) {
+    const c = buildCar(pick([0x1d4e89, 0xc8102e, 0xeeeeee, 0x2f3338, 0xf39200]));
+    c.rotation.y = Math.PI / 2; /* travel +x */
+    c.position.set(80 + i * 22, 0, 77.6);
+    scene.add(c);
+    T.cars.push({ m: c, x: c.position.x, z: 77.6, v: 7 + Math.random() * 3, lane: 1 });
+  }
+
+  dest('Town high street', 120, 74, 0, 0, 'Outside');
+})();
+
+(function buildTownAldi() {
+  const A = TOWN.aldi, W = 22, D = 16, H = 5.2;
+  /* building shell */
+  const wall = M(0xc8ccd1), roofM = M(0x3b4047);
+  box(W + 0.6, H, 0.3, wall, A.x, H / 2, A.z - D / 2, scene);
+  box(0.3, H, D, wall, A.x - W / 2, H / 2, A.z, scene);
+  box(0.3, H, D, wall, A.x + W / 2, H / 2, A.z, scene);
+  box(W + 1, 0.4, D + 1, roofM, A.x, H + 0.15, A.z, scene);
+  addCol(A.x, A.z - D / 2, W, 0.4);
+  addCol(A.x - W / 2, A.z, 0.4, D); addCol(A.x + W / 2, A.z, 0.4, D);
+  /* door gap: remove mid south collider by not adding full – add two stubs instead. redo south col as two parts */
+  /* simpler: automatic doors in the south wall centre */
+  box((W - 4) / 2, H, 0.32, wall, A.x - (W / 4 + 1), H / 2, A.z + D / 2, scene);
+  box((W - 4) / 2, H, 0.32, wall, A.x + (W / 4 + 1), H / 2, A.z + D / 2, scene);
+  addCol(A.x - (W / 4 + 1), A.z + D / 2, (W - 4) / 2, 0.4); addCol(A.x + (W / 4 + 1), A.z + D / 2, (W - 4) / 2, 0.4);
+  const doorM = new THREE.MeshLambertMaterial({ color: 0xa9d2e6, transparent: true, opacity: 0.4, depthWrite: false });
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.5, 0.06), doorM); p.position.set(A.x + s * 1.0, 1.25, A.z + D / 2); scene.add(p);
+  }
+  /* fascia + sign */
+  box(W + 0.8, 0.9, 0.2, M(NAVY), A.x, 4.4, A.z + D / 2 + 0.2, scene);
+  box(W + 0.8, 0.1, 0.22, M(ORANGE), A.x, 3.9, A.z + D / 2 + 0.22, scene);
+  const logo = textPanel(6.4, 1.1, 'ALDI', { bg: '#00005f', fg: '#ffd400', sub: 'TOWN CENTRE', subFg: '#ffffff', px: 0.55 }, 512);
+  logo.position.set(A.x, 4.45, A.z + D / 2 + 0.32); scene.add(logo);
+  /* floor + ceiling */
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, D - 0.4), new THREE.MeshPhongMaterial({ color: 0xd4d7db, shininess: 60, specular: 0x777777 }));
+  fl.rotation.x = -Math.PI / 2; fl.position.set(A.x, 0.03, A.z); scene.add(fl);
+  const cl = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.2, D - 0.2), new THREE.MeshBasicMaterial({ color: 0xf4f5f7 }));
+  cl.rotation.x = Math.PI / 2; cl.position.set(A.x, H - 0.15, A.z); scene.add(cl);
+  /* LED strips */
+  for (const x of [-6, 0, 6]) box(5.5, 0.05, 0.16, B(0xfffff2), A.x + x, H - 0.22, A.z, scene);
+
+  /* 3 short aisles */
+  const trayG = new THREE.BoxGeometry(0.55, 0.08, 0.32);
+  const trayI = new THREE.InstancedMesh(trayG, M(0xc45c26), LOW ? 40 : 90);
+  const dum = new THREE.Object3D(); let ti = 0;
+  for (const ox of [-5.5, 0, 5.5]) {
+    box(0.5, 1.7, 9.5, M(CHARC), A.x + ox, 0.85, A.z - 1.2, scene);
+    addCol(A.x + ox, A.z - 1.2, 0.9, 9.6);
+    for (const side of [-1, 1]) for (const y of [0.2, 0.7, 1.2]) for (let z = -5; z < 3.2; z += 1.1) {
+      if (ti >= trayI.count) break;
+      dum.position.set(A.x + ox + side * 0.38, y + 0.05, A.z + z); dum.updateMatrix();
+      trayI.setMatrixAt(ti++, dum.matrix);
+    }
+    const hd = textPanel(2.2, 0.35, pick(['GROCERY', 'CHILLED', 'HOUSEHOLD']), { bg: '#111', fg: '#fff', px: 0.7 }, 256);
+    hd.position.set(A.x + ox, 2.55, A.z - 5.6); scene.add(hd);
+  }
+  trayI.count = ti; scene.add(trayI);
+  const sb = textPanel(2.8, 0.5, 'SPECIALBUYS', { bg: '#00005f', fg: '#fff', px: 0.6 }, 256);
+  sb.position.set(A.x + 5.5, 2.7, A.z + 2.8); scene.add(sb);
+
+  /* 3 playable tills along the south-inside */
+  TOWN.tills = [];
+  for (let i = 0; i < 3; i++) {
+    const tx = A.x - 6 + i * 5.2, tz = A.z + 5.4, n = 21 + i;
+    box(1.6, 0.8, 1.0, M(0x2a2e33), tx, 0.4, tz, scene);
+    box(0.55, 0.12, 2.2, M(0x111111), tx - 0.7, 0.78, tz - 1.2, scene); /* low black belt */
+    addCol(tx, tz, 1.7, 1.1);
+    const mon = new THREE.Group();
+    box(0.42, 0.32, 0.04, M(0x111111), 0, 0, 0, mon);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.28), new THREE.MeshBasicMaterial({ map: screenTex }));
+    scr.position.z = 0.022; mon.add(scr);
+    mon.position.set(tx + 0.15, 1.15, tz - 0.25); mon.rotation.set(-0.12, 0, 0); scene.add(mon);
+    const num = textPanel(0.5, 0.4, String(n), { bg: '#1aa34a', fg: '#fff', px: 0.8 }, 128);
+    num.position.set(tx + 0.55, 2.15, tz - 0.1); scene.add(num);
+    const rec = { x: tx, z: tz, n, screen: scr, mon, open: false };
+    TOWN.tills.push(rec);
+    addI({ pos: V(tx, 1, tz + 0.9), r: 1.6, prio: 2, label: () => rec.open ? `Sit at Town Centre till ${n}` : `Open till ${n} with your staff card 🪪`, use: () => openTownTill(rec) });
+  }
+  /* small car park south of the doors */
+  for (let i = 0; i < 6; i++) {
+    const x = A.x - 8 + i * 3.0, z = A.z + D / 2 + 6;
+    box(2.4, 0.02, 4.6, M(0x3a3e45), x, 0.02, z, scene);
+    if (!LOW && i % 2 === 0) { const c = buildCar(pick([0xeeeeee, 0x1d4e89, 0x222222])); c.position.set(x, 0, z); c.rotation.y = Math.PI; scene.add(c); }
+  }
+  dest('Aldi Town Centre', A.x, A.z + D / 2 + 3.2, 0, Math.PI, 'Hubs');
+  area('ALDI TOWN CENTRE', A.x - 12, A.z - 9, A.x + 12, A.z + 16, 0x00005f);
+  /* fast-travel post */
+  const hubX = A.x, hubZ = A.z + D / 2 + 3.2;
+  box(0.1, 2.0, 0.1, M(NAVY), hubX + 2.4, 1.0, hubZ, scene);
+  const ft = textPanel(0.7, 0.7, '⚡', { bg: '#ffc20e', fg: '#00005f', px: 0.8 }, 128);
+  ft.position.set(hubX + 2.4, 2.2, hubZ); scene.add(ft);
+  if (typeof MEGA !== 'undefined' && MEGA.hubs) MEGA.hubs.push({ x: hubX + 2.4, z: hubZ, l: 0 });
+  addI({ pos: V(hubX + 2.4, 1, hubZ), r: 1.6, label: () => '⚡ Fast travel – open the store map', use: () => openMap(true) });
+  addI({ pos: V(A.x, 1.2, A.z + D / 2 + 1.2), r: 2.2, label: () => 'Walk into Aldi Town Centre', use: () => say('🛒 Aldi Town Centre – a smaller shop, same low prices.') });
+})();
+
+function openTownTill(rec) {
+  if (!X.keyIn && !X.scoSigned && !S.open) {
+    say('🪪 Scan your staff card (or turn the till key) first, then you can open this till', 2800); sfx.buzz && sfx.buzz(); return;
+  }
+  rec.open = true;
+  TOWN.sit = rec;
+  if (typeof setOpen === 'function') setOpen(true);
+  if (typeof setMode === 'function') setMode('till');
+  else S.mode = 'till';
+  say(`🪪 Signed on: Till ${rec.n} – Aldi Town Centre. You can serve customers here.`, 3000);
+  tone(880, 0.08, 'sine', 0.05); tone(1200, 0.1, 'sine', 0.05, 0.1);
+}
+
+{
+  const _layout = layout;
+  layout = function () {
+    if (CAMZ && CAMZ.on && !CAMZ.leaving) {
+      camera.aspect = innerWidth / Math.max(1, innerHeight);
+      renderer.setSize(innerWidth, innerHeight, false);
+      camera.updateProjectionMatrix();
+      return;
+    }
+    _layout();
+    if (TOWN.sit && S.mode !== 'walk') {
+      const o = TOWN.sit;
+      camera.position.x += o.x; camera.position.z += o.z;
+      camTarget.x += o.x; camTarget.z += o.z;
+      camera.lookAt(camTarget);
+    }
+  };
+  const _setMode = typeof setMode === 'function' ? setMode : null;
+  if (_setMode) {
+    setMode = function (m) {
+      if (m === 'walk' || m === 'till') { if (m === 'walk') TOWN.sit = null; }
+      _setMode(m);
+      if (TOWN.sit && m === 'till') layout();
+    };
+  }
+}
+
+/* bus: add Town Centre stop and a return run */
+STOPS.unshift({ x: 155, name: 'Aldi Town Centre' });
+(function townBusStop() {
+  const s = STOPS[0];
+  const sh = new THREE.Group();
+  box(4, 0.1, 1.6, M(0x37474f), 0, 2.5, 0, sh);
+  const nm = textPanel(3.6, 0.36, '🚌 Aldi Town Centre · Route 7', { bg: '#00005f', px: 0.6 }, 512);
+  nm.position.set(0, 2.3, -0.06); nm.rotation.y = Math.PI; sh.add(nm);
+  sh.position.set(s.x, 0, BUS_Z + 3.4); scene.add(sh);
+  addI({ pos: V(s.x, 1, BUS_Z + 2.6), r: 2.6, prio: 1, label: () => BUS.ride ? null : BUS.st === 'stop' && BUS.stopI === 0 ? '🚌 Hop on the bus' : '🚌 Bus stop – Route 7 to the stores', use: () => {
+    if (BUS.st === 'stop' && BUS.stopI === 0) return boardBus();
+    say('🚌 Route 7 – Aldi Town Centre, Store entrance, Megastore. Wait here for the next bus.');
+  } });
+  dest('Bus stop (Town Centre)', s.x, BUS_Z + 2.4, 0, 0, 'Outside');
+})();
+const _updateBus = updateBus;
+updateBus = function (dt) {
+  const b = BUS, st = Math.min(dt, 0.05);
+  b.dir = b.dir || -1;
+  if (b.st === 'away') {
+    b.nextT -= st;
+    if (b.nextT <= 0) { b.st = 'drive'; b.dir = -1; b.x = 200; b.stopI = 0; }
+  } else if (b.st === 'drive') {
+    const s = STOPS[b.stopI];
+    if (s) {
+      const sp = Math.min(9, Math.max(2, Math.abs(b.x - s.x) * 0.9));
+      b.x += Math.sign(s.x - b.x) * sp * st;
+      if (Math.abs(b.x - s.x) < 0.4) { b.x = s.x; b.st = 'stop'; b.wait = 8; tone(300, 0.15, 'sine', 0.04); busArrive(b.stopI); }
+    } else {
+      b.x += (b.dir || -1) * 8 * st;
+      if ((b.dir || -1) < 0 && b.x < -228) { b.dir = 1; b.stopI = STOPS.length - 2; }
+      if ((b.dir || -1) > 0 && b.x > 210) { b.st = 'away'; b.nextT = rand(25, 45); if (b.ride) { b.ride = false; player.pos.set(155, 0, BUS_Z + 2.4); } }
+    }
+  } else if (b.st === 'stop') {
+    b.wait -= st;
+    if (b.wait <= 0) {
+      if ((b.dir || -1) < 0) { b.stopI++; if (b.stopI >= STOPS.length) { b.dir = 1; b.stopI = STOPS.length - 2; } }
+      else { b.stopI--; if (b.stopI < 0) { b.st = 'away'; b.nextT = rand(25, 45); if (b.ride) { b.ride = false; player.pos.set(155, 0, BUS_Z + 2.4); } return; } }
+      b.st = 'drive'; tone(200, 0.3, 'sawtooth', 0.02);
+    }
+  }
+  if (b.m) { b.m.position.x = b.x; b.m.visible = b.st !== 'away'; }
+  if (b.door) b.door.position.z = b.st === 'stop' ? -3.0 : -4.0;
+  if (b.ride && S.mode === 'walk') { player.pos.set(b.x - 2.5, 0, BUS_Z - 0.4); player.lvl = 0; }
+};
+const _boardBus = boardBus;
+boardBus = function () { BUS.boardedI = BUS.stopI; _boardBus(); };
+const _busArrive = busArrive;
+busArrive = function (i) {
+  if (BUS.ride && i !== BUS.boardedI && STOPS[i]) {
+    BUS.ride = false; player.pos.set(STOPS[i].x - 1, 0, BUS_Z + 2.4); player.yaw = 0;
+    say(`🚌 “${STOPS[i].name}!” – you hop off 👋`, 3000); return;
+  }
+  _busArrive(i);
+};
+
+/* town till screen taps when seated */
+canvas.addEventListener('pointerdown', e => {
+  if (!TOWN.sit || !S.started || S.paused || S.modal || S.mode === 'walk') return;
+  setNDC(e);
+  const scr = TOWN.sit.screen;
+  if (!scr) return;
+  const h = ray.intersectObject(scr, false);
+  if (h.length && h[0].uv && typeof tillUITap === 'function') { tillUITap(h[0].uv); e.stopImmediatePropagation(); e.preventDefault(); }
+}, { capture: true });
+
+function updateTown(dt) {
+  for (const c of TOWN.cars) {
+    c.x += c.v * dt;
+    if (c.x > 190) { c.x = 78; }
+    c.m.position.x = c.x; c.m.position.z = c.z; c.m.rotation.y = Math.PI / 2;
+  }
+}
+
+/* toolbox button + update hook + map rebuild */
+{
+  const _x = extraCtrlRows;
+  extraCtrlRows = row => _x(row) + row('🎆 Fireworks night', `<button data-c="fw">${FW.on ? 'STOP' : 'START'}</button>`);
+  const tab = document.getElementById('tabCtrl');
+  if (tab) tab.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.c === 'fw') { setFireworks(!FW.on); if (typeof renderCtrl === 'function') renderCtrl(); } });
+}
+{
+  const _um = updateMore;
+  updateMore = function (dt) { _um(dt); updateFireworks(dt); updateTown(dt); };
+}
+if (typeof buildMapCanvas === 'function') try { buildMapCanvas(); } catch (e) {}
+
+Object.assign(window.__game, {
+  FW, setFireworks, TOWN, openTownTill, VERSION, NAVY, restyle: true, spawnRocket, burst
+});
+
