@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.7 · 3D zoom on lane screen & keypad, bigger warehouse, store control panel, till buttons · 28 Nov 2026';
+const VERSION = 'v7.7.1 · 3D zoom frames the whole object, till & warehouse 3D buttons · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -8691,3 +8691,481 @@ Object.assign(window.__game, {
   fireAlarm, resetAlarm, VERSION
 });
 
+
+/* ===== v7.7.1 — fit-to-view 3D inspect (portrait-safe) + HUD hide ===== */
+function frameInspect(roots, normal) {
+  const list = Array.isArray(roots) ? roots.filter(Boolean) : [roots];
+  const box = new THREE.Box3();
+  for (const o of list) { o.updateMatrixWorld(true); box.expandByObject(o); }
+  if (box.isEmpty()) return null;
+  const n = (normal && normal.lengthSq() > 0.01) ? normal.clone().normalize() : new THREE.Vector3(0, 0, 1);
+  const center = new THREE.Vector3(); box.getCenter(center);
+  let up = new THREE.Vector3(0, 1, 0);
+  if (Math.abs(n.dot(up)) > 0.92) up.set(0, 0, n.y >= 0 ? -1 : 1);
+  const right = new THREE.Vector3().crossVectors(up, n);
+  if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
+  right.normalize();
+  up.crossVectors(n, right).normalize();
+  const corners = [
+    box.min.x, box.min.y, box.min.z, box.min.x, box.min.y, box.max.z,
+    box.min.x, box.max.y, box.min.z, box.min.x, box.max.y, box.max.z,
+    box.max.x, box.min.y, box.min.z, box.max.x, box.min.y, box.max.z,
+    box.max.x, box.max.y, box.min.z, box.max.x, box.max.y, box.max.z
+  ];
+  let minR = Infinity, maxR = -Infinity, minU = Infinity, maxU = -Infinity, maxFront = 0;
+  const tmp = new THREE.Vector3();
+  for (let i = 0; i < 8; i++) {
+    tmp.set(corners[i * 3], corners[i * 3 + 1], corners[i * 3 + 2]);
+    const dx = tmp.x - center.x, dy = tmp.y - center.y, dz = tmp.z - center.z;
+    const r = dx * right.x + dy * right.y + dz * right.z;
+    const u = dx * up.x + dy * up.y + dz * up.z;
+    const f = dx * n.x + dy * n.y + dz * n.z;
+    if (r < minR) minR = r; if (r > maxR) maxR = r;
+    if (u < minU) minU = u; if (u > maxU) maxU = u;
+    if (f > maxFront) maxFront = f;
+  }
+  const W = Math.max(0.02, maxR - minR), H = Math.max(0.02, maxU - minU);
+  const look = center.clone()
+    .addScaledVector(right, (minR + maxR) / 2)
+    .addScaledVector(up, (minU + maxU) / 2);
+  const fov = 40;
+  const vFov = fov * Math.PI / 180;
+  const canvW = (typeof canvas !== 'undefined' && canvas.clientWidth) || window.innerWidth || 390;
+  const canvH = (typeof canvas !== 'undefined' && canvas.clientHeight) || window.innerHeight || 844;
+  const aspect = Math.max(0.2, camera.aspect || (canvW / Math.max(1, canvH)));
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+  const margin = 1.10;
+  const reservedBot = 88;
+  const safeH = Math.max(200, canvH - 2 * reservedBot);
+  const dH = (H * margin * canvH) / (2 * safeH * Math.tan(vFov / 2));
+  const dW = (W * margin) / (2 * Math.tan(hFov / 2));
+  const dist = Math.max(dH, dW, 0.25) + maxFront + 0.02;
+  const pos = look.clone().addScaledVector(n, dist);
+  return { pos, look, fov, dist, W, H };
+}
+function hideInspectHUD(on) {
+  document.body.classList.toggle('inspect3d', !!on);
+  const bo = document.getElementById('bZoomOut');
+  if (bo) bo.classList.toggle('hidden', !on);
+  const bm = document.getElementById('bMore');
+  if (bm) bm.textContent = on ? '✖' : '⌨️';
+  if (on) {
+    const s = document.getElementById('say'); if (s) { s.style.opacity = 0; s.textContent = ''; }
+    const b = document.getElementById('banner'); if (b) b.classList.add('hidden');
+    const a = document.getElementById('annBanner'); if (a) a.classList.add('hidden');
+    const h = document.getElementById('hint'); if (h) h.style.display = 'none';
+    const id = document.getElementById('idCard'); if (id) id.classList.add('hidden');
+  } else {
+    const h = document.getElementById('hint'); if (h) h.style.display = '';
+  }
+}
+inspect3D = function (kind, pos, look, fov) {
+  try { if (typeof closeZoom === 'function') closeZoom(); } catch {}
+  CAMZ.kind = kind; CAMZ.on = true; CAMZ.leaving = false; CAMZ.t = 0; CAMZ.dur = 0.48;
+  CAMZ.aP.copy(camera.position);
+  if (S.mode === 'walk') {
+    CAMZ.walk = { mode: 'walk', x: player.pos.x, z: player.pos.z, yaw: player.yaw, pitch: player.pitch };
+    CAMZ.aT.set(camera.position.x - Math.sin(player.yaw) * Math.cos(player.pitch) * 2,
+                camera.position.y + Math.sin(player.pitch) * 2,
+                camera.position.z - Math.cos(player.yaw) * Math.cos(player.pitch) * 2);
+  } else {
+    CAMZ.walk = { mode: S.mode, view };
+    CAMZ.aT.copy(camTarget);
+  }
+  CAMZ.aF = camera.fov || 60;
+  CAMZ.bP.copy(pos); CAMZ.bT.copy(look); CAMZ.bF = fov || 40;
+  view = kind;
+  hideInspectHUD(true);
+};
+inspectLane = function () {
+  if (!world.tillScreen) return;
+  world.tillScreen.updateMatrixWorld(true);
+  const n = new THREE.Vector3(); world.tillScreen.getWorldDirection(n);
+  const target = world.tillScreen.parent || world.tillScreen;
+  const f = frameInspect(target, n);
+  if (!f) return;
+  inspect3D('lane', f.pos, f.look, f.fov);
+};
+inspectKb = function () {
+  if (!KB.group) return;
+  KB.group.updateMatrixWorld(true);
+  const n = new THREE.Vector3(0, 1, 0).transformDirection(KB.group.matrixWorld).normalize();
+  const parts = [KB.base].concat(KB.keys || []);
+  if (KB.lock) parts.push(KB.lock);
+  const f = frameInspect(parts, n);
+  if (!f) return;
+  inspect3D('kb', f.pos, f.look, f.fov);
+};
+inspectPanel = function () {
+  if (!PANEL.group) return;
+  PANEL.group.updateMatrixWorld(true);
+  const n = new THREE.Vector3(); PANEL.group.getWorldDirection(n);
+  const f = frameInspect(PANEL.group, n);
+  if (!f) return;
+  inspect3D('panel', f.pos, f.look, f.fov);
+};
+function bindScoScreens() {
+  if (typeof stations === 'undefined') return;
+  for (const st of stations) {
+    if (st.kind !== 'sco' || st.screen) continue;
+    const tx = st.x, ty = 1.4, tz = st.z - 0.125;
+    scene.traverse(o => {
+      if (st.screen || !o.isMesh || !o.geometry || o.geometry.type !== 'PlaneGeometry') return;
+      const p = o.position;
+      if (Math.abs(p.x - tx) < 0.08 && Math.abs(p.y - ty) < 0.08 && Math.abs(p.z - tz) < 0.08) st.screen = o;
+    });
+  }
+}
+function inspectSco(st) {
+  bindScoScreens();
+  const scr = st && st.screen;
+  if (!scr) { inspectLane(); return; }
+  scr.updateMatrixWorld(true);
+  const n = new THREE.Vector3(); scr.getWorldDirection(n);
+  const f = frameInspect(scr, n);
+  if (!f) return;
+  CAMZ.sco = st;
+  inspect3D('sco', f.pos, f.look, f.fov);
+}
+const _zoomOut3D = zoomOut3D;
+zoomOut3D = function () {
+  if (!CAMZ.on || CAMZ.leaving) return;
+  CAMZ.leaving = true; CAMZ.t = 0; CAMZ.dur = 0.42;
+  CAMZ.bP.copy(camera.position); CAMZ.bT.copy(camTarget); CAMZ.bF = camera.fov;
+};
+const _updateCamZoom = updateCamZoom;
+updateCamZoom = function (dt) {
+  const wasLeaving = CAMZ.leaving;
+  const r = _updateCamZoom(dt);
+  if (wasLeaving && !CAMZ.on) hideInspectHUD(false);
+  return r;
+};
+openZoom = function (kind, extra) {
+  if (window.__force2dZoom && typeof _openZoom2 === 'function') return _openZoom2(kind, extra);
+  if (kind === 'kb') inspectKb();
+  else if (kind === 'lane') inspectLane();
+  else if (kind === 'sco') inspectSco(extra);
+  else if (kind === 'panel') inspectPanel();
+};
+bindScoScreens();
+Object.assign(window.__game, { inspectLane, inspectKb, inspectPanel, inspectSco, zoomOut3D, frameInspect, VERSION });
+
+/* ===== v7.7.1b — reparent Back btn; 3D buttons on all staffed tills + warehouse ===== */
+(function () {
+  const _hide = hideInspectHUD;
+  hideInspectHUD = function (on) {
+    _hide(on);
+    const bo = document.getElementById('bZoomOut');
+    if (!bo) return;
+    if (on) {
+      if (bo.parentElement !== document.body) {
+        CAMZ._backParent = bo.parentElement;
+        CAMZ._backNext = bo.nextSibling;
+        document.body.appendChild(bo);
+      }
+      bo.classList.remove('hidden');
+    } else if (CAMZ._backParent) {
+      CAMZ._backParent.insertBefore(bo, CAMZ._backNext || null);
+      CAMZ._backParent = null;
+      bo.classList.add('hidden');
+    }
+  };
+})();
+
+const WHBTNS = { hits: [], recs: [] };
+
+function physBtn(x, y, z, col, label, act, parent, hits, sx, sz) {
+  const cap = box(sx || 0.034, 0.016, sz || 0.032, M(col), x, y, z, parent || scene);
+  const lab = textPanel(0.07, 0.016, label, { bg: '#111111', fg: '#ffffff', px: 0.65 }, 96);
+  lab.rotation.x = -Math.PI / 2; lab.position.set(x, y + 0.011, z); (parent || scene).add(lab);
+  cap.userData.act = act; cap.userData.y0 = y; (hits || TILLBTNS.hits).push(cap);
+  return cap;
+}
+function drawScaleTex(rec, msg) {
+  if (!rec.scaleC) return;
+  const g = rec.scaleC.getContext('2d');
+  g.fillStyle = '#111'; g.fillRect(0, 0, 128, 48);
+  g.fillStyle = '#7dffb0'; g.font = 'bold 22px monospace'; g.textAlign = 'center';
+  g.fillText(msg, 64, 32); rec.scaleT.needsUpdate = true;
+}
+function flipLane(rec, closed) {
+  const wantOpen = closed == null ? (rec.n === TILL_NO ? !X.open : !rec.open) : !closed;
+  rec.open = wantOpen;
+  if (rec.n === TILL_NO && typeof setOpen === 'function') setOpen(wantOpen);
+  else if (rec.sg && typeof setOtherTill === 'function') setOtherTill(rec.sg, wantOpen);
+  if (rec.flap) rec.flap.rotation.x = wantOpen ? 0 : -1.15;
+  if (rec.laneLed) rec.laneLed.material = B(wantOpen ? 0x4ade80 : 0x7f1d1d);
+  say(wantOpen ? `🟢 Till ${rec.n} lane light ON` : `🔴 Till ${rec.n} CLOSED`, 1800);
+}
+function helpTill(rec) {
+  if (typeof callSupervisor === 'function' && rec.n === TILL_NO) callSupervisor();
+  tone(1400, 0.12, 'square', 0.07); tone(1400, 0.12, 'square', 0.07, 0.2);
+  if (rec.helpLed) { rec.helpLed.material = B(0xff5252); setTimeout(() => { if (rec.helpLed) rec.helpLed.material = B(0x7f1d1d); }, 1500); }
+  say(`🔔 Help called at Till ${rec.n}`, 2000);
+}
+function flipBelt(rec) {
+  if (rec.estop) return say(`⛔ Till ${rec.n} emergency stop is in – reset it first`, 2000);
+  rec.beltOn = !rec.beltOn;
+  if (rec.n === TILL_NO && typeof togglePedal === 'function') { if (!!X.beltOn !== rec.beltOn) togglePedal(); }
+  if (rec.beltLed) rec.beltLed.material = B(rec.beltOn ? 0x4ade80 : 0x14532d);
+  say(rec.beltOn ? `▶️ Till ${rec.n} belt running` : `⏹️ Till ${rec.n} belt stopped`, 1600);
+}
+function popDrawer(rec) {
+  if (rec.n === TILL_NO && typeof openDrawer === 'function') openDrawer();
+  if (rec.drawer) {
+    const z0 = rec.drawer.userData.z0, mesh = rec.drawer;
+    tween(0.18, q => { mesh.position.z = z0 + q * 0.16; }, () => setTimeout(() => tween(0.22, q => { mesh.position.z = z0 + (1 - q) * 0.16; }), 700));
+  }
+  tone(700, 0.08, 'square', 0.05); say(`💵 Till ${rec.n} drawer released`, 1400);
+}
+function tareTill(rec) {
+  rec.weight = 0; drawScaleTex(rec, '0.000 kg');
+  if (rec.n === TILL_NO && typeof setScale === 'function') setScale(0);
+  if (typeof kpShow === 'function' && rec.n === TILL_NO) kpShow('TARE  0.000 kg');
+  say(`⚖️ Till ${rec.n} scale tared`, 1400);
+}
+function weighTill(rec) {
+  const w = 0.12 + Math.random() * 1.4;
+  rec.weight = w; drawScaleTex(rec, w.toFixed(3) + ' kg');
+  if (rec.n === TILL_NO && typeof setScale === 'function') setScale(w);
+  tone(880, 0.08, 'sine', 0.05); say(`⚖️ Till ${rec.n} weigh: ${w.toFixed(3)} kg`, 1600);
+}
+function feedTill(rec) {
+  if (rec.n === TILL_NO && typeof printReceipt === 'function') printReceipt();
+  else {
+    const p = rec.printer || (rec.st && rec.st.printer);
+    if (p && typeof printReceipt === 'function' && p !== rec) { try { /* fall through to paper */ } catch {} }
+    const paper = box(0.08, 0.002, 0.02, M(0xf5f0e6), rec.x + 0.22, DESK_Y + 0.08, rec.z - 0.22, scene);
+    tween(0.35, q => { paper.scale.z = 1 + q * 8; paper.position.z = rec.z - 0.22 + q * 0.08; }, () => setTimeout(() => scene.remove(paper), 1800));
+    noise(0.15, 0.04);
+  }
+  say(`🧾 Till ${rec.n} printer feed`, 1400);
+}
+function bagTill(rec) {
+  const bag = box(0.12, 0.16, 0.04, M(0x88cce8), rec.x + 0.48, DESK_Y + 0.18, rec.z - 0.2, scene);
+  bag.material.transparent = true; bag.material.opacity = 0.75;
+  tween(0.4, q => { bag.position.y = DESK_Y + 0.18 - q * 0.12; }, () => setTimeout(() => scene.remove(bag), 1600));
+  tone(600, 0.06, 'triangle', 0.04); say(`🛍️ Till ${rec.n} bag dispensed`, 1400);
+}
+function eStopTill(rec) {
+  rec.estop = !rec.estop;
+  if (rec.estop) rec.beltOn = false;
+  if (rec.n === TILL_NO) {
+    if (rec.estop && X.beltOn && typeof togglePedal === 'function') togglePedal();
+    if (typeof toggleEstop === 'function') { try { toggleEstop(); } catch {} }
+  }
+  if (rec.estopLed) rec.estopLed.material = B(rec.estop ? 0xff2d2d : 0x3f1212);
+  if (rec.beltLed) rec.beltLed.material = B(rec.beltOn ? 0x4ade80 : 0x14532d);
+  tone(rec.estop ? 180 : 440, 0.2, 'square', 0.08);
+  say(rec.estop ? `⛔ Till ${rec.n} EMERGENCY BELT STOP` : `✔ Till ${rec.n} e-stop reset`, 2000);
+}
+function intercomTill(rec) {
+  if (typeof tannoy === 'function' && rec.n === TILL_NO) { try { tannoy(); } catch {} }
+  tone(1200, 0.08, 'sine', 0.06); tone(900, 0.1, 'sine', 0.06, 0.12);
+  if (rec.spk) { rec.spk.material = B(0x60a5fa); setTimeout(() => { if (rec.spk) rec.spk.material = M(0x333333); }, 600); }
+  say(`📣 Intercom Till ${rec.n}: “Assistance to lane ${rec.n} please.”`, 2200);
+}
+
+function makeTillSet(rec, skipRow1) {
+  const g = new THREE.Group(); g.position.set(rec.x, 0, rec.z); scene.add(g); rec.group = g;
+  box(0.50, 0.01, 0.14, M(0x1a1d22), 0.03, DESK_Y + 0.02, -0.18, g);
+  const y = DESK_Y + 0.036;
+  if (!skipRow1) {
+    const r1 = [['LANE', 0x22c55e, () => flipLane(rec)], ['HELP', 0xff5252, () => helpTill(rec)], ['BELT', 0xf59e0b, () => flipBelt(rec)], ['DRAWER', 0x3b82f6, () => popDrawer(rec)], ['TARE', 0x94a3b8, () => tareTill(rec)], ['FEED', 0x111111, () => feedTill(rec)]];
+    r1.forEach((b, i) => physBtn(-0.20 + i * 0.085, y, -0.22, b[1], b[0], b[2], g, TILLBTNS.hits));
+  }
+  const r2 = [['WEIGH', 0x6366f1, () => weighTill(rec)], ['BAG', 0x38bdf8, () => bagTill(rec)], ['CLOSED', 0xef4444, () => flipLane(rec, rec.open !== false)], ['ESTOP', 0x7f1d1d, () => eStopTill(rec)], ['TALK', 0x8b5cf6, () => intercomTill(rec)]];
+  r2.forEach((b, i) => physBtn(-0.16 + i * 0.09, y, skipRow1 ? -0.12 : -0.14, b[1], b[0], b[2], g, TILLBTNS.hits));
+  rec.scaleC = document.createElement('canvas'); rec.scaleC.width = 128; rec.scaleC.height = 48;
+  rec.scaleT = new THREE.CanvasTexture(rec.scaleC);
+  const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.04), new THREE.MeshBasicMaterial({ map: rec.scaleT }));
+  sm.rotation.x = -Math.PI / 2; sm.position.set(0.30, y + 0.002, -0.14); g.add(sm); drawScaleTex(rec, '0.000 kg');
+  rec.drawer = box(0.20, 0.07, 0.26, M(0x1a1d22), 0.42, DESK_Y - 0.02, -0.32, g); rec.drawer.userData.z0 = -0.32;
+  rec.beltLed = box(0.06, 0.012, 0.03, B(0x14532d), -0.28, DESK_Y + 0.04, -0.14, g);
+  rec.laneLed = box(0.04, 0.012, 0.03, B(0x4ade80), -0.28, DESK_Y + 0.04, -0.22, g);
+  rec.helpLed = box(0.03, 0.012, 0.03, B(0x7f1d1d), -0.22, DESK_Y + 0.04, -0.14, g);
+  rec.estopLed = box(0.03, 0.012, 0.03, B(0x3f1212), 0.22, DESK_Y + 0.04, -0.14, g);
+  rec.spk = cyl(0.025, 0.025, 0.02, M(0x333333), 8, g); rec.spk.position.set(0.36, DESK_Y + 0.06, -0.10);
+  rec.flap = textPanel(0.28, 0.12, 'CLOSED', { bg: '#8b0000', fg: '#fff', px: 0.7 }, 128);
+  rec.flap.position.set(-0.46, 2.12, -2.15); g.add(rec.flap); rec.flap.rotation.x = rec.open === false ? -1.15 : 0;
+  rec.open = rec.open !== false;
+  addI({ pos: V(rec.x + 0.05, 1.0, rec.z - 0.18), r: 0.9, prio: 1.15, label: () => `Till ${rec.n} 3D buttons`, use: () => {
+    g.updateMatrixWorld(true);
+    const f = frameInspect(g, new THREE.Vector3(0, 0.55, 0.84).normalize());
+    if (f) inspect3D('btns', f.pos, f.look, f.fov);
+  } });
+}
+
+(function buildAllTillButtons() {
+  const seen = new Set();
+  const recs = [];
+  recs.push({ x: 0, z: 0, n: TILL_NO, mine: true, open: typeof X !== 'undefined' ? !!X.open : true, st: typeof stations !== 'undefined' && stations.find(s => s.kind === 'mytill') });
+  seen.add(TILL_NO + '@0');
+  if (typeof signs !== 'undefined') for (const sg of signs) if (sg.x !== undefined) {
+    const k = sg.n + '@' + sg.x;
+    if (seen.has(k)) continue; seen.add(k);
+    recs.push({ x: sg.x, z: 0, n: sg.n, sg, open: !!sg.open, st: typeof stations !== 'undefined' && stations.find(s => s.sg === sg) });
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = -124 + i * 3, n = 7 + i, k = n + '@' + x;
+    if (seen.has(k)) continue; seen.add(k);
+    recs.push({ x, z: 0, n, mega: true, open: true });
+  }
+  for (const rec of recs) makeTillSet(rec, !!rec.mine);
+  TILLBTNS.recs = recs;
+})();
+
+function hitWhBtns(ray) {
+  if (!WHBTNS.hits.length) return false;
+  const hits = ray.intersectObjects(WHBTNS.hits, false);
+  if (!hits.length) return false;
+  if (CAMZ.on && CAMZ.kind !== 'wh' && CAMZ.kind !== 'panel') { /* still press */ }
+  const m = hits[0].object;
+  if (!CAMZ.on || (CAMZ.kind !== 'wh' && CAMZ.kind !== 'btns')) {
+    /* allow direct press when close; zoom if first tap from far is handled by addI */
+  }
+  pressMesh(m);
+  if (typeof m.userData.act === 'function') m.userData.act();
+  return true;
+}
+
+(function buildWarehouseButtons() {
+  const WHS = { level: 0, restrain: false, compact: false, wrap: false, rackLit: true, chillOpen: false, fzOpen: false };
+  WHBTNS.state = WHS;
+  /* pedestal by the dock */
+  const ped = new THREE.Group();
+  ped.position.set(DOCK.x + DOCK.w / 2 + 0.85, 0, STORE.z0 + 1.15);
+  scene.add(ped);
+  box(0.55, 1.05, 0.28, M(0x374151), 0, 0.52, 0, ped);
+  box(0.58, 0.04, 0.32, M(0xf5c400), 0, 1.07, 0, ped);
+  const title = textPanel(0.52, 0.1, 'DOCK & YARD', { bg: '#0b1f5c', fg: '#f5c400', px: 0.6 }, 256);
+  title.position.set(0, 1.16, 0.15); ped.add(title);
+  const y = 1.10;
+  const acts = [];
+
+  /* dock leveller */
+  const lev = box(DOCK.w - 0.2, 0.08, 1.6, M(0x6b7280), DOCK.x, 0.06, STORE.z0 + 0.7, scene);
+  WHS.lev = lev;
+  acts.push(['LEVEL', 0xf59e0b, () => {
+    WHS.level = WHS.level ? 0 : 1;
+    tween(0.6, q => { const k = WHS.level ? q : 1 - q; lev.position.y = 0.06 + k * 0.45; lev.rotation.x = -k * 0.18; });
+    tone(200, 0.2, 'sawtooth', 0.05); say(WHS.level ? '🔼 Dock leveller UP' : '🔽 Dock leveller DOWN', 1800);
+  }]);
+  acts.push(['DOOR', 0x22c55e, () => {
+    if (world.dock) { world.dock.target = world.dock.target ? 0 : 1; world.dock.t = 999; }
+    say(world.dock && world.dock.target ? '🚪 Dock door opening' : '🚪 Dock door closing', 1800);
+  }]);
+
+  /* lorry restraint + light */
+  const bar = box(0.08, 0.08, 1.4, M(0xf5c400), DOCK.x, 0.7, STORE.z0 - 0.55, scene);
+  const rLed = box(0.12, 0.12, 0.08, B(0x7f1d1d), DOCK.x + DOCK.w / 2 + 0.35, 2.4, STORE.z0 + 0.1, scene);
+  WHS.bar = bar; WHS.rLed = rLed; bar.rotation.z = 0.15;
+  acts.push(['LOCK', 0xef4444, () => {
+    WHS.restrain = !WHS.restrain;
+    tween(0.35, q => { const k = WHS.restrain ? q : 1 - q; bar.rotation.z = 0.15 - k * 1.2; bar.position.y = 0.7 - k * 0.25; });
+    rLed.material = B(WHS.restrain ? 0x4ade80 : 0xff2d2d);
+    tone(WHS.restrain ? 500 : 300, 0.12, 'square', 0.06);
+    say(WHS.restrain ? '🔒 Lorry restraint ON – light GREEN, wheels locked' : '🔓 Lorry restraint OFF – light RED', 2000);
+  }]);
+
+  /* compactor by the west warehouse wall */
+  const comp = new THREE.Group(); comp.position.set(-18.6, 0, -40.2); scene.add(comp);
+  box(1.4, 1.6, 1.1, M(0x4b5563), 0, 0.8, 0, comp);
+  const ram = box(0.9, 0.7, 0.2, M(0x9ca3af), 0, 0.7, 0.35, comp);
+  const cLed = box(0.1, 0.1, 0.04, B(0x14532d), 0.5, 1.5, 0.56, comp);
+  acts.push(['CRUSH', 0x78716c, () => {
+    if (WHS.compact) return say('♻️ Compactor is already running', 1400);
+    WHS.compact = true; cLed.material = B(0xef4444);
+    tone(80, 0.8, 'sawtooth', 0.07);
+    tween(0.7, q => { ram.position.z = 0.35 - q * 0.55; }, () => tween(0.6, q => { ram.position.z = 0.35 - (1 - q) * 0.55; }, () => { WHS.compact = false; cLed.material = B(0x22c55e); say('♻️ Compactor cycle complete', 1600); }));
+  }]);
+
+  /* pallet wrapper */
+  const wrap = new THREE.Group(); wrap.position.set(-11.2, 0, -38.6); scene.add(wrap);
+  const turn = cyl(0.55, 0.55, 0.08, M(0x374151), 16, wrap); turn.position.y = 0.06;
+  const pal = box(0.7, 0.85, 0.7, M(0xc45c26), 0, 0.55, 0, wrap);
+  const arm = box(0.06, 1.6, 0.06, M(0x9ca3af), 0.62, 0.9, 0, wrap);
+  const film = box(0.08, 0.35, 0.08, M(0x93c5fd), 0.62, 0.5, 0, wrap);
+  film.material.transparent = true; film.material.opacity = 0.55;
+  WHS.wrapG = wrap; WHS.wrapArm = arm; WHS.film = film;
+  acts.push(['WRAP', 0x38bdf8, () => {
+    if (WHS.wrap) return say('🌀 Wrapper already running', 1400);
+    WHS.wrap = true; let t = 0;
+    const iv = setInterval(() => {
+      t += 0.08; wrap.rotation.y = t * 4; arm.position.y = 0.5 + Math.abs(Math.sin(t * 2)) * 0.9; film.position.y = arm.position.y - 0.3;
+      if (t > 2.2) { clearInterval(iv); WHS.wrap = false; wrap.rotation.y = 0; arm.position.y = 0.9; film.position.y = 0.5; say('🌀 Pallet wrapped', 1600); }
+    }, 40);
+    tone(400, 0.15, 'sine', 0.05); say('🌀 Pallet wrapper spinning…', 1600);
+  }]);
+
+  /* rack lights – reuse high-bay lights if present */
+  acts.push(['RACK LT', 0xf5c400, () => {
+    WHS.rackLit = !WHS.rackLit;
+    const lights = (typeof PANEL !== 'undefined' && PANEL.whLights) ? PANEL.whLights : [];
+    for (const l of lights) l.visible = WHS.rackLit;
+    if (WHS.rackExtra) for (const l of WHS.rackExtra) l.visible = WHS.rackLit;
+    say(WHS.rackLit ? '💡 Warehouse rack lights ON' : '🌙 Warehouse rack lights OFF', 1800);
+  }]);
+  WHS.rackExtra = [];
+  for (const [x, z] of [[-6, -36], [-10, -36], [-13, -33], [2, -36]]) {
+    const l = new THREE.PointLight(0xfff3d0, LOW ? 0 : 0.4, 6);
+    l.position.set(x, 4.6, z); scene.add(l); WHS.rackExtra.push(l);
+    box(0.25, 0.06, 0.25, M(0x222222), x, 5.0, z, scene);
+  }
+
+  /* chiller door (warehouse chiller ~1.2, -36.6) */
+  const chillDoor = box(0.08, 1.4, 0.9, M(0xc8e6ff), 0.7, 0.9, -36.6, scene);
+  chillDoor.material.transparent = true; chillDoor.material.opacity = 0.55;
+  WHS.chillDoor = chillDoor;
+  acts.push(['CHILLER', 0x67e8f9, () => {
+    WHS.chillOpen = !WHS.chillOpen;
+    tween(0.4, q => { const k = WHS.chillOpen ? q : 1 - q; chillDoor.rotation.y = -k * 1.4; chillDoor.position.x = 0.7 + k * 0.35; });
+    if (typeof WH76 !== 'undefined' && WHS.chillOpen) { WH76.chillerC = Math.min(8, (WH76.chillerC || 3) + 0.4); }
+    say(WHS.chillOpen ? '❄️ Chiller door OPEN' : '❄️ Chiller door closed', 1800);
+  }]);
+
+  /* warehouse freezer door */
+  const fzFrame = box(1.1, 2.0, 0.12, M(0x4b5563), -4.6, 1.05, -41.85, scene);
+  const fzDoor = box(0.95, 1.8, 0.08, M(0x93c5fd), -4.6, 1.05, -41.78, scene);
+  const fzH = textPanel(0.5, 0.14, 'FREEZER', { bg: '#0b1f5c', fg: '#7dd3fc', px: 0.7 }, 128);
+  fzH.position.set(-4.6, 2.15, -41.7); scene.add(fzH);
+  WHS.fzDoor = fzDoor;
+  acts.push(['FREEZER', 0x38bdf8, () => {
+    WHS.fzOpen = !WHS.fzOpen;
+    tween(0.45, q => { const k = WHS.fzOpen ? q : 1 - q; fzDoor.rotation.y = k * 1.5; fzDoor.position.x = -4.6 - k * 0.45; });
+    tone(WHS.fzOpen ? 300 : 220, 0.1, 'sine', 0.04);
+    say(WHS.fzOpen ? '🧊 Warehouse freezer door OPEN – keep it short!' : '🧊 Warehouse freezer door closed', 2000);
+  }]);
+
+  /* place the 8 buttons on the pedestal, 2 columns */
+  acts.forEach((a, i) => {
+    const col = i % 2, row = (i / 2) | 0;
+    const x = col ? 0.14 : -0.14, yy = 0.95 - row * 0.14;
+    physBtn(x, yy, 0.16, a[1], a[0], a[2], ped, WHBTNS.hits, 0.07, 0.05);
+  });
+  addI({ pos: V(DOCK.x + DOCK.w / 2 + 0.85, 1.2, STORE.z0 + 1.15), r: 1.7, prio: 1.8, label: () => 'Dock & yard 3D controls 🚚', use: () => {
+    ped.updateMatrixWorld(true);
+    const n = new THREE.Vector3(); ped.getWorldDirection(n);
+    if (n.lengthSq() < 0.01) n.set(0, 0, 1);
+    const f = frameInspect(ped, n);
+    if (f) inspect3D('wh', f.pos, f.look, f.fov);
+  } });
+  addI({ pos: V(-11.2, 1, -38.6), r: 1.5, label: () => 'Pallet wrapper 🌀', use: () => acts[4][2]() });
+  addI({ pos: V(-18.6, 1, -40.2), r: 1.5, label: () => 'Cardboard / waste compactor ♻️', use: () => acts[3][2]() });
+  addI({ pos: V(0.7, 1, -36.6), r: 1.3, label: () => WHS.chillOpen ? 'Close the warehouse chiller ❄️' : 'Open the warehouse chiller ❄️', use: () => acts[6][2]() });
+  addI({ pos: V(-4.6, 1, -41.2), r: 1.4, label: () => WHS.fzOpen ? 'Close the warehouse freezer 🧊' : 'Open the warehouse freezer 🧊', use: () => acts[7][2]() });
+})();
+
+canvas.addEventListener('pointerdown', e => {
+  if (!S.started || S.paused || S.modal) return;
+  setNDC(e);
+  if (CAMZ.on && !CAMZ.leaving) {
+    if (hitWhBtns(ray)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+    return;
+  }
+  if (S.mode === 'walk') {
+    if (hitTillBtns(ray) || hitWhBtns(ray)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+  }
+}, { capture: true });
+
+Object.assign(window.__game, { hideInspectHUD, WHBTNS, TILLBTNS, VERSION, hitWhBtns });

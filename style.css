@@ -261,3 +261,35 @@ body.low .pickChip,body.low .bigGift{animation:none}
 
 #bZoomOut{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 96px);z-index:16;background:#0b1f5c;color:#fff;border:0;border-radius:24px;padding:10px 22px;font:800 16px Arial,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)}
 #bZoomOut.hidden{display:none!important}
+
+/* v7.7.1: hide HUD while 3D-inspecting, keep only Back */
+body.inspect3d #hud .top,
+body.inspect3d #hint,
+body.inspect3d #idCard,
+body.inspect3d #say,
+body.inspect3d #banner,
+body.inspect3d #annBanner,
+body.inspect3d #custBar,
+body.inspect3d #shopList,
+body.inspect3d #freeBadge,
+body.inspect3d #miniMap,
+body.inspect3d .walkui,
+body.inspect3d #hud .bottom #bTotal,
+body.inspect3d #hud .bottom #bWalk,
+body.inspect3d #hud .bottom #bView,
+body.inspect3d #hud .bottom #bMore,
+body.inspect3d #hud .bottom #bVoid,
+body.inspect3d #hud .bottom #drawer { display:none !important; visibility:hidden !important; }
+body.inspect3d #bZoomOut { display:block !important; visibility:visible !important; position:fixed; left:50%; bottom:calc(var(--sb,0px) + 18px); transform:translateX(-50%); z-index:30; pointer-events:auto; }
+
+body.inspect3d .shiftChip,
+body.inspect3d #hud .shiftChip { display:none !important; visibility:hidden !important; }
+body.inspect3d #hud.walk .bottom,
+body.inspect3d #hud.fly .bottom { display:flex !important; visibility:visible !important; justify-content:center; pointer-events:none; background:transparent; }
+body.inspect3d #hud.walk .bottom > :not(#bZoomOut),
+body.inspect3d #hud.fly .bottom > :not(#bZoomOut),
+body.inspect3d #hud.walk .bottom .stack,
+body.inspect3d #hud.fly .bottom .stack { display:none !important; }
+body.inspect3d #hud.walk #bZoomOut,
+body.inspect3d #hud.fly #bZoomOut,
+body.inspect3d #bZoomOut { display:block !important; visibility:visible !important; pointer-events:auto !important; position:fixed; left:50%; bottom:calc(var(--sb,0px) + 18px); transform:translateX(-50%); z-index:40; }
