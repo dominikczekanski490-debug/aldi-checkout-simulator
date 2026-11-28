@@ -251,3 +251,10 @@ body.low .pickChip,body.low .bigGift{animation:none}
 .rcpt .rLogo{margin:2px 0 6px}.rcpt .rLogo span{display:inline-block;background:#0b1f5c;color:#fff;font:900 22px/1 Arial,sans-serif;letter-spacing:2px;padding:6px 12px;border-radius:4px;border-bottom:4px solid #ff7a00;box-shadow:0 4px 0 #ffc20e}
 .rcpt .rTot{font-size:16px}.rcpt .rBar{letter-spacing:-1px;font-size:18px}
 .rcpt .r span:last-child{white-space:nowrap}
+
+#zoomUI{z-index:22;padding:calc(var(--st) + 6px) 8px calc(var(--sb) + 8px);background:rgba(5,12,40,.86);align-items:stretch;flex-direction:column}
+#zoomUI .zoomBox{flex:1;display:flex;flex-direction:column;min-height:0;width:100%;max-width:980px;margin:0 auto}
+#zoomUI .zoomBar{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-shrink:0}
+#zoomUI .zoomBar span{color:#fff;font:800 16px/1.2 Arial,sans-serif;flex:1}
+#zoomClose{background:#fff;color:#0b1f5c;border:0;border-radius:22px;padding:10px 16px;font:800 15px Arial;flex-shrink:0}
+#zoomC{width:100%;height:auto;flex:0 1 auto;aspect-ratio:4/3;max-height:calc(100dvh - 8rem);background:#111;border-radius:10px;touch-action:none;object-fit:contain}

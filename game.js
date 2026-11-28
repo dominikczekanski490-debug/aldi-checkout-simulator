@@ -3208,7 +3208,7 @@ function updateCrowd(dt) {
     if (d < sp) { c.i = (c.i + 1) % c.loop.length; } else { p.x += dx / d * sp; p.z += dz / d * sp; c.car.rotation.y = Math.atan2(dx, dz); }
   }
   for (const w of walkers) {
-    if (!w.path.length) { planWalker(w); continue; }
+    if (!w.path.length) { if (X.evac) { animLimbs(w.mesh, false); continue; } planWalker(w); continue; }
     const m = w.mesh, tg = w.path[0], dx = tg.x - m.position.x, dz = tg.z - m.position.z, d = Math.hypot(dx, dz), sp = 1.1 * dt;
     if (d < sp) { w.path.shift(); } else { m.position.x += dx / d * sp; m.position.z += dz / d * sp; m.rotation.y = Math.atan2(dx, dz); }
     animLimbs(m, true);
@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.5 · buses, Click & Collect, parking tickets, car alarms, lost child, police, power cut, Black Friday rush, store upgrades, receipt printers · 27 Nov 2026';
+const VERSION = 'v7.6 · zoomable lane screen & till keypad, fuller store, warehouse controls, fire evacuation · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -3507,7 +3507,7 @@ function updateMisc(dt) {
   UI.t -= dt; if (UI.t <= 0) { UI.t = LOW ? 1.2 : 0.5; if (S.mode === 'till' && X.ready2) drawScreen(); }
   if (X.evac && world.strobes) world.strobes.material.color.setHex(Math.floor(now() / 180) % 2 ? 0xff1744 : 0x550000);
   // evacuating / closing shoppers disappear once outside
-  for (const s of shoppers) if (s.evac && s.mesh.position.z > 8) s.mesh.visible = false;
+  for (const s of shoppers) if (s.evac && s.mesh.position.z > 8 && !(X.assembly && s.mesh.position.z < X.assembly.z + 8)) s.mesh.visible = true;
   if (world.lanyard) world.lanyard.visible = S.mode === 'walk' && !X.drone;
 }
 // iPhone sound: unlock on every gesture, play through the silent switch, resume after interruptions
@@ -4265,7 +4265,7 @@ function updateWeather(dt) {
     y -= vy * dt; if (snow) x += Math.sin(t + i) * 0.4 * dt;
     if (y < 0 || Math.abs(x - cp.x) > 25 || Math.abs(z - cp.z) > 25) { x = cp.x + rand(-25, 25); z = cp.z + rand(-25, 25); y = y < 0 || p[i * 3 + 1] < -10 ? rand(10, 16) : rand(0, 16); }
     // keep it outside (not under the roof or the canopy)
-    if (((x > STORE.x0 - 0.5 && x < STORE.x1 + 0.5 && z < 9.8) || (x > 38 && x < 64.5 && z < 4.5 && z > -36.5)) && y < CEIL + 1 || (x > -140.5 && x < -38 && z < 5.5 && z > -62.5 && y < 10.5)) { p[i * 3] = x; p[i * 3 + 1] = -50; p[i * 3 + 2] = z; continue; }
+    if (((x > STORE.x0 - 0.5 && x < STORE.x1 + 0.5 && z < 9.8) || (x > 38 && x < 64.5 && z < 4.5 && z > -36.5)) && y < CEIL + 1 || (x > -140.5 && x < -38 && z < 5.5 && z > -84.5 && y < 10.5)) { p[i * 3] = x; p[i * 3 + 1] = -50; p[i * 3 + 2] = z; continue; }
     p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z;
   }
   WX.pts.geometry.attributes.position.needsUpdate = true;
@@ -5475,7 +5475,7 @@ function buildMega() {
   const st = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.06, 5.6), B(0xffffff), all.length), ho = new THREE.InstancedMesh(new THREE.BoxGeometry(0.36, 0.08, 5.8), M(0xc9ced3), la.length);
   all.forEach(([x, y, z], i) => { mtx.makeTranslation(x, y, z); st.setMatrixAt(i, mtx); if (i < la.length) { mtx.makeTranslation(x, y + 0.02, z); ho.setMatrixAt(i, mtx); } }); ho.userData.housing = true; scene.add(st, ho);
   const wall = (cx, cz, w, d, h = WH, y = h / 2) => { box(w, h, d, wallM, cx, y, cz, scene); addCol(cx, cz, w, d); };
-  wall(CX, MG.z0 - T / 2, W + 0.6, T);
+  wall((MG.x0 - 108) / 2, MG.z0 - T / 2, -108 - MG.x0, T); wall((-90 + MG.x1) / 2, MG.z0 - T / 2, MG.x1 + 90, T); box(W + 0.6, WH - 3.2, T, wallM, CX, 3.2 + (WH - 3.2) / 2, MG.z0 - T / 2, scene);
   wall(MG.x0 - T / 2, (MG.z0 - 24) / 2, T, -24 - MG.z0 + 0.3); wall(MG.x0 - T / 2, (-20 + MG.z1 + 0.3) / 2, T, MG.z1 + 0.3 + 20);
   box(T, WH - 3.2, 4, wallM, MG.x0 - T / 2, 3.2 + (WH - 3.2) / 2, -22, scene);
   wall(MG.x1 + 0.15, (MG.z0 + STORE.z0 - 0.3) / 2, T, STORE.z0 - 0.3 - MG.z0);
@@ -5936,7 +5936,7 @@ function drawMini() {
 function openMap(fromSign) {
   const canTP = X.free || fromSign;
   const groups = {}; for (const d of MEGA.dest) (groups[d.grp] = groups[d.grp] || []).push(d);
-  const order = ['Hubs', 'Zones', 'Aisles 1–29', 'Aisles 30–49', 'Upstairs', 'Outside'];
+  const order = ['Hubs', 'Zones', 'Aisles 1–29', 'Aisles 30–49', 'Aisles 50–55', 'Upstairs', 'Outside'];
   showInfo('🗺️ Store map', `<canvas id="mapC" class="mapC"></canvas><p class="mapNote">${canTP ? '⚡ Tap a place on the map or in the list to <b>fast travel</b> there.' : '📍 Red pin = you are here. Find a yellow ⚡ <b>Fast travel</b> post (or use Free mode) to teleport.'}</p><div class="mapList">${order.filter(k => groups[k]).map(k => `<h4>${k}</h4><div>` + groups[k].map(d => `<button data-dest="${MEGA.dest.indexOf(d)}" ${canTP ? '' : 'disabled'}>${d.lvl === 1 ? '⬆ ' : ''}${d.n}</button>`).join('') + '</div>').join('')}</div>`, 'Close map');
   const c = $('#mapC'), W = Math.min(560, innerWidth - 60), H = Math.round(W * MAP.cv.height / MAP.cv.width); c.width = W * 2; c.height = H * 2; c.style.width = W + 'px'; c.style.height = H + 'px';
   const g = c.getContext('2d'); g.drawImage(MAP.cv, 0, 0, c.width, c.height);
@@ -7345,3 +7345,864 @@ drawMini = function () {
   }
 };
 Object.assign(window.__game, { rcp: { RCP, paperOut, tapPrinter, rcpPrint, rcpMake, rcpItems, refill } });
+
+// =====================================================================
+// ---------- v7.6: zoomable lane screen + till keypad, store detail -----
+// =====================================================================
+const ZOOM = { on: false, kind: null, t: 0, khit: [], cv: null, st: null };
+(function () {
+  ZOOM.cv = $('#zoomC');
+  $('#zoomClose').onclick = () => closeZoom();
+  const tap = e => { if (!ZOOM.on) return; e.preventDefault(); e.stopPropagation(); zoomTap(e); };
+  ZOOM.cv.addEventListener('pointerdown', tap);
+})();
+
+function openZoom(kind, extra) {
+  ac(); ZOOM.on = true; ZOOM.kind = kind; ZOOM.st = extra || null; S.modal = 'zoomUI';
+  $('#zoomUI').classList.add('show');
+  $('#zoomTitle').textContent = kind === 'kb' ? 'Till keyboard' : kind === 'sco' ? `Self-checkout ${(extra && extra.n) || ''}` : 'Lane screen';
+  if (typeof view !== 'undefined' && view === 'kb') { view = 'pov'; layout(); }
+  $('#bMore').textContent = kind === 'kb' ? '✖' : '⌨️';
+  drawZoom();
+}
+function closeZoom() {
+  if (!ZOOM.on) return;
+  ZOOM.on = false; ZOOM.kind = null; ZOOM.st = null;
+  $('#zoomUI').classList.remove('show');
+  if (S.modal === 'zoomUI') S.modal = null;
+  if ($('#bMore')) $('#bMore').textContent = '⌨️';
+}
+const _closeModal76 = closeModal;
+closeModal = function () { if (ZOOM.on) closeZoom(); _closeModal76(); };
+
+// ---- selected lane / SCO live basket ----
+function laneBasket(n) {
+  if (n === TILL_NO) {
+    const c = current(), st = laneStatus(n);
+    return { n, mine: true, who: 'Dominik', status: st[0], flag: st[1], lines: c ? c.lines.filter(l => !l.voided) : [], tot: c ? (c.phase === 'paying' ? c.total$ : custTotal(c)) : 0, paying: !!(c && c.phase === 'paying'), empty: !c || !c.lines.length, help: st[0] === 'Help needed' || (typeof stations !== 'undefined' && (stations.find(s => s.kind === 'mytill') || {}).fault) };
+  }
+  UI.lives = UI.lives || {};
+  const st = laneStatus(n), sg = signs.find(s => s.n === n), fault = typeof stations !== 'undefined' && (stations.find(s => s.kind === 'till' && s.n === n) || {}).fault;
+  let b = UI.lives['L' + n];
+  if (!b || b.st !== st[0]) {
+    const lines = (st[0] === 'Closed' || st[0] === 'Waiting') ? [] : Array.from({ length: randi(3, 9) }, () => { const d = pick(PRODUCTS); return { name: d.name, price: d.p || 99 }; });
+    b = UI.lives['L' + n] = { st: st[0], lines, tot: lines.reduce((s, l) => s + l.price, 0), who: (sg && sg.staff && (sg.staff.name || sg.staff)) || 'Colleague' };
+  }
+  return { n, who: b.who, status: st[0], flag: st[1], lines: b.lines, tot: b.tot, paying: st[0] === 'Paying', empty: !b.lines.length, help: st[0] === 'Help needed' || !!fault, fault };
+}
+function scoBasket(n) {
+  const st = typeof stations !== 'undefined' && stations.find(s => s.kind === 'sco' && s.n === n);
+  const mega = n >= 21;
+  UI.lives = UI.lives || {};
+  if (st) {
+    const status = st.oos ? 'Closed' : st.fault ? 'Help needed' : st.susp ? 'Suspended' : (st.cust || st.player) ? 'Scanning' : 'Waiting';
+    let b = UI.lives['S' + n];
+    if (!b || b.st !== status) {
+      const lines = (status === 'Scanning' || status === 'Help needed' || status === 'Suspended') ? Array.from({ length: randi(2, 8) }, () => { const d = pick(PRODUCTS); return { name: d.name, price: d.p || 99 }; }) : [];
+      b = UI.lives['S' + n] = { st: status, lines, tot: lines.reduce((s, l) => s + l.price, 0) };
+    }
+    return { n, sco: true, who: st.player ? 'you' : 'Self-checkout', status, flag: st.oos ? 0 : st.fault ? 2 : 1, lines: b.lines, tot: b.tot, empty: !b.lines.length, help: !!st.fault, fault: st.fault, st };
+  }
+  // megastore SCOs 21–32 (not full stations)
+  const k = (now() / 1000 + n * 5.1) % 28, status = k < 16 ? 'Scanning' : k < 22 ? 'Paying' : 'Waiting';
+  let b = UI.lives['Q' + n];
+  if (!b || b.st !== status) {
+    const lines = status === 'Waiting' ? [] : Array.from({ length: randi(2, 7) }, () => { const d = pick(PRODUCTS); return { name: d.name, price: d.p || 99 }; });
+    b = UI.lives['Q' + n] = { st: status, lines, tot: lines.reduce((s, l) => s + l.price, 0) };
+  }
+  return { n, sco: true, who: 'Self-checkout', status, flag: 1, lines: b.lines, tot: b.tot, empty: !b.lines.length, help: false };
+}
+function selectedInfo() {
+  if ((UI.screen === 'lanes' || UI.screen === 'mtl') && UI.sel) return laneBasket(UI.sel);
+  if ((UI.screen === 'sco' || UI.screen === 'msco') && UI.sel) return scoBasket(UI.sel);
+  return laneBasket(TILL_NO);
+}
+
+// mutate tabs: Status → Device, add Approve Help
+if (UI_TABS.Status && !UI_TABS.Device) { UI_TABS.Device = UI_TABS.Status; delete UI_TABS.Status; }
+if (UI_TABS.Lane && !UI_TABS.Lane[1].some(b => b[1] === 'approve')) UI_TABS.Lane[1].push(['Approve Help', 'approve']);
+
+const _drawTillUI76 = drawTillUI;
+drawTillUI = function () {
+  const c = screenTex.userData.canvas, g = screenTex.userData.g, W = c.width, H = c.height, u = W / 640; const R = UI.regions = [];
+  g.save(); g.scale(u, u); g.textBaseline = 'middle';
+  g.fillStyle = '#e8eef6'; g.fillRect(0, 0, 640, 480);
+  g.fillStyle = '#0b2a6b'; g.fillRect(0, 0, 640, 40);
+  drawAldiLogo(g, 8, 6, 28);
+  g.textAlign = 'left'; g.font = 'bold 16px Arial'; g.fillStyle = '#fff'; g.fillText(`Lane ${TILL_NO} · ${S.open ? 'Signed on: Dominik' : 'Closed'}${X.keyIn ? ' · 🔑 Mgr' : ''}${X.suspended ? ' · ⏸' : ''}`, 44, 20);
+  for (const [lab, x, w, act] of [['Change Screen', 392, 120, 'chg'], ['Unselect Lane', 518, 116, 'unsel']]) { rr(g, x, 7, w, 26, 6, '#dfe6ef'); g.fillStyle = '#0b1f5c'; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.fillText(lab, x + w / 2, 21); R.push({ x, y: 7, w, h: 26, act }); }
+  const info = selectedInfo();
+  const title = UI.enq ? 'Item Enquiry' : (UI.sel ? `${info.sco ? 'SCO' : 'Lane'} ${info.n} · ${info.status}` : 'Your Shopping');
+  g.textAlign = 'left'; g.fillStyle = '#0b1f5c'; g.font = 'bold 15px Arial'; g.fillText(title, 10, 54);
+  rr(g, 8, 64, 314, 170, 6, info.help ? '#ffcdd2' : '#cfe9fb');
+  if (UI.enq) {
+    const list = UI.enqList || (UI.enqList = PRODUCTS.filter(p => p && p.name && !p.coupon && p.p > 0));
+    const start = UI.enqScroll || 0, rows = list.slice(start, start + 8);
+    rows.forEach((d, k) => {
+      const y = 76 + k * 20; if (k === 0) rr(g, 12, y - 9, 274, 19, 4, '#fff3c4');
+      g.fillStyle = '#111'; g.textAlign = 'left'; g.font = '12px Arial';
+      let n = d.name; if (n.length > 28) n = n.slice(0, 27) + '…';
+      g.fillText(n, 16, y); g.textAlign = 'right'; g.fillText(money(d.p), 282, y);
+      R.push({ x: 12, y: y - 9, w: 274, h: 19, act: 'enqpick:' + (start + k) });
+    });
+    g.fillStyle = '#0b1f5c'; g.font = '11px Arial'; g.textAlign = 'left'; g.fillText('Tap an item · or type a code on the keypad', 16, 226);
+  } else if (info.paying) {
+    g.textAlign = 'center'; g.fillStyle = '#0b1f5c'; g.font = 'bold 20px Arial'; g.fillText('TOTAL TO PAY', 160, 110);
+    g.fillStyle = '#d50000'; g.font = 'bold 42px Arial'; g.fillText(money(info.tot), 160, 160); g.fillStyle = '#333'; g.font = 'bold 14px Arial'; g.fillText(info.mine ? 'Cash or card – finish on the till' : `Cashier: ${info.who}`, 160, 205);
+  } else if (!info.empty) {
+    const rows = info.lines.slice(-8).reverse();
+    rows.forEach((l, k) => { const y = 76 + k * 20; if (k === 0) rr(g, 12, y - 9, 274, 19, 4, '#fff3c4'); g.fillStyle = l.void || l.voided ? '#d50000' : '#111'; g.textAlign = 'left'; g.font = (k === 0 ? 'bold ' : '') + '12px Arial'; let n = l.name; if (n.length > 30) n = n.slice(0, 29) + '…'; g.fillText(n, 16, y); g.textAlign = 'right'; g.fillText(money(l.price), 282, y); });
+  } else {
+    g.textAlign = 'center'; g.fillStyle = '#0b1f5c'; g.font = 'bold 18px Arial';
+    const msg = info.status === 'Closed' ? `${info.sco ? 'SCO' : 'Lane'} ${info.n} is closed` : UI.sel ? `${info.sco ? 'SCO' : 'Lane'} ${info.n}: ${info.status}` : (S.open ? (current() ? 'Scan the first item' : 'Waiting for customers…') : 'Scan staff barcode to sign on');
+    g.fillText(msg, 160, 130);
+    if (!UI.sel && S.lastSale) { g.font = '14px Arial'; g.fillText('Last sale ' + money(S.lastSale), 160, 165); }
+    if (UI.sel) { g.font = '13px Arial'; g.fillText(info.who ? `Operated by ${info.who}` : '', 160, 165); }
+  }
+  if (info.help && !UI.enq) {
+    rr(g, 20, 200, 260, 26, 6, '#c62828'); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 13px Arial'; g.fillText('✓ Approve help', 150, 213);
+    R.push({ x: 20, y: 200, w: 260, h: 26, act: 'btn:approve' });
+  }
+  rr(g, 292, 70, 24, 70, 4, '#9cc9e8'); rr(g, 292, 156, 24, 70, 4, '#9cc9e8'); g.fillStyle = '#0b1f5c'; g.textAlign = 'center'; g.font = 'bold 14px Arial'; g.fillText('▲', 304, 105); g.fillText('▼', 304, 191);
+  R.push({ x: 292, y: 70, w: 24, h: 70, act: 'scroll:-1' }, { x: 292, y: 156, w: 24, h: 70, act: 'scroll:1' });
+  rr(g, 8, 240, 314, 34, 6, '#ffffff'); g.fillStyle = '#0b1f5c'; g.textAlign = 'left'; g.font = 'bold 16px Arial'; g.fillText('Total', 18, 257);
+  g.textAlign = 'right'; g.font = 'bold 22px Arial'; g.fillText(info.empty && !info.paying ? '£0.00' : money(info.tot || 0), 314, 257);
+  rr(g, 8, 280, 314, 26, 4, '#111'); g.fillStyle = '#5dff9a'; g.textAlign = 'left'; g.font = 'bold 15px monospace';
+  const msg = X.kbBuf ? '> ' + X.kbBuf : (X.kbMsg && now() - X.kbMsgT < 6000 ? X.kbMsg : '> _'); g.fillText((msg.length > 34 ? msg.slice(0, 34) : msg) + (X.qty > 1 ? `  QTY ${X.qty}×` : ''), 14, 293);
+  Object.keys(UI_TABS).forEach((t, i) => { const x = 8 + i * 79; rr(g, x, 312, 75, 28, 6, UI_TABS[t][0]); if (UI.tab === t) { g.strokeStyle = '#0b1f5c'; g.lineWidth = 2; g.stroke(); } g.fillStyle = '#222'; g.textAlign = 'center'; g.font = 'bold 12px Arial'; g.fillText(t, x + 37, 326); R.push({ x, y: 312, w: 75, h: 28, act: 'tab:' + t }); });
+  const [tc, btns] = UI_TABS[UI.tab] || UI_TABS.Transaction;
+  btns.slice(0, 6).forEach(([lab, act], i) => { const x = 8 + (i % 3) * 105, y = 348 + Math.floor(i / 3) * 34, h = 32; rr(g, x, y, 100, h, 6, tc); g.fillStyle = '#222'; g.textAlign = 'center'; g.font = 'bold 12px Arial'; g.fillText(lab, x + 50, y + 16); R.push({ x, y, w: 100, h, act: 'btn:' + act }); });
+  g.fillStyle = '#556'; g.font = '12px Arial'; g.textAlign = 'left'; g.fillText(UI.sel ? `Selected: ${UI.screen === 'sco' || UI.screen === 'msco' ? 'SCO' : 'Lane'} ${UI.sel}${info.help ? ' · HELP' : ''}` : 'Tap a lane to select it', 10, 420);
+  const views = { lanes: 'Lanes 1–10', sco: 'Self Checkouts', mtl: 'Tills 7–15', msco: 'SCO 21–32' };
+  g.fillStyle = '#0b1f5c'; g.font = 'bold 15px Arial'; g.fillText(views[UI.screen] || 'Lanes', 332, 54);
+  let list;
+  if (UI.screen === 'lanes') list = Array.from({ length: 10 }, (_, i) => [i + 1, ...laneStatus(i + 1)]);
+  else if (UI.screen === 'sco') list = (typeof stations !== 'undefined' ? stations.filter(s => s.kind === 'sco').map(s => [s.n, s.oos ? 'Closed' : s.fault ? 'Help needed' : s.susp ? 'Suspended' : s.cust || s.player ? 'Scanning' : 'Waiting', s.oos ? 0 : s.fault ? 2 : 1]) : []);
+  else if (UI.screen === 'mtl') list = Array.from({ length: 9 }, (_, i) => { const n = 7 + i, k = (now() / 1000 + n * 6.1) % 30; return [n, k < 18 ? 'Scanning' : k < 24 ? 'Paying' : 'Waiting', 1]; });
+  else list = Array.from({ length: 12 }, (_, i) => { const n = 21 + i, k = (now() / 1000 + n * 5.1) % 28; return [n, k < 16 ? 'Scanning' : k < 22 ? 'Paying' : 'Waiting', 1]; });
+  const rh = list.length > 10 ? 27 : 40;
+  list.forEach(([n, txt, st], i) => {
+    const y = 64 + i * rh, h = rh - 5; if (y + h > 470) return;
+    rr(g, 330, y, 302, h, Math.min(12, h / 2), '#0b1f5c');
+    if (UI.sel === n) { g.strokeStyle = '#ffc20e'; g.lineWidth = 3; g.stroke(); }
+    g.fillStyle = st === 0 ? '#9e9e9e' : st === 2 ? (Math.floor(now() / 400) % 2 ? '#ff9100' : '#ffd180') : '#18e05a'; g.beginPath(); g.arc(348, y + h / 2, 6, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = 'bold 14px Arial'; g.fillText(`${UI.screen === 'sco' || UI.screen === 'msco' ? 'SCO' : 'Lane'} ${n}`, 362, y + h / 2);
+    g.textAlign = 'right'; g.font = '13px Arial'; g.fillText(txt, 622, y + h / 2); R.push({ x: 330, y, w: 302, h, act: 'sel:' + n });
+  });
+  g.restore(); screenTex.needsUpdate = true;
+  if (ZOOM.on && ZOOM.kind === 'lane') blitZoom(c);
+};
+
+const _tillUITap76 = tillUITap;
+tillUITap = function (uv) {
+  const x = uv.x * 640, y = (1 - uv.y) * 480; const r = UI.regions.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+  if (!r) return false; kbClick();
+  const [kind, v] = r.act.split(':');
+  if (r.act === 'chg') { UI.screen = ({ lanes: 'sco', sco: 'mtl', mtl: 'msco', msco: 'lanes' })[UI.screen] || 'lanes'; UI.sel = 0; UI.enq = false; }
+  else if (r.act === 'unsel') { UI.sel = 0; UI.enq = false; }
+  else if (kind === 'tab') UI.tab = v;
+  else if (kind === 'sel') { UI.sel = +v; UI.enq = false; const info = selectedInfo(); say(`${info.sco ? 'SCO' : 'Lane'} ${v}: ${info.status}${info.help ? ' – tap Approve Help' : ''}`); }
+  else if (kind === 'scroll') {
+    if (UI.enq) UI.enqScroll = Math.max(0, (UI.enqScroll || 0) + (+v) * 8);
+    else if (UI.lives) { /* no-op on basket */ }
+  } else if (kind === 'enqpick') {
+    const d = (UI.enqList || PRODUCTS)[+v]; if (d) { kpShow(`${d.name}: ${money(d.p)}`); say(`🔎 ${d.name} — ${money(d.p)}`); }
+  } else if (kind === 'btn') uiAction(v);
+  drawScreen(); return true;
+};
+
+const _uiAction76 = uiAction;
+uiAction = function (a) {
+  if (a === 'enq') {
+    UI.enq = !UI.enq; UI.enqScroll = 0;
+    if (UI.enq) { UI.enqList = PRODUCTS.filter(p => p && p.name && !p.coupon && p.p > 0); say('🔎 Item enquiry – tap a product to look up the price, or type a code on the keypad'); }
+    drawScreen(); return;
+  }
+  if (a === 'spot') {
+    if ((UI.screen === 'sco' || UI.screen === 'msco') && UI.sel) {
+      const info = scoBasket(UI.sel);
+      if (info.status === 'Closed') return say(`🔍 SCO ${info.n} is closed`);
+      if (info.empty && info.status === 'Waiting') return say(`🔍 SCO ${info.n}: no customer to check`);
+      const ok = Math.random() < 0.75;
+      if (!ok && info.st && !info.st.fault) setFault(info.st, 'unexpected');
+      return say(ok ? `🔍 Spot check on SCO ${info.n} – basket matches the receipt ✔` : `🔍 Spot check: unexpected item on SCO ${info.n} – go and help 🙋`);
+    }
+    const c = current(); if (!c || !c.lines.length) return say('Spot check: nobody to check right now'); return say(Math.random() < 0.8 ? '🔍 Spot check done – basket matches the receipt ✔' : '🔍 Spot check: one item missed! Scan it again 😬');
+  }
+  if (a === 'susp') {
+    if ((UI.screen === 'sco' || UI.screen === 'msco') && UI.sel) {
+      const st = typeof stations !== 'undefined' && stations.find(s => s.kind === 'sco' && s.n === UI.sel);
+      if (st) { st.susp = !st.susp; drawKiosk(st); return say(`SCO ${st.n} ${st.susp ? 'suspended ⏸' : 'resumed ▶'}`); }
+    }
+    if (UI.sel && UI.sel !== TILL_NO) {
+      const st = typeof stations !== 'undefined' && stations.find(s => s.kind === 'till' && s.n === UI.sel);
+      if (st) { st.susp = !st.susp; return say(`Lane ${st.n} ${st.susp ? 'suspended ⏸' : 'resumed ▶'}`); }
+    }
+    X.suspended = !X.suspended; return kpShow(X.suspended ? 'SALE SUSPENDED ⏸' : 'SALE RESUMED ▶');
+  }
+  if (a === 'approve') {
+    const n = UI.sel || TILL_NO;
+    const st = typeof stations !== 'undefined' && stations.find(s => s.n === n && (UI.screen === 'sco' || UI.screen === 'msco' ? s.kind === 'sco' : s.kind === 'till' || s.kind === 'mytill'));
+    if (!st || !st.fault) return say('No help request on the selected lane');
+    return fixed(st, `Help approved – ${st.kind === 'sco' ? 'SCO' : 'Lane'} ${st.n} is clear ✔`);
+  }
+  return _uiAction76(a);
+};
+
+// ---- 2D zoom drawing & input ----
+function blitZoom(src) {
+  const c = ZOOM.cv; if (!c) return;
+  const g = c.getContext('2d');
+  g.fillStyle = '#111'; g.fillRect(0, 0, c.width, c.height);
+  const r = Math.min(c.width / src.width, c.height / src.height), w = src.width * r, h = src.height * r;
+  ZOOM.dx = (c.width - w) / 2; ZOOM.dy = (c.height - h) / 2; ZOOM.dw = w; ZOOM.dh = h;
+  g.drawImage(src, ZOOM.dx, ZOOM.dy, w, h);
+}
+function drawZoom() {
+  if (!ZOOM.on) return;
+  const c = ZOOM.cv, g = c.getContext('2d');
+  if (ZOOM.kind === 'lane') { if (X.ready2) drawTillUI(); else { g.fillStyle = '#0b1f5c'; g.fillRect(0, 0, c.width, c.height); } }
+  else if (ZOOM.kind === 'kb') drawZoomKb(g, c.width, c.height);
+  else if (ZOOM.kind === 'sco') drawZoomSco(g, c.width, c.height, ZOOM.st);
+}
+function zoomTap(e) {
+  const r = ZOOM.cv.getBoundingClientRect(), sx = ZOOM.cv.width / r.width, sy = ZOOM.cv.height / r.height;
+  const x = (e.clientX - r.left) * sx, y = (e.clientY - r.top) * sy;
+  if (ZOOM.kind === 'lane') {
+    const u = (x - (ZOOM.dx || 0)) / (ZOOM.dw || ZOOM.cv.width), v = 1 - (y - (ZOOM.dy || 0)) / (ZOOM.dh || ZOOM.cv.height);
+    if (u >= 0 && u <= 1 && v >= 0 && v <= 1) tillUITap({ x: u, y: v });
+  } else if (ZOOM.kind === 'kb') {
+    const hit = (ZOOM.khit || []).find(k => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h);
+    if (!hit) return;
+    kbClick(); vib(8);
+    if (hit.act === 'lock') toggleLock();
+    else {
+      if (hit.mgr && !X.keyIn) { sfx.buzz(); kpShow('MANAGER KEY REQUIRED 🔑'); say('🔒 Turn the staff key in the lock first'); }
+      else kbAction(hit.act);
+    }
+    drawZoom();
+  } else if (ZOOM.kind === 'sco' && ZOOM.st) {
+    const hit = (ZOOM.khit || []).find(k => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h);
+    if (!hit) return;
+    if (hit.act === 'staff') { closeZoom(); openStaff(ZOOM.st); }
+    else if (hit.act === 'use') { closeZoom(); openSCO(ZOOM.st); }
+    else if (hit.act === 'fix' && ZOOM.st.fault) { closeZoom(); openStaff(ZOOM.st); }
+  }
+}
+
+// fill previously blank till keys with real functions
+const BLANK_FNS = [['MULTIPLY', 'qty'], ['DISCOUNT', 'discount'], ['REPRINT', 'reprint'], ['VOID', 'void'], ['REFUND', 'refund'], ['SIGN\nOFF', 'sign'], ['PRICE\nOVR', 'priceovr', 1], ['AGE\nCHECK', 'ageok', 1], ['CLEAR', 'clear'], ['ENTER', 'enter'], ['CASH', 'cash'], ['BAG', 'bag']];
+(function relabelBlanks() {
+  let i = 0;
+  if (typeof KB !== 'undefined' && KB.keys) for (const m of KB.keys) {
+    const k = m.userData.key; if (k && k[6] === 'blank' && i < BLANK_FNS.length) { const f = BLANK_FNS[i++]; k[4] = f[0]; k[6] = f[1]; if (f[2]) k[7] = 1; }
+  }
+})();
+const _kbAction76 = kbAction;
+kbAction = function (a) {
+  if (a === 'discount') {
+    const c = current(); if (!c || !c.lines.length) return kpShow('NO ITEMS');
+    if (c.disc) return kpShow('DISCOUNT ALREADY ON');
+    const p = parseInt(X.kbBuf, 10); X.kbBuf = '';
+    const d = p > 0 && p < custTotal(c) ? -p : -Math.round(custTotal(c) * 0.1);
+    c.disc = true; c.lines.push({ name: p > 0 ? `DISCOUNT ${money(-d)}` : 'DISCOUNT 10%', price: d, void: true });
+    drawScreen(); updateHUD(); return kpShow(`DISCOUNT ${money(d)}`);
+  }
+  if (a === 'reprint') return printReceipt();
+  return _kbAction76(a);
+};
+
+function drawZoomKb(g, W, H) {
+  g.fillStyle = '#0e0e10'; g.fillRect(0, 0, W, H);
+  const keys = (typeof KB !== 'undefined' && KB.keys) ? KB.keys.map(m => m.userData.key) : KB_LAYOUT;
+  const pad = 18, displayH = Math.round(H * 0.11), lockW = Math.round(W * 0.07);
+  const gridX = pad, gridY = pad + displayH + 8, gridW = W - pad * 2 - lockW - 8, gridH = H - gridY - pad;
+  const cellW = gridW / 10, cellH = gridH / 6, gap = 4;
+  // display
+  rr(g, pad, pad, W - pad * 2, displayH, 8, '#111');
+  g.fillStyle = '#5dff9a'; g.font = `bold ${Math.round(displayH * 0.38)}px monospace`; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const line = X.kbBuf ? '> ' + X.kbBuf : (X.kbMsg && now() - X.kbMsgT < 8000 ? X.kbMsg : (X.keyIn ? 'MANAGER MODE 🔑' : '> _'));
+  g.fillText(line + (X.qty > 1 ? `  QTY ${X.qty}×` : ''), pad + 14, pad + displayH / 2);
+  g.fillStyle = '#888'; g.font = 'bold 11px Arial'; g.textAlign = 'right'; g.fillText('POS KEYBOARD', W - pad - lockW - 16, pad + 14);
+  ZOOM.khit = [];
+  for (const k of keys) {
+    const [c, r, w, h, lab, col, act, mgr] = k;
+    const x = gridX + c * cellW + gap / 2, y = gridY + r * cellH + gap / 2, ww = w * cellW - gap, hh = h * cellH - gap;
+    const [bg, fg] = KB_COL[col] || KB_COL.k;
+    rr(g, x, y, ww, hh, 6, bg);
+    g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(x + 3, y + 3, ww - 6, 3);
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const lines = String(lab || '').split('\n'), big = /^\d+$/.test(lab);
+    const fs = big ? Math.round(cellH * 0.48) : lines.length > 2 ? Math.round(cellH * 0.16) : Math.round(cellH * 0.2);
+    g.font = `bold ${fs}px Arial`;
+    lines.forEach((t, i) => g.fillText(t, x + ww / 2, y + hh / 2 + (i - (lines.length - 1) / 2) * (fs + 2)));
+    ZOOM.khit.push({ x, y, w: ww, h: hh, act, mgr });
+  }
+  // key lock
+  const lx = W - pad - lockW + 8, ly = gridY + 8, lr = lockW * 0.32;
+  g.fillStyle = '#2a2a2e'; g.fillRect(W - pad - lockW, gridY, lockW, gridH);
+  g.fillStyle = '#111'; g.fillRect(W - pad - lockW + lockW * 0.35, gridY + 12, 6, gridH - 24);
+  g.fillStyle = '#b0b4b8'; g.beginPath(); g.arc(lx + lr, ly + lr + 10, lr, 0, 7); g.fill();
+  g.fillStyle = '#ffc20e'; g.save(); g.translate(lx + lr, ly + lr + 10); g.rotate(X.keyIn ? Math.PI / 2 : 0); g.fillRect(-2, -lr + 2, 4, lr); g.restore();
+  g.fillStyle = '#ccc'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.fillText(X.keyIn ? 'KEY ON' : 'KEY', lx + lr, ly + lr * 2 + 28);
+  ZOOM.khit.push({ x: W - pad - lockW, y: gridY, w: lockW, h: lr * 4, act: 'lock' });
+}
+
+function drawZoomSco(g, W, H, st) {
+  g.fillStyle = '#0b1f5c'; g.fillRect(0, 0, W, H);
+  ZOOM.khit = [];
+  if (st && st.tex && st.tex.image) {
+    const img = st.tex.image, r = Math.min((W - 40) / img.width, (H - 160) / img.height), w = img.width * r, h = img.height * r;
+    g.drawImage(img, (W - w) / 2, 40, w, h);
+  } else { g.fillStyle = '#fff'; g.font = 'bold 28px Arial'; g.textAlign = 'center'; g.fillText('Self-checkout', W / 2, H / 2); }
+  const btns = st && st.fault ? [['🔑 Fix this kiosk', 'fix']] : [['🔑 Staff menu', 'staff'], [st && inv.bag.length ? '🛒 Use this kiosk' : 'Start / Pay', 'use']];
+  btns.forEach((b, i) => {
+    const x = W / 2 - 140 + i * 0, y = H - 100, ww = 280, hh = 52;
+    rr(g, (W - ww) / 2, y - i * 64, ww, hh, 12, '#ffc20e');
+    g.fillStyle = '#0b1f5c'; g.font = 'bold 18px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b[0], W / 2, y - i * 64 + 26);
+    ZOOM.khit.push({ x: (W - ww) / 2, y: y - i * 64, w: ww, h: hh, act: b[1] });
+  });
+}
+
+// open 2D overlays from the 3D screen / keyboard
+const _kbHit76 = kbHit;
+kbHit = function (ray) {
+  if (!KB.group) return false;
+  const hits = ray.intersectObjects(KB.keys.concat([KB.base, KB.lock, KB.keyMesh]), true);
+  if (hits.length) { openZoom('kb'); return true; }
+  return false;
+};
+zoomKb = function (on) { if (on) openZoom('kb'); else closeZoom(); };
+
+// till-mode: tapping the monitor opens the zoom overlay
+const _pd = [];
+canvas.addEventListener('pointerdown', e => {
+  if (!S.started || S.paused || S.modal || S.mode === 'walk') return;
+  if (!world.tillScreen) return;
+  setNDC(e);
+  if (ray.intersectObject(world.tillScreen, false).length) { e.stopImmediatePropagation(); e.preventDefault(); openZoom('lane'); }
+}, { capture: true });
+
+addI({ pos: V(0.24, 1.15, -0.35), r: 1.35, prio: 1.8, label: () => 'Look at the lane screen 🖥', use: () => openZoom('lane') });
+addI({ pos: V(0.66, 1.05, -0.12), r: 1.15, prio: 1.6, label: () => 'Use the till keyboard ⌨️', use: () => openZoom('kb') });
+if (typeof stations !== 'undefined') for (const st of stations) if (st.kind === 'sco') {
+  addI({ pos: V(st.x, 1.4, st.z + 0.15), r: 1.0, prio: 0.6, label: () => `Look at self-checkout ${st.n} 📟`, use: () => openZoom('sco', st) });
+}
+
+const _um76 = updateMore;
+updateMore = dt => { _um76(dt); if (ZOOM.on) { ZOOM.t += dt; if (ZOOM.t > 0.45) { ZOOM.t = 0; drawZoom(); } } };
+
+// =====================================================================
+// ---------- store detail: bakery wall, hanging signs, fridges, hall -----
+// =====================================================================
+function headerBoard(txt, sub, x, y, z, w, h, ry, parent, bg = '#2b2d31') {
+  const p = textPanel(w, h, txt, { bg, fg: '#ffffff', sub: sub || null, px: 0.62 }, 1024);
+  p.position.set(x, y, z); p.rotation.y = ry || 0; (parent || scene).add(p); return p;
+}
+function hangingFlag(txt, x, y, z, w = 1.6, bg = '#1a1c1f', parent) {
+  const p = textPanel(w, 0.55, txt, { bg, fg: '#fff', px: 0.7 }, 512); p.position.set(x, y, z); (parent || scene).add(p);
+  if (!LOW) { const rod = box(0.02, y - (parent && parent.position && parent.position.y ? 0 : 0) - 0.1, 0.02, M(0x555555), x, y / 2 + 0.2, z, parent || scene); }
+  return p;
+}
+
+function dressBakeryWall() {
+  const z = (MEGA.zones || []).find(z => z.name === 'bakery'), par = z ? z.g : scene;
+  // wood-backed wall in front of the existing bakery run
+  box(11.2, 2.55, 0.08, M(0x6d4c36), -110, 1.28, -36.42, par);
+  const secs = [
+    [-114.4, 2.4, 'BREAD ROLLS & BUNS', 'Fresh this morning'],
+    [-111.8, 2.4, 'WRAPS & BAGELS', 'Warmed to order'],
+    [-109.2, 2.4, 'BAKE AT HOME', 'Part-baked · Finish at home'],
+    [-106.6, 2.4, 'SLICED LOAVES', 'Packaged bread']
+  ];
+  secs.forEach(([x, w, t, sub]) => {
+    headerBoard(t, sub, x, 2.55, -36.28, w, 0.42, 0, par, '#2a2c30');
+    // vertical end signs
+    const v = textPanel(0.16, 1.5, t.split(' ').join('\n'), { bg: '#2a2c30', fg: '#fff', px: 0.55 }, 256);
+    v.position.set(x - w / 2 + 0.02, 1.35, -36.2); par.add(v);
+  });
+  // orange cardboard trays of packaged bread
+  const trays = [], loaves = [];
+  for (let k = 0; k < 4; k++) for (let i = 0; i < (LOW ? 6 : 14); i++) {
+    const x = -115.2 + i * 0.72, y = 0.52 + k * 0.5, zz = -36.05;
+    trays.push([x, y, zz]);
+    loaves.push([x, y + 0.08, zz + 0.02, pick([0xc49a6c, 0xd7a25a, 0x8d5a2b, 0xe8c48c, 0xf3e0b8, 0x6d4c36])]);
+  }
+  const tm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.66, 0.05, 0.36), M(0xe65100), trays.length);
+  trays.forEach(([x, y, zz], i) => { mtx.makeTranslation(x, y, zz); tm.setMatrixAt(i, mtx); }); par.add(tm);
+  const lm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.1, 0.14), new THREE.MeshLambertMaterial(), loaves.length);
+  loaves.forEach(([x, y, zz, c], i) => { mtx.makeTranslation(x, y, zz); lm.setMatrixAt(i, mtx); lm.setColorAt(i, tmpC.setHex(c)); }); par.add(lm);
+  // wire baskets of bakery snacks on a low table
+  box(2.4, 0.08, 0.8, M(0x9e9e9e), -103.6, 0.72, -32.4, par);
+  for (const sx of [-0.7, 0, 0.7]) {
+    const bsk = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.4), new THREE.MeshLambertMaterial({ color: 0x90a4ae, wireframe: false, transparent: true, opacity: 0.35 }));
+    bsk.position.set(-103.6 + sx, 0.88, -32.4); par.add(bsk);
+    for (let k = 0; k < (LOW ? 2 : 5); k++) box(0.12, 0.06, 0.1, M(pick([0xf5deb3, 0xd7a25a, 0xffab91, 0xffe082])), -103.6 + sx + rand(-0.15, 0.15), 0.86 + k * 0.05, -32.4 + rand(-0.1, 0.1), par);
+  }
+  addColL(-103.6, -32.4, 2.6, 1.0, 0);
+  pickL(V(-103.6, 1, -31.6), ['instore', 'bakery'], 1, 0);
+}
+
+function dressChilledAndAisles() {
+  const fh = (MEGA.zones || []).find(z => z.name === 'foodhall'), par = fh ? fh.g : scene;
+  // hanging category flags + promo banners down the food hall
+  const flags = [['CEREALS', '#1a1c1f'], ['CAKES', '#1a1c1f'], ['TINS', '#1a1c1f'], ['PASTA', '#1a1c1f'], ['DRINKS', '#1a1c1f'], ['HOUSEHOLD', '#1a1c1f']];
+  flags.forEach((f, i) => hangingFlag(f[0], -96 + i * 5.5, 4.15, -24.5, 1.7, f[1], par));
+  // big hanging promo banners
+  headerBoard('WEEKLY SAVINGS', 'Look out for the orange trays', -82, 4.6, -18.2, 6.4, 1.15, 0, par, '#e65100');
+  headerBoard('SUPER LOW PRICES', '↓  Down this aisle  ↓', -70, 3.9, -25, 3.4, 1.4, Math.PI / 2, par, '#c62828');
+  headerBoard('SPECIALBUYS', 'New this Thursday · While stocks last', -64.2, 3.7, -25, 3.2, 0.9, -Math.PI / 2, par, '#0b1f5c');
+  // orange trays + yellow price edges on food-hall gondolas
+  const trays = [], strips = [];
+  for (let i = 0; i < 10; i++) {
+    const x = -98 + i * 3.5;
+    const lv = LOW ? [0.12, 0.8] : [0.1, 0.46, 0.82, 1.18];
+    for (const side of (LOW && i % 2 ? [1] : [-1, 1])) for (const y of lv) {
+      for (let z = -33; z < -17; z += LOW ? 3.0 : 1.6) trays.push([x + side * 0.36, y + 0.03, z]);
+      strips.push([x + side * 0.68, y - 0.02, -25, side]);
+    }
+  }
+  if (trays.length) { const tm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.035, 1.2), M(0xe65100), trays.length); trays.forEach(([x, y, z], i) => { mtx.makeTranslation(x, y, z); tm.setMatrixAt(i, mtx); }); par.add(tm); }
+  if (strips.length) { const sm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.015, 0.04, 16), M(0xffeb3b), strips.length); strips.forEach(([x, y, z], i) => { mtx.makeTranslation(x, y, z); sm.setMatrixAt(i, mtx); }); par.add(sm); }
+  // chest freezers at the end of the run
+  for (const [x, zz] of [[-61.5, -18.2], [-61.5, -15.6], [-58.8, -18.2]]) {
+    box(1.6, 0.85, 0.85, M(0xeceff1), x, 0.43, zz, par);
+    box(1.5, 0.04, 0.75, new THREE.MeshLambertMaterial({ color: 0xb3e5fc, transparent: true, opacity: 0.45 }), x, 0.88, zz, par);
+    headerBoard('FROZEN', 'Ice cream · Peas · Chips', x, 1.15, zz + 0.2, 1.4, 0.22, 0, par, '#1565c0');
+    addColL(x, zz, 1.7, 0.95, 0);
+    pickL(V(x + 1.0, 1, zz), ['frozen'], 1, 0);
+  }
+  // glossy floor runner (skip in low)
+  if (!LOW) {
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(36, 20), new THREE.MeshPhongMaterial({ color: 0xc5c9ce, shininess: 90, specular: 0x99a0a8 }));
+    fl.rotation.x = -Math.PI / 2; fl.position.set(-82, 0.012, -25); fl.receiveShadow = true; par.add(fl);
+  }
+}
+
+function dressMeatCabinets() {
+  const z = (MEGA.zones || []).find(z => z.name === 'bakery') || (MEGA.zones || []).find(z => z.name === 'market'), par = z ? z.g : scene;
+  // long glass-door chilled run along the butcher wall (in front of existing counter, customer side)
+  const x0 = -116.4, x1 = -103.6, zz = -18.35, nDoors = LOW ? 4 : 8, span = x1 - x0;
+  box(span + 0.4, 2.15, 0.7, M(0x37474f), (x0 + x1) / 2, 1.08, zz, par);
+  headerBoard('SEASONAL  ·  READY TO COOK', 'Marinades · Stir fry · Roasting joints', (x0 + x1) / 2, 2.35, zz + 0.38, span - 0.2, 0.36, 0, par, '#2a2c30');
+  for (let i = 0; i < nDoors; i++) {
+    const x = x0 + (i + 0.5) * (span / nDoors);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(span / nDoors - 0.08, 1.7), new THREE.MeshLambertMaterial({ color: 0xb3e5fc, transparent: true, opacity: 0.28 }));
+    door.position.set(x, 1.05, zz + 0.37); par.add(door);
+    box(0.03, 1.75, 0.04, M(0x263238), x - (span / nDoors) / 2, 1.05, zz + 0.37, par);
+    box(0.08, 0.22, 0.06, M(0x90a4ae), x + 0.18, 1.05, zz + 0.4, par); // handle
+    for (let s = 0; s < (LOW ? 2 : 4); s++) box(span / nDoors - 0.2, 0.08, 0.22, M(pick([0xb71c1c, 0xc62828, 0xe57373, 0x8d6e63, 0xffcdd2])), x, 0.45 + s * 0.38, zz + 0.05, par);
+  }
+  addColL((x0 + x1) / 2, zz, span + 0.6, 0.9, 0);
+  // in-store screen – own wording, no real campaign art
+  const scr = canvasTex(512, 320, (g, w, h) => {
+    g.fillStyle = '#0b1f5c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffc20e'; g.fillRect(0, 0, w, 12); g.fillRect(0, h - 12, w, 12);
+    g.fillStyle = '#fff'; g.font = 'bold 28px Arial'; g.textAlign = 'center';
+    g.fillText('FRESH FROM BRITISH FARMS', w / 2, 90);
+    g.font = '20px Arial'; g.fillText('We work with growers and farmers', w / 2, 150);
+    g.fillText('across the UK for quality you can trust.', w / 2, 184);
+    g.fillStyle = '#ffc20e'; g.font = 'bold 18px Arial'; g.fillText('Look for the origin on the pack', w / 2, 240);
+  });
+  const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), new THREE.MeshBasicMaterial({ map: scr })); sm.position.set(-103.2, 1.7, -22.4); sm.rotation.y = -Math.PI / 2; par.add(sm);
+  box(0.08, 1.2, 1.7, M(0x263238), -103.35, 1.5, -22.4, par);
+}
+
+function dressCeiling() {
+  if (LOW) return;
+  const g = new THREE.Group();
+  // white-ish housing already exists; add spotlights + CCTV domes over bakery, food hall, new hall
+  const spots = [], domes = [];
+  for (let x = -120; x < -60; x += 8) for (let z = -36; z < -16; z += 8) spots.push([x, 9.15, z]);
+  for (const p of [[-110, 8.9, -33], [-110, 8.9, -21], [-82, 8.9, -25], [-98, 8.9, -20], [-70, 8.9, -30], [-100, 8.9, -70]]) domes.push(p);
+  spots.forEach(([x, y, z]) => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.1, 10), M(0xfafafa)); s.position.set(x, y, z); g.add(s); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 8), B(0xfff8e1)); b.position.set(x, y - 0.07, z); g.add(b); });
+  domes.forEach(([x, y, z]) => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8, 0, 7, 0, 1.8), M(0x263238)); d.position.set(x, y, z); g.add(d); });
+  scene.add(g);
+}
+
+function dressSpiritsWall() {
+  // end wall of the food hall / drinks run
+  const par = ((MEGA.zones || []).find(z => z.name === 'foodhall') || {}).g || scene;
+  box(0.2, 2.4, 8.2, M(0x2a2c30), -63.4, 1.2, -25, par);
+  headerBoard('SPIRITS & MIXERS', 'Please shop responsibly', -63.22, 2.55, -25, 7.4, 0.34, -Math.PI / 2, par, '#2a2c30');
+  const bottles = [];
+  for (let z = -28.6; z < -21.4; z += LOW ? 0.55 : 0.28) for (const y of (LOW ? [0.5, 1.15] : [0.45, 0.9, 1.35, 1.8])) bottles.push([ -63.15, y, z, pick([0x1b5e20, 0x4a0d0d, 0xfafafa, 0xbf8c00, 0x1565c0]) ]);
+  const bm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.32, 6), new THREE.MeshLambertMaterial(), bottles.length);
+  bottles.forEach(([x, y, z, c], i) => { mtx.makeTranslation(x, y, z); bm.setMatrixAt(i, mtx); bm.setColorAt(i, tmpC.setHex(c)); }); par.add(bm);
+  addColL(-63.4, -25, 0.5, 8.4, 0);
+  pickL(V(-62.4, 1, -25), ['drinks'], 1, 0);
+}
+
+function buildHomeHall() {
+  // aisles 50–55, south of the megastore, entered through the new doorway at x -108..-90, z -62
+  const x0 = -138, x1 = -64, z0 = -82, z1 = -62.2, W = x1 - x0, D = z1 - z0, CX = (x0 + x1) / 2, CZ = (z0 + z1) / 2;
+  const z = mzone('homehall', CX, CZ, 42);
+  const wallM = world.wallM, WH = MG.H + 0.5, T = 0.3;
+  box(W, 0.4, D, M(0x5a5f66), CX, WH, CZ, z.m).userData.housing = true;
+  const ceil = world.ceil.clone(); ceil.geometry = new THREE.PlaneGeometry(W, D); ceil.position.set(CX, MG.H, CZ); ceil.userData.housing = true; z.g.add(ceil);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, D), LOW ? M(0xc5c9ce) : new THREE.MeshPhongMaterial({ color: 0xc5c9ce, shininess: 80, specular: 0x9aa0a8 }));
+  fl.rotation.x = -Math.PI / 2; fl.position.set(CX, 0.006, CZ); fl.receiveShadow = !LOW; z.g.add(fl);
+  // walls except the doorway back into the mega (gap x -108..-90 on the north wall)
+  const wall = (cx, cz, w, d) => { box(w, WH, d, wallM, cx, WH / 2, cz, z.m); addColL(cx, cz, w, d, 0); };
+  wall(CX, z0 - T / 2, W + 0.6, T);
+  wall(x0 - T / 2, CZ, T, D + 0.6);
+  wall(x1 + T / 2, CZ, T, D + 0.6);
+  wall((x0 - 108) / 2, z1 + T / 2, -108 - x0, T);
+  wall((-90 + x1) / 2, z1 + T / 2, x1 + 90, T);
+  box(W + 0.6, WH - 3.2, T, wallM, CX, 3.2 + (WH - 3.2) / 2, z1 + T / 2, z.m);
+  const aisles = [
+    [50, 'PET CARE', 'Food · Treats · Litter', ['house'], [0x6d4c41, 0xffc107, 0x43a047, 0xef6c00]],
+    [51, 'BABY & NURSERY', 'Wipes · Nappies · Lotion', ['house', 'health'], [0xffffff, 0x81d4fa, 0xf8bbd0, 0xffe082]],
+    [52, 'STATIONERY', 'Pens · Paper · Cards', ['house'], [0x1565c0, 0xfdd835, 0xe53935, 0xffffff]],
+    [53, 'HOME & KITCHEN', 'Pans · Towels · Storage', ['home', 'house'], [0x8d6e63, 0x90a4ae, 0xd7ccc8, 0x5d4037]],
+    [54, 'HEALTH & BEAUTY', 'Shampoo · Vitamins', ['health', 'house'], [0x4db6ac, 0xfce4ec, 0x80cbc4, 0xffffff]],
+    [55, 'SEASONAL', 'Christmas · Outdoor', ['xmas', 'garden'], [0xc62828, 0x2e7d32, 0xffc20e, 0xffffff]]
+  ];
+  const lv = LOW ? [0.12, 0.8, 1.5] : [0.1, 0.46, 0.82, 1.18, 1.54], AZ0 = z0 + 2.2, AZ1 = z1 - 2.4, LEN = AZ1 - AZ0, ZC = (AZ0 + AZ1) / 2;
+  aisles.forEach(([n, h, sub, cats, pal], i) => {
+    const x = x0 + 6 + i * 11.5;
+    box(0.5, 1.95, LEN, M(0x7a8087), x, 0.975, ZC, z.m); addColL(x, ZC, 0.95, LEN + 0.1, 0);
+    for (const side of [-1, 1]) {
+      if (LOW && side < 0 && i % 2) continue;
+      stockRun(z.list, x, AZ0, AZ1, side, lv, { pal });
+      for (const y of lv) { z.plates.push([x + side * 0.46, y, ZC, LEN]); z.strips.push([x + side * 0.675, y - 0.01, ZC, LEN, side]); }
+      if (!LOW || side > 0) for (let q = AZ0 + 1.2; q < AZ1 - 0.5; q += LOW ? 6 : 3) pickL(V(x + side * 0.72, 1, q), cats, side, 0);
+    }
+    headerBoard(`${n}  ${h}`, sub, x, 2.55, AZ1 + 0.04, 2.2, 0.4, 0, z.g, '#2a2c30');
+    if (!LOW) hangingFlag(h, x + 1.75, 4.0, ZC, 1.8, '#1a1c1f', z.g);
+    msign(z, `${n}  ${h}`, sub, '#0b1f5c', x + 1.75, 5.0, z1 - 0.4, 0, MG.H, 2.0);
+    dest(`Aisle ${n} · ${h}`, x + 1.75, z1 - 1.6, 0, 0, 'Aisles 50–55');
+  });
+  headerBoard('HOME  ·  PETS  ·  SEASONAL', 'Aisles 50–55', CX, 6.2, z0 + 0.2, 16, 1.0, Math.PI, z.g, '#0b1f5c');
+  headerBoard('THIS WAY TO THE MEGASTORE', 'Tills  ·  Food hall  ·  Exit', -99, 4.4, z1 - 0.25, 8, 0.7, 0, z.g, '#0b1f5c');
+  // endcaps / pallet bargains
+  for (const x of [-132, -120, -86, -74]) {
+    box(1.4, 0.14, 1.2, M(0xa1887f), x, 0.07, CZ, z.m);
+    for (let k = 0; k < (LOW ? 3 : 10); k++) z.list.push([x + rand(-0.5, 0.5), 0.3 + Math.floor(k / 4) * 0.34, CZ + rand(-0.4, 0.4), 0.4, 0.32, 0.4, pick([0xe65100, 0xffc20e, 0x2e7d32, 0xffffff]), randi(0, 3)]);
+    addColL(x, CZ, 1.5, 1.3, 0);
+  }
+  area('HOME & PETS 50–55', x0, z0, x1, z1, '#e4e8f0');
+  dest('Home & Pets hall', -99, -64, 0, Math.PI, 'Hubs');
+  if (!LOW) for (let k = 0; k < 4; k++) { const p = buildPerson(); p.position.set(rand(x0 + 4, x1 - 4), 0, rand(z0 + 3, z1 - 3)); z.g.add(p); }
+  zoneDone(z);
+}
+
+// extra own-brand lines so the new hall has things to scan
+[['house', 'house', 'Bakers Field Dog Food 2.5kg', 349, 0x6d4c41], ['house', 'house', 'Pawly Cat Litter 10L', 249, 0x8d6e63],
+ ['house', 'house', 'Mamia Nappies Size 4 48pk', 499, 0x81d4fa], ['house', 'house', 'Mamia Baby Wipes 64s', 99, 0xf8bbd0],
+ ['house', 'house', 'Lacura Shampoo 400ml', 129, 0x4db6ac], ['house', 'house', 'Lacura Hand Cream 100ml', 89, 0xfce4ec],
+ ['house', 'home', 'Crofton Mixing Bowl', 299, 0x90a4ae], ['house', 'home', 'Kirkton House Tea Towels 3pk', 199, 0xd7ccc8],
+ ['house', 'house', 'Explorers Colouring Pens 12pk', 149, 0x1565c0], ['house', 'house', 'Explorers A4 Exercise Book 3pk', 89, 0xfdd835],
+ ['xmas', 'xmas', 'Winterwood Fairy Lights 100 LED', 699, 0xffc20e], ['house', 'garden', 'Gardenline Cushioned Kneeler', 399, 0x2e7d32],
+ ['bakery', 'instore', 'Bake Shop Soft White Rolls 6pk', 89, 0xe8c48c], ['bakery', 'instore', 'Bake Shop Seeded Bagels 4pk', 109, 0x8d5a2b],
+ ['bakery', 'instore', 'Bake Shop Bake-at-Home Baguettes 2pk', 79, 0xd7a25a], ['bakery', 'instore', 'Bake Shop Sliced Farmhouse 800g', 95, 0xc49a6c],
+ ['meat', 'butcher', 'Butcher’s Choice Ready to Cook Chicken Fajita 500g', 349, 0xc62828], ['meat', 'butcher', 'Butcher’s Choice Seasonal Beef Joint 1.2kg', 899, 0xb71c1c]
+].forEach(r => mkProd(r[0], r[1], r[2], r[3], r[4]));
+
+try {
+  dressBakeryWall();
+  dressChilledAndAisles();
+  dressMeatCabinets();
+  dressSpiritsWall();
+  dressCeiling();
+  buildHomeHall();
+  MAP.z0 = -90;
+  if (typeof buildMapCanvas === 'function') buildMapCanvas();
+  if (MEGA.dest && !MEGA.dest.some(d => d.grp === 'Aisles 50–55')) {}
+  const orderHook = /Aisles 30–49/;
+} catch (e) { console.warn('v76 dress', e); }
+
+Object.assign(window.__game, { v76: { ZOOM, openZoom, closeZoom, laneBasket, scoBasket, drawZoom, selectedInfo }, openZoom, closeZoom, VERSION });
+
+// =====================================================================
+// ---------- v7.6b: fuller store, warehouse panel, fire assembly --------
+// =====================================================================
+const ASM = { x: -18, z: 18 };
+X.assembly = ASM;
+X.float = X.float || 15000;
+X.drawer = X.drawer || 0;
+
+// more till buttons
+Object.assign(UI_TABS, {
+  Admin: ['#bbdefb', [['No Sale', 'nosale'], ['Call Supervisor', 'help'], ['Loyalty / Coupon', 'loyal']]],
+  Device: ['#d1c4e9', [['Drawer Count', 'dcount'], ['Set Float', 'float'], ['End of Shift', 'endshift']]]
+});
+if (UI_TABS.Transaction && !UI_TABS.Transaction[1].some(b => b[1] === 'price')) UI_TABS.Transaction[1].push(['Price Check', 'enq']);
+
+const _uiAction76b = uiAction;
+uiAction = function (a) {
+  if (a === 'dcount') {
+    const n = (X.drawer || 0) + (X.float || 0) + (S.lastSale || 0);
+    kpShow(`DRAWER COUNT ${money(n)}`);
+    return say(`💷 Drawer count: float ${money(X.float)} + takings ${money(X.drawer || S.stats && S.stats.takings || 0)} = ${money(n)}. Count complete ✔`);
+  }
+  if (a === 'float') {
+    X.float = 15000; openDrawer && openDrawer(); sfx.till();
+    kpShow('FLOAT SET £150.00');
+    return say('💷 Cash float set to £150.00 – drawer opened so you can check the notes ✔');
+  }
+  if (a === 'loyal') {
+    const c = current();
+    if (c && c.lines.length) {
+      if (c.loyal) return say('💳 Loyalty already applied on this basket');
+      c.loyal = true; const d = -Math.round(custTotal(c) * 0.05);
+      c.lines.push({ name: 'LOYALTY 5% / COUPON', price: d, void: true });
+      drawScreen(); updateHUD(); return say(`💳 Loyalty card / coupon accepted – ${money(-d)} off ✔`);
+    }
+    return say('💳 No basket to apply a coupon to – scan items first, or use a coupon at the till');
+  }
+  if (a === 'endshift') {
+    if (S.open) setOpen(false);
+    X.signedOn = false; if (typeof updSignBtn === 'function') updSignBtn();
+    kpShow('SHIFT ENDED – SIGNED OFF');
+    return say('👋 End of shift – till closed and signed off. Count the drawer, then scan your staff card to start again.');
+  }
+  return _uiAction76b(a);
+};
+
+// ---- bigger, fuller warehouse + control panel ----
+const WH76 = { forklift: null, chillerC: 3, door: null, counting: false, labels: 0 };
+(function buildWarehousePlus() {
+  // tall racking bays down the west side of the warehouse
+  const racks = new THREE.Group();
+  const bayN = LOW ? 3 : 6;
+  for (let i = 0; i < bayN; i++) {
+    const z = -32.2 - i * 1.55, x = -13.2;
+    box(0.08, 3.6, 1.4, M(0xffc20e), x - 0.7, 1.8, z, racks);
+    box(0.08, 3.6, 1.4, M(0xffc20e), x + 0.7, 1.8, z, racks);
+    for (const y of [0.2, 1.25, 2.3, 3.3]) box(1.5, 0.06, 1.35, M(0x9aa1a8), x, y, z, racks);
+    for (const y of [0.5, 1.55, 2.6]) for (let k = 0; k < (LOW ? 2 : 4); k++)
+      box(0.45, 0.35, 0.4, M(pick([0xb08a5a, 0xe3203a, 0x1f8fd6, 0xffc20e, 0x18b85a, 0x6d4c41])), x - 0.45 + (k % 2) * 0.9, y, z - 0.3 + Math.floor(k / 2) * 0.5, racks);
+    const tag = textPanel(0.5, 0.2, 'BAY ' + (i + 1), { bg: '#0b1f5c', px: 0.7 }, 128); tag.position.set(x, 3.55, z + 0.7); racks.add(tag);
+  }
+  scene.add(mergeGroup(racks));
+  addCol(-13.2, -36.5, 1.7, bayN * 1.55);
+  // extra pallets + roll cage + stock trolley + display bin already in shop too
+  for (const [x, z] of (LOW ? [[-9.6, -40.6]] : [[-9.6, -40.6], [-7.8, -40.6], [0.8, -40.6]])) {
+    box(1.2, 0.14, 1.0, M(0xc19a6b), x, 0.07, z, scene);
+    box(1.1, 1.1, 0.95, M(pick([0xb08a5a, 0x8d6e63, 0xa47a4a])), x, 0.7, z, scene);
+    addCol(x, z, 1.25, 1.05);
+  }
+  // chiller cabinet
+  box(2.2, 2.2, 0.9, M(0xcfd8dc), 1.2, 1.1, -36.6, scene);
+  const chG = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.6), new THREE.MeshLambertMaterial({ color: 0xb3e5fc, transparent: true, opacity: 0.3 })); chG.position.set(1.2, 1.1, -36.12); scene.add(chG);
+  const chT = canvasTex(256, 96, () => {}); WH76.chTex = chT;
+  const chS = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.28), new THREE.MeshBasicMaterial({ map: chT })); chS.position.set(1.2, 2.05, -36.1); scene.add(chS);
+  addCol(1.2, -36.6, 2.3, 1.0);
+  function drawChiller() { const g = chT.image.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, 256, 96); g.fillStyle = WH76.chillerC <= 5 ? '#76ff03' : '#ff5252'; g.font = 'bold 36px monospace'; g.textAlign = 'center'; g.fillText(WH76.chillerC.toFixed(1) + '°C', 128, 58); chT.needsUpdate = true; }
+  drawChiller(); WH76.drawChiller = drawChiller;
+  // label printer on a stand
+  box(0.5, 1.1, 0.4, M(0x37474f), -3.6, 0.55, -40.6, scene);
+  box(0.28, 0.14, 0.22, M(0x222), -3.6, 1.18, -40.6, scene);
+  WH76.labPaper = box(0.12, 0.002, 0.08, M(0xffffff), -3.6, 1.27, -40.45, scene); WH76.labPaper.visible = false;
+  addCol(-3.6, -40.6, 0.6, 0.5);
+  // simple forklift
+  const fk = new THREE.Group();
+  box(0.9, 0.7, 1.4, M(0xffc20e), 0, 0.55, 0, fk);
+  box(0.7, 0.5, 0.7, M(0xffeb3b), 0, 1.1, -0.2, fk);
+  box(0.08, 1.8, 0.08, M(0x9e9e9e), -0.3, 1.2, 0.85, fk); box(0.08, 1.8, 0.08, M(0x9e9e9e), 0.3, 1.2, 0.85, fk);
+  box(0.7, 0.05, 0.7, M(0x9e9e9e), 0, 0.35, 1.2, fk);
+  for (const [sx, sz] of [[-0.4, -0.5], [0.4, -0.5], [-0.4, 0.5], [0.4, 0.5]]) { const w = cyl(0.18, 0.18, 0.14, M(0x222), 8, fk); w.rotation.z = Math.PI / 2; w.position.set(sx, 0.18, sz); }
+  fk.position.set(-6.6, 0, -39.2); fk.rotation.y = Math.PI / 2; scene.add(fk); WH76.forklift = fk; addCol(-6.6, -39.2, 1.6, 1.2);
+  // yellow control panel (all the warehouse buttons)
+  const pan = new THREE.Group();
+  box(0.12, 1.1, 0.7, M(0xffc20e), 0, 1.3, 0, pan);
+  const labs = [['Unloads lorry', 'lorry'], ['Run baler', 'baler'], ['Move forklift', 'fork'], ['Stock count', 'count'], ['Chiller temp', 'chill'], ['Roller door', 'door'], ['Print label', 'label']];
+  labs.forEach((b, i) => {
+    const y = 1.68 - i * 0.13;
+    box(0.04, 0.1, 0.08, M(i % 2 ? 0x0b1f5c : 0x1aa34a), 0.08, y, 0, pan);
+    const t = textPanel(0.62, 0.11, b[0], { bg: '#0b1f5c', px: 0.7 }, 256); t.position.set(0.1, y, 0); t.rotation.y = Math.PI / 2; pan.add(t);
+  });
+  const title = textPanel(0.7, 0.16, 'WAREHOUSE', { bg: '#0b1f5c', px: 0.7 }, 256); title.position.set(0.1, 1.85, 0); title.rotation.y = Math.PI / 2; pan.add(title);
+  pan.position.set(-1.2, 0, -40.9); scene.add(pan); addCol(-1.2, -40.9, 0.4, 0.8);
+  addI({ pos: V(-0.4, 1.2, -40.5), r: 1.8, prio: 2, label: () => 'Use the warehouse control panel 📦', use: () => openWHPanel() });
+  addI({ pos: V(1.2, 1.2, -35.8), r: 1.4, label: () => `Check chiller temperature (${WH76.chillerC.toFixed(1)}°C) ❄️`, use: () => whAction('chill') });
+  addI({ pos: V(-3.6, 1.2, -40.1), r: 1.3, label: () => 'Print a shelf label 🏷', use: () => whAction('label') });
+  addI({ pos: V(-6.6, 1, -38.4), r: 1.5, label: () => 'Drive the forklift 🚜', use: () => whAction('fork') });
+})();
+
+function openWHPanel() {
+  const dockOpen = world.dock && world.dock.target;
+  showInfo('📦 Warehouse controls',
+    `<p>Every button does something you can see.</p>
+     <div class="row2" style="display:flex;flex-wrap:wrap;gap:8px">
+      <button data-wh="lorry" class="big">🚚 Unload lorry</button>
+      <button data-wh="baler" class="big">🧱 Run baler</button>
+      <button data-wh="fork" class="big">🚜 Forklift</button>
+      <button data-wh="count" class="big">📟 Stock count</button>
+      <button data-wh="chill" class="big">❄️ Chiller temp</button>
+      <button data-wh="door" class="big">🚪 Roller door</button>
+      <button data-wh="label" class="big">🏷 Print label</button>
+     </div>`, 'Close');
+  setTimeout(() => {
+    document.querySelectorAll('[data-wh]').forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); closeModal(); S.paused = false; whAction(b.dataset.wh); });
+  }, 0);
+}
+function whAction(a) {
+  ac();
+  if (a === 'lorry') {
+    if (world.dock && !world.dock.target) { world.dock.target = 1; say('🚪 Roller door going up for the delivery…'); }
+    if (typeof callLorry === 'function') callLorry();
+    else say('🚚 Unloading – pallets coming off the lorry');
+    // drop a visible pallet if the lorry is already here
+    setTimeout(() => {
+      const x = -5 + (WH76.drop || 0) * 1.4, z = -41.2; WH76.drop = (WH76.drop || 0) + 1;
+      box(1.15, 0.9, 0.95, M(0xb08a5a), x, 0.55, z, scene); addCol(x, z, 1.2, 1.0);
+      say('📦 Pallet unloaded onto the dock ✔');
+    }, 2200);
+    return;
+  }
+  if (a === 'baler') {
+    const it = interactables.find(i => i.label && /baler/i.test(i.label()));
+    if (it) { if (!inv.cardboard) inv.cardboard = 3; updateInvHUD && updateInvHUD(); it.use(); }
+    else say('🧱 Baler is running…');
+    return;
+  }
+  if (a === 'fork') {
+    const f = WH76.forklift; if (!f || WH76.forkBusy) return say('🚜 Forklift is already moving');
+    WH76.forkBusy = true;
+    const x0 = f.position.x, z0 = f.position.z, x1 = -9.6, z1 = -40.2;
+    say('🚜 Forklift driving to bay 1…');
+    tween(1.6, q => { f.position.x = x0 + (x1 - x0) * q; f.position.z = z0 + (z1 - z0) * q; }, () => {
+      tone(180, 0.3, 'sawtooth', 0.05);
+      tween(0.8, q => { f.children[4] && (f.children[4].position.y = 0.35 + q * 1.1); }, () => {
+        say('🚜 Pallet lifted from the bay ✔');
+        setTimeout(() => tween(1.4, q => { f.position.x = x1 + (x0 - x1) * q; f.position.z = z1 + (z0 - z1) * q; }, () => { WH76.forkBusy = false; }), 400);
+      });
+    });
+    return;
+  }
+  if (a === 'count') {
+    if (WH76.counting) return;
+    WH76.counting = true;
+    let n = 0, t = setInterval(() => { n += randi(8, 24); say(`📟 Counting stock… ${n} cases`, 800); }, 400);
+    setTimeout(() => { clearInterval(t); WH76.counting = false; say(`📟 Stock count complete – ${n} cases across ${LOW ? 3 : 6} bays. Variances: 0 ✔`, 4000); task('restock'); }, 2800);
+    return;
+  }
+  if (a === 'chill') {
+    const hot = WH76.chillerC > 5;
+    if (hot) { say(`❄️ Chiller is ${WH76.chillerC.toFixed(1)}°C – too warm! Adjusting…`); tween(1.2, q => { WH76.chillerC = 7.8 - q * 5.2; WH76.drawChiller(); }, () => { WH76.chillerC = 2.6; WH76.drawChiller(); say('❄️ Chiller back to 2.6°C – safe to store chilled food ✔'); }); }
+    else { say(`❄️ Chiller temperature ${WH76.chillerC.toFixed(1)}°C – within 0–5°C, all good ✔`); WH76.chillerC = 3 + Math.random() * 1.2; WH76.drawChiller(); }
+    return;
+  }
+  if (a === 'door') {
+    if (!world.dock) return say('No roller door on this dock');
+    world.dock.target = world.dock.target ? 0 : 1;
+    for (let k = 0; k < 8; k++) tone(70, 0.3, 'square', 0.03, k * 0.28);
+    return say(world.dock.target ? '🚪 Roller door going up…' : '🚪 Roller door coming down…');
+  }
+  if (a === 'label') {
+    const d = pick(PRODUCTS.filter(p => p && p.p && !p.coupon));
+    const p = WH76.labPaper; p.visible = true; p.scale.z = 0.2;
+    tween(0.5, q => { p.scale.z = 0.2 + q * 2; p.position.z = -40.45 + q * 0.15; }, () => setTimeout(() => { p.visible = false; p.position.z = -40.45; }, 1800));
+    tone(1400, 0.08, 'square', 0.04); WH76.labels++;
+    return say(`🏷 Printed: ${d.name} — ${money(d.p)}  (label ${WH76.labels})`);
+  }
+}
+
+// ---- fuller shop: extra people, cages, pallets, bins, trolleys ----
+(function fillStore() {
+  const nPeople = LOW ? 3 : 10;
+  for (let i = 0; i < nPeople; i++) {
+    const p = buildPerson(); p.userData.ph = Math.random() * 100;
+    if (i % 2) { const b = makeBasketMesh ? makeBasketMesh() : null; if (b) { b.position.set(0.3, 0.62, 0.1); p.add(b); } }
+    p.position.set(pick(typeof LANES !== 'undefined' ? LANES : [0, 4, -4]), 0, rand(-24, -8));
+    scene.add(p);
+    const s = { mesh: p, path: [], pause: rand(0, 2) };
+    shoppers.push(s);
+  }
+  // a few staff in hivis if personWith exists
+  const nStaff = LOW ? 1 : 3;
+  for (let i = 0; i < nStaff; i++) {
+    const p = (typeof personWith === 'function') ? personWith('hivis') : buildPerson();
+    p.position.set(rand(-20, 8), 0, rand(-26, -10)); scene.add(p);
+    shoppers.push({ mesh: p, path: [], pause: 1, staff: true });
+  }
+  // clutter along a few aisle ends
+  const spots = LOW ? [[-8, -8.6], [4, -8.6], [-20, -16]] : [[-8, -8.6], [4, -8.6], [8, -8.6], [-20, -16], [-24, -8.6], [12, -25], [-31, -16], [-4, -25]];
+  spots.forEach(([x, z], i) => {
+    if (i % 3 === 0) {
+      // display bin
+      const g = new THREE.Group(); box(0.9, 0.7, 0.7, M(0xe65100), 0, 0.35, 0, g);
+      for (let k = 0; k < (LOW ? 3 : 8); k++) box(0.18, 0.14, 0.12, M(pick([0xe3203a, 0xffc20e, 0x2ab4ea, 0xffffff])), rand(-0.3, 0.3), 0.78 + Math.floor(k / 3) * 0.14, rand(-0.2, 0.2), g);
+      g.position.set(x, 0, z); scene.add(g); addCol(x, z, 1.0, 0.8);
+    } else if (i % 3 === 1) {
+      // roll cage
+      const g = new THREE.Group(); const metal = M(0xb0b6bc);
+      box(0.7, 0.06, 0.6, metal, 0, 0.12, 0, g);
+      const grid = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.4, 0.58), new THREE.MeshBasicMaterial({ color: 0x8a9096, wireframe: true })); grid.position.y = 0.85; g.add(grid);
+      for (let k = 0; k < 4; k++) box(0.28, 0.25, 0.25, M(pick([0xb08a5a, 0xe3203a, 0x18b85a])), (k % 2 ? 0.14 : -0.14), 0.35 + Math.floor(k / 2) * 0.3, 0, g);
+      g.position.set(x, 0, z); scene.add(g); addCol(x, z, 0.8, 0.7);
+    } else {
+      // stock trolley
+      const g = new THREE.Group(); box(0.55, 0.08, 0.8, M(0xe3203a), 0, 0.35, 0, g); box(0.5, 0.7, 0.08, M(0xe3203a), 0, 0.7, -0.36, g);
+      for (let k = 0; k < 3; k++) box(0.4, 0.18, 0.25, M(0xb08a5a), 0, 0.5 + k * 0.22, 0.05, g);
+      g.position.set(x, 0, z); scene.add(g); addCol(x, z, 0.65, 0.9);
+    }
+  });
+})();
+
+// ---- fire evacuation to the assembly point ----
+function evacPathFrom(x, z) {
+  const exits = [[-8.8, 5.2], [-64, 5.2], [-134, 5.2], [33, 5.2], [-2, 5.2]];
+  let ex = exits[0], bd = 1e9;
+  for (const e of exits) { const d = Math.hypot(e[0] - x, e[1] - z); if (d < bd) { bd = d; ex = e; } }
+  const jx = ASM.x + rand(-3.5, 3.5), jz = ASM.z + rand(-2.5, 2.5);
+  return [V(ex[0], 0, ex[1]), V(jx, 0, jz)];
+}
+function evacEveryone() {
+  const send = (mesh, setter) => {
+    if (!mesh || !mesh.position) return;
+    const path = evacPathFrom(mesh.position.x, mesh.position.z);
+    if (setter) setter(path);
+    else if (typeof walkNPC === 'function') {
+      for (let i = V75.npcs.length - 1; i >= 0; i--) if (V75.npcs[i].m === mesh) V75.npcs.splice(i, 1);
+      walkNPC(mesh, path.map(p => [p.x, p.z]), 2.5);
+    }
+  };
+  for (const s of shoppers) { s.evac = true; s.pause = 0; s.mesh.visible = true; s.path = evacPathFrom(s.mesh.position.x, s.mesh.position.z); }
+  if (typeof walkers !== 'undefined') for (const w of walkers) { w.evac = true; w.mesh.visible = true; w.path = evacPathFrom(w.mesh.position.x, w.mesh.position.z); }
+  if (MEGA && MEGA.walkers) for (const w of MEGA.walkers) { w._sp = w.sp; w.sp = 0; send(w.m); }
+  if (typeof queuers !== 'undefined') for (const q of queuers) { if (q.mesh) { q.mesh.visible = true; send(q.mesh); } }
+}
+
+const _fire76 = fireAlarm;
+fireAlarm = function () {
+  _fire76();
+  X.assembly = ASM;
+  if (typeof setOpen === 'function' && S.open) setOpen(false);
+  for (const sg of signs) if (sg.x !== undefined && sg.open && typeof setOtherTill === 'function') setOtherTill(sg, false);
+  if (typeof stations !== 'undefined') for (const st of stations) { st.oos = true; if (st.cust) releaseCust(st); if (typeof drawKiosk === 'function') drawKiosk(st); }
+  evacEveryone();
+  const bn = $('#banner'); if (bn) bn.textContent = '🔥 FIRE ALARM – leave by the nearest exit and go to the assembly point in the car park';
+  say('🔥 Fire alarm! Tills and self-checkouts are closed. Head to the 🔥 assembly point in the car park.', 4000);
+};
+
+const _reset76 = resetAlarm;
+resetAlarm = function () {
+  _reset76();
+  if (typeof stations !== 'undefined') for (const st of stations) { st.oos = false; if (typeof drawKiosk === 'function') drawKiosk(st); }
+  if (MEGA && MEGA.walkers) for (const w of MEGA.walkers) { if (w._sp) w.sp = w._sp; }
+  for (const s of shoppers) { s.evac = false; s.mesh.visible = true; s.path = []; }
+  if (typeof walkers !== 'undefined') for (const w of walkers) { w.evac = false; w.path = []; }
+  say('🔕 All-clear – the alarm is reset. Customers and colleagues can come back in, and the tills are open again.', 3500);
+};
+
+// assembly point sign in the car park
+(function buildAssembly() {
+  const g = new THREE.Group();
+  box(0.08, 2.4, 0.08, M(0x37474f), 0, 1.2, 0, g);
+  const p = textPanel(1.8, 1.1, '🔥  FIRE ASSEMBLY POINT', { bg: '#0b1f5c', fg: '#ffc20e', sub: 'Wait here until the all-clear', px: 0.55 }, 512);
+  p.position.set(0, 2.3, 0.06); g.add(p);
+  const p2 = p.clone(); p2.rotation.y = Math.PI; p2.position.z = -0.06; g.add(p2);
+  // painted circle
+  const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.7, 24), new THREE.MeshBasicMaterial({ color: 0x0b1f5c, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+  g.position.set(ASM.x, 0, ASM.z); scene.add(g);
+  addI({ pos: V(ASM.x, 1, ASM.z), r: 2.2, label: () => X.evac ? '🔥 Assembly point – waiting for the all-clear' : '🔥 Fire assembly point', use: () => say(X.evac ? '🔥 Stay here until a colleague resets the alarm at a red call point.' : '🔥 If the fire alarm sounds, everyone meets here in the car park.') });
+})();
+
+dest && dest('Fire assembly point', ASM.x, ASM.z, 0, 0, 'Outside');
+dest && dest('Warehouse controls', -0.4, -40.5, 0, Math.PI, 'Hubs');
+
+Object.assign(window.__game, { v76b: { ASM, WH76, whAction, openWHPanel, evacEveryone, fireAlarm, resetAlarm }, fireAlarm, resetAlarm, uiAction, whAction });
