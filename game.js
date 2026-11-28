@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.1 · playground, pitch, station, emergency, night lights · 28 Nov 2026';
+const VERSION = 'v8.2 · halloween, storm, opening, celebrity, specialbuys · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -13149,3 +13149,167 @@ if (_applyEnv81) {
 try {
   if (window.__game) Object.assign(window.__game, { TOWN81, VERSION, applyEnv });
 } catch (e) {}
+
+/* v8.2 — events: halloween, storm flood, grand opening, celebrity, specialbuys highlight, xmas-rush snow */
+const EV82 = { cur: 'none', g: {}, flood: null, crowd: [], t: 0, celeb: null };
+
+function ev82Group(id) {
+  if (EV82.g[id]) return EV82.g[id];
+  const g = new THREE.Group(); g.name = 'ev82-' + id; scene.add(g); EV82.g[id] = g; return g;
+}
+function ev82Clear(except) {
+  for (const k of Object.keys(EV82.g)) if (k !== except) EV82.g[k].visible = false;
+  if (except !== 'storm' && EV82.flood) EV82.flood.visible = false;
+  for (const p of EV82.crowd) { if (p.parent) p.parent.remove(p); } EV82.crowd = [];
+  if (except !== 'celeb') EV82.celeb = null;
+}
+
+function ev82Banner(g, x, y, z, ry, title, sub, bg, fg) {
+  const p = textPanel(4.4, 0.95, title, { bg, fg, sub, px: 0.55 }, 1024);
+  p.position.set(x, y, z); p.rotation.y = ry; g.add(p);
+  const b = p.clone(); b.rotation.y = ry + Math.PI; b.position.z += ry ? 0 : -0.02; g.add(b);
+}
+
+function ev82Pumpkin(g, x, z, s) {
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.28 * s, 8, 6), M(0xf39200));
+  body.scale.y = 0.82; body.position.set(x, 0.22 * s, z); g.add(body);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * s, 0.04 * s, 0.12 * s, 5), M(0x3d6b1a));
+  stem.position.set(x, 0.42 * s, z); g.add(stem);
+}
+
+function buildHalloween() {
+  const g = ev82Group('hallo'); while (g.children.length) g.remove(g.children[0]);
+  ev82Banner(g, -8.8, 3.6, 5.9, 0, 'HALLOWEEN', 'Costumes welcome · pumpkin trail out front', '#f39200', '#1a0a00');
+  ev82Banner(g, 0, 3.7, -8, 0, 'TRICK OR TREAT', 'Pick a pumpkin · have fun!', '#1a0a00', '#f39200');
+  const N = LOW ? 10 : 22;
+  for (let i = 0; i < N; i++) {
+    const x = -16 + (i % 11) * 2.6 + (i % 3) * 0.2, z = 7.2 + (i % 2) * 1.6 + (i > 11 ? 1.4 : 0);
+    ev82Pumpkin(g, x, z, rand(0.7, 1.4));
+  }
+  for (let i = 0; i < 4; i++) ev82Pumpkin(g, 12.3 + (i % 2 ? 0.7 : -0.7), -22 + i * 2.2, 1.1);
+  g.visible = false;
+}
+function halloCostume(p, kind) {
+  if (kind === 'witch') {
+    const h = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 8), M(0x222222)); h.position.y = 1.86; p.add(h);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 10), M(0x222222)); brim.position.y = 1.68; p.add(brim);
+  } else if (kind === 'pumpkin') {
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), M(0xf39200)); h.position.y = 1.72; h.scale.y = 0.9; p.add(h);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.1, 5), M(0x3d6b1a)); st.position.y = 1.94; p.add(st);
+  } else {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.12), M(0x111111)); c.position.set(0, 1.15, -0.18); p.add(c);
+  }
+}
+function startHalloween() {
+  ev82Clear('hallo'); if (!EV82.g.hallo) buildHalloween(); EV82.g.hallo.visible = true; EV82.cur = 'hallo';
+  announce('Happy Halloween shoppers! Come in costume, and don’t miss the pumpkin trail out the front.', 4200);
+  const kinds = ['witch', 'pumpkin', 'cape'];
+  for (let i = 0; i < (LOW ? 3 : 5); i++) {
+    const p = buildPerson(); halloCostume(p, kinds[i % 3]);
+    p.position.set(-14 + i * 3.2, 0, 8.4); scene.add(p); EV82.crowd.push(p);
+  }
+  say('🎃 Halloween is on! Pumpkins out front, costumes in the car park.', 3200);
+}
+
+function buildFlood() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(92, 48, 4, 4), new THREE.MeshBasicMaterial({ color: 0x3a6a8a, transparent: true, opacity: 0.42, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(0, 0.08, 32); m.visible = false; scene.add(m); EV82.flood = m;
+}
+function startStorm() {
+  ev82Clear('storm'); EV82.cur = 'storm';
+  if (!EV82.flood) buildFlood(); EV82.flood.visible = true;
+  setWeather('rain');
+  announce('A storm is passing over. Please take care in the car park — there is standing water by the bays.', 4200);
+  say('⛈ Storm with flooding in the car park. Watch your step!', 3200);
+}
+
+function buildOpening() {
+  const g = ev82Group('open'); while (g.children.length) g.remove(g.children[0]);
+  ev82Banner(g, -8.8, 3.45, 5.95, 0, 'GRAND OPENING', 'Balloons · smiles · free stickers at the door', '#00005f', '#ffd400');
+  ev82Banner(g, 12, 3.6, -8, 0, 'WE’RE OPEN!', 'Come and say hello', '#f39200', '#fff');
+  const cols = [0xc8102e, 0xffd400, 0x1e88e5, 0xffffff, 0xf39200, 0x43a047];
+  const N = LOW ? 16 : 36;
+  for (let i = 0; i < N; i++) {
+    const x = -18 + (i % 12) * 1.7, z = 6.4 + Math.floor(i / 12) * 1.1, y = 2.4 + (i % 5) * 0.22;
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), M(cols[i % cols.length]));
+    s.position.set(x, y, z); s.userData.bob = rand(0, 6); g.add(s);
+    const str = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, y - 0.05, 3), M(0xeeeeee));
+    str.position.set(x, (y - 0.05) / 2, z); g.add(str);
+  }
+  g.visible = false;
+}
+function startOpening() {
+  ev82Clear('open'); if (!EV82.g.open) buildOpening(); EV82.g.open.visible = true; EV82.cur = 'open';
+  announce('Welcome, everyone! Today is our grand opening. Balloons are out the front — come in and say hello!', 4200);
+  say('🎈 Grand opening! Balloons at the entrance.', 3000);
+  [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.12, 'triangle', 0.06, i * 0.1));
+}
+
+function startCeleb() {
+  ev82Clear('celeb'); EV82.cur = 'celeb';
+  const g = ev82Group('celeb'); while (g.children.length) g.remove(g.children[0]); g.visible = true;
+  ev82Banner(g, -8.8, 3.7, 5.95, 0, 'PIPPA BRIGHT', 'Starlight Saturday is in store today!', '#c8102e', '#fff');
+  const star = buildPerson();
+  box(0.48, 0.7, 0.28, M(0xff69b4), 0, 1.12, 0, star);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), M(0xffd54f)); hair.position.y = 1.72; star.add(hair);
+  const tiara = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 5), M(0xffd400)); tiara.position.y = 1.92; star.add(tiara);
+  star.position.set(-6.4, 0, 7.2); star.rotation.y = Math.PI; scene.add(star); EV82.celeb = star; EV82.crowd.push(star);
+  for (let i = 0; i < (LOW ? 2 : 4); i++) {
+    const p = buildPerson(); p.position.set(-9.6 + i * 1.5, 0, 8.6); p.rotation.y = Math.PI; scene.add(p); EV82.crowd.push(p);
+  }
+  announce('Shoppers, we have a special guest! Pippa Bright from Starlight Saturday is visiting the store. Please come and say hello out the front.', 4800);
+  say('🌟 Pippa Bright is visiting! Say hello out the front.', 3200);
+  addI({ posFn: () => EV82.celeb ? EV82.celeb.position : V(0, 0, -999), r: 2.2, prio: 5,
+    label: () => EV82.cur === 'celeb' && EV82.celeb ? '🌟 Say hello to Pippa Bright' : null,
+    use: () => { if (EV82.cur !== 'celeb') return; say('🌟 Pippa Bright: “Hello! Thanks for coming — you’re a star!” +2 🪙', 3200); addCoins(2); tone(880, 0.12, 'sine', 0.07); } });
+}
+
+function startSpecials() {
+  ev82Clear('special'); EV82.cur = 'special';
+  const g = ev82Group('special'); while (g.children.length) g.remove(g.children[0]); g.visible = true;
+  ev82Banner(g, SB.x, 3.2, -8.2, 0, 'TODAY’S SPECIALBUYS', 'Middle aisle only · when it’s gone, it’s gone!', '#1f5fbf', '#ffd400');
+  ev82Banner(g, SB.x, 3.2, -20, Math.PI / 2, 'SPECIALBUYS', 'Grab a bargain in the middle aisle', '#ffd400', '#1f5fbf');
+  announce('Attention shoppers! Today’s Specialbuys are out in the middle aisle. When it’s gone, it’s gone!', 4200);
+  say('🛍 Middle aisle Specialbuys are on — head to the yellow and blue signs.', 3200);
+}
+
+const _startRush82 = startRush;
+startRush = function (kind, secs) {
+  _startRush82(kind, secs);
+  if (kind === 'xe') { setWeather('snow'); if (!X.xmasLights) setXmas(true); }
+};
+
+const _xcr82 = extraCtrlRows;
+extraCtrlRows = function (row) {
+  return _xcr82(row) +
+    row('🎃 Halloween', `<button data-c="ev82_hallo">START</button>`) +
+    row('⛈ Storm & flood', `<button data-c="ev82_storm">START</button>`) +
+    row('🎈 Grand opening', `<button data-c="ev82_open">START</button>`) +
+    row('🌟 Celebrity visit', `<button data-c="ev82_celeb">START</button>`) +
+    row('🛍 Middle aisle specials', `<button data-c="ev82_sb">START</button>`) +
+    row('🧹 Clear event décor', `<button data-c="ev82_off">CLEAR</button>`);
+};
+$('#tabCtrl').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !b.dataset.c || !b.dataset.c.startsWith('ev82_')) return;
+  const c = b.dataset.c; closeModal(); S.paused = false;
+  if (c === 'ev82_hallo') startHalloween();
+  else if (c === 'ev82_storm') startStorm();
+  else if (c === 'ev82_open') startOpening();
+  else if (c === 'ev82_celeb') startCeleb();
+  else if (c === 'ev82_sb') startSpecials();
+  else if (c === 'ev82_off') { ev82Clear(); EV82.cur = 'none'; say('Event décor cleared.'); }
+});
+
+const _um82 = updateMore;
+updateMore = function (dt) {
+  _um82(dt);
+  if (EV82.cur === 'storm' && EV82.flood && EV82.flood.visible) {
+    EV82.flood.position.y = 0.07 + Math.sin(now() / 900) * 0.015;
+    EV82.flood.material.opacity = 0.36 + Math.sin(now() / 700) * 0.06;
+  }
+  if (EV82.g.open && EV82.g.open.visible) {
+    for (const ch of EV82.g.open.children) if (ch.userData.bob != null) ch.position.y += Math.sin(now() / 500 + ch.userData.bob) * 0.002;
+  }
+};
+
+Object.assign(window.__game, { EV82, startHalloween, startStorm, startOpening, startCeleb, startSpecials, ev82Clear });
