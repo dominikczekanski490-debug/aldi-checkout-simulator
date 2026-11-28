@@ -293,3 +293,5 @@ body.inspect3d #hud.fly .bottom .stack { display:none !important; }
 body.inspect3d #hud.walk #bZoomOut,
 body.inspect3d #hud.fly #bZoomOut,
 body.inspect3d #bZoomOut { display:block !important; visibility:visible !important; pointer-events:auto !important; position:fixed; left:50%; bottom:calc(var(--sb,0px) + 18px); transform:translateX(-50%); z-index:40; }
+
+body.inspect3d #clock, body.inspect3d .clock { display:none !important; visibility:hidden !important; }

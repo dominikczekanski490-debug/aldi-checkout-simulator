@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.7.1 · 3D zoom frames the whole object, till & warehouse 3D buttons · 28 Nov 2026';
+const VERSION = 'v7.7.2 · tighter 3D zoom, keypad fills the screen · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -9169,3 +9169,222 @@ canvas.addEventListener('pointerdown', e => {
 }, { capture: true });
 
 Object.assign(window.__game, { hideInspectHUD, WHBTNS, TILLBTNS, VERSION, hitWhBtns });
+
+/* ===== v7.7.2 — tight object-only framing, face-normal camera, 92% width ===== */
+CAMZ.aUp = V(0, 1, 0); CAMZ.bUp = V(0, 1, 0);
+frameInspect = function (roots, normal, upHint) {
+  const list = Array.isArray(roots) ? roots.filter(Boolean) : [roots];
+  const n = (normal && normal.lengthSq() > 0.01) ? normal.clone().normalize() : new THREE.Vector3(0, 0, 1);
+  let up = new THREE.Vector3();
+  if (upHint && upHint.lengthSq() > 0.01) up.copy(upHint);
+  else up.set(0, 1, 0);
+  if (Math.abs(up.dot(n)) > 0.7 && !(upHint && upHint.lengthSq() > 0.01)) up.set(0, 0, -1);
+  up.addScaledVector(n, -up.dot(n));
+  if (up.lengthSq() < 1e-6) up.set(0, 0, -1).addScaledVector(n, -n.z);
+  up.normalize();
+  const right = new THREE.Vector3().crossVectors(up, n);
+  if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
+  right.normalize();
+  up.crossVectors(n, right).normalize();
+
+  let minR = Infinity, maxR = -Infinity, minU = Infinity, maxU = -Infinity, minF = Infinity, maxF = -Infinity;
+  const tmp = new THREE.Vector3();
+  const lb = new THREE.Box3();
+  function addMesh(o) {
+    if (!o || !o.isMesh || !o.geometry) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    lb.copy(o.geometry.boundingBox);
+    const min = lb.min, max = lb.max;
+    o.updateMatrixWorld(true);
+    const mw = o.matrixWorld;
+    for (let i = 0; i < 8; i++) {
+      tmp.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(mw);
+      const r = tmp.dot(right), u = tmp.dot(up), f = tmp.dot(n);
+      if (r < minR) minR = r; if (r > maxR) maxR = r;
+      if (u < minU) minU = u; if (u > maxU) maxU = u;
+      if (f < minF) minF = f; if (f > maxF) maxF = f;
+    }
+  }
+  for (const o of list) {
+    if (o.isMesh) addMesh(o);
+    else o.traverse(c => { if (c.isMesh) addMesh(c); });
+  }
+  if (!isFinite(minR)) return null;
+  const W = Math.max(0.02, maxR - minR), H = Math.max(0.02, maxU - minU);
+  const look = new THREE.Vector3()
+    .addScaledVector(right, (minR + maxR) / 2)
+    .addScaledVector(up, (minU + maxU) / 2)
+    .addScaledVector(n, maxF);
+  const fov = 40;
+  const vFov = fov * Math.PI / 180;
+  const canvW = (typeof canvas !== 'undefined' && canvas.clientWidth) || window.innerWidth || 390;
+  const canvH = (typeof canvas !== 'undefined' && canvas.clientHeight) || window.innerHeight || 844;
+  const aspect = Math.max(0.2, (camera.aspect || (canvW / Math.max(1, canvH))));
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+  const fillW = 0.92;
+  let dist = W / (2 * fillW * Math.tan(hFov / 2));
+  const reservedBot = 72, reservedTop = 8;
+  const safeH = Math.max(200, canvH - reservedBot - reservedTop);
+  const visH = 2 * dist * Math.tan(vFov / 2) * (safeH / canvH);
+  if (H * 1.04 > visH) dist = (H * 1.04 * canvH) / (2 * safeH * Math.tan(vFov / 2));
+  dist = Math.max(dist, 0.12);
+  const pos = look.clone().addScaledVector(n, dist);
+  return { pos, look, fov, dist, W, H, up: up.clone() };
+}
+inspect3D = function (kind, pos, look, fov, up) {
+  try { if (typeof closeZoom === 'function') closeZoom(); } catch {}
+  CAMZ.kind = kind; CAMZ.on = true; CAMZ.leaving = false; CAMZ.t = 0; CAMZ.dur = 0.48;
+  CAMZ.aP.copy(camera.position);
+  if (S.mode === 'walk') {
+    CAMZ.walk = { mode: 'walk', x: player.pos.x, z: player.pos.z, yaw: player.yaw, pitch: player.pitch };
+    CAMZ.aT.set(camera.position.x - Math.sin(player.yaw) * Math.cos(player.pitch) * 2,
+                camera.position.y + Math.sin(player.pitch) * 2,
+                camera.position.z - Math.cos(player.yaw) * Math.cos(player.pitch) * 2);
+  } else {
+    CAMZ.walk = { mode: S.mode, view };
+    CAMZ.aT.copy(camTarget);
+  }
+  CAMZ.aF = camera.fov || 60;
+  if (!CAMZ.aUp) CAMZ.aUp = V(0, 1, 0);
+  if (!CAMZ.bUp) CAMZ.bUp = V(0, 1, 0);
+  CAMZ.aUp.copy(camera.up);
+  if (up && up.lengthSq() > 0.01) CAMZ.bUp.copy(up).normalize();
+  else CAMZ.bUp.set(0, 1, 0);
+  CAMZ.bP.copy(pos); CAMZ.bT.copy(look); CAMZ.bF = fov || 40;
+  view = kind;
+  hideInspectHUD(true);
+};
+inspectLane = function () {
+  if (!world.tillScreen) return;
+  world.tillScreen.updateMatrixWorld(true);
+  const n = new THREE.Vector3(); world.tillScreen.getWorldDirection(n);
+  const up = new THREE.Vector3(0, 1, 0).transformDirection(world.tillScreen.matrixWorld).normalize();
+  const f = frameInspect(world.tillScreen, n, up);
+  if (!f) return;
+  inspect3D('lane', f.pos, f.look, f.fov, f.up);
+  CAMZ.last = f; CAMZ.mesh = world.tillScreen;
+};
+inspectKb = function () {
+  if (!KB.group || !KB.base) return;
+  KB.group.updateMatrixWorld(true);
+  KB.base.updateMatrixWorld(true);
+  const n = new THREE.Vector3(0, 1, 0).transformDirection(KB.group.matrixWorld).normalize();
+  const up = new THREE.Vector3(0, 0, -1).transformDirection(KB.group.matrixWorld).normalize();
+  const f = frameInspect(KB.base, n, up);
+  if (!f) return;
+  inspect3D('kb', f.pos, f.look, f.fov, f.up);
+  CAMZ.last = f; CAMZ.mesh = KB.base;
+};
+inspectPanel = function () {
+  if (!PANEL.group) return;
+  PANEL.group.updateMatrixWorld(true);
+  const n = new THREE.Vector3(); PANEL.group.getWorldDirection(n);
+  const up = new THREE.Vector3(0, 1, 0).transformDirection(PANEL.group.matrixWorld).normalize();
+  const f = frameInspect(PANEL.group, n, up);
+  if (!f) return;
+  inspect3D('panel', f.pos, f.look, f.fov, f.up);
+  CAMZ.last = f;
+};
+inspectSco = function (st) {
+  bindScoScreens();
+  const scr = st && st.screen;
+  if (!scr) { inspectLane(); return; }
+  scr.updateMatrixWorld(true);
+  const n = new THREE.Vector3(); scr.getWorldDirection(n);
+  const up = new THREE.Vector3(0, 1, 0).transformDirection(scr.matrixWorld).normalize();
+  const f = frameInspect(scr, n, up);
+  if (!f) return;
+  CAMZ.sco = st;
+  inspect3D('sco', f.pos, f.look, f.fov, f.up);
+  CAMZ.last = f;
+};
+updateCamZoom = function (dt) {
+  if (!CAMZ.on && !CAMZ.leaving) return false;
+  CAMZ.t = Math.min(CAMZ.dur, CAMZ.t + dt);
+  const q = CAMZ.dur ? CAMZ.t / CAMZ.dur : 1;
+  const e = q * q * (3 - 2 * q);
+  if (CAMZ.leaving) {
+    camera.position.lerpVectors(CAMZ.bP, CAMZ.aP, e);
+    camTarget.lerpVectors(CAMZ.bT, CAMZ.aT, e);
+    camera.fov = CAMZ.bF + (CAMZ.aF - CAMZ.bF) * e;
+    if (CAMZ.aUp && CAMZ.bUp) camera.up.lerpVectors(CAMZ.bUp, CAMZ.aUp, e).normalize();
+  } else {
+    camera.position.lerpVectors(CAMZ.aP, CAMZ.bP, e);
+    camTarget.lerpVectors(CAMZ.aT, CAMZ.bT, e);
+    camera.fov = CAMZ.aF + (CAMZ.bF - CAMZ.aF) * e;
+    if (CAMZ.aUp && CAMZ.bUp) camera.up.lerpVectors(CAMZ.aUp, CAMZ.bUp, e).normalize();
+  }
+  camera.lookAt(camTarget);
+  camera.updateProjectionMatrix();
+  if (q >= 1) {
+    if (CAMZ.leaving) {
+      CAMZ.on = false; CAMZ.leaving = false;
+      camera.up.set(0, 1, 0);
+      hideInspectHUD(false);
+      const w = CAMZ.walk;
+      if (w && w.mode === 'walk') {
+        S.mode = 'walk'; view = 'pov';
+        player.pos.x = w.x; player.pos.z = w.z; player.yaw = w.yaw; player.pitch = w.pitch;
+      } else {
+        view = (w && w.view) || 'pov';
+        layout();
+      }
+    } else if (CAMZ.bUp) {
+      camera.up.copy(CAMZ.bUp);
+      camera.lookAt(camTarget);
+    }
+  }
+  return true;
+};
+window.measureFill = function (obj) {
+  if (!obj || !camera) return null;
+  obj.updateMatrixWorld(true);
+  if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+  const lb = obj.geometry.boundingBox, tmp = new THREE.Vector3(), ndc = new THREE.Vector3();
+  let minX = 1, maxX = -1, minY = 1, maxY = -1;
+  camera.updateMatrixWorld(true);
+  camera.updateProjectionMatrix();
+  const mvp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  for (let i = 0; i < 8; i++) {
+    tmp.set(i & 1 ? lb.max.x : lb.min.x, i & 2 ? lb.max.y : lb.min.y, i & 4 ? lb.max.z : lb.min.z).applyMatrix4(obj.matrixWorld);
+    ndc.copy(tmp).applyMatrix4(mvp);
+    if (ndc.z < -1 || ndc.z > 1) continue;
+    if (ndc.x < minX) minX = ndc.x; if (ndc.x > maxX) maxX = ndc.x;
+    if (ndc.y < minY) minY = ndc.y; if (ndc.y > maxY) maxY = ndc.y;
+  }
+  return { w: (maxX - minX) / 2, h: (maxY - minY) / 2, minX, maxX, minY, maxY };
+}
+Object.assign(window.__game, { inspectLane, inspectKb, inspectPanel, inspectSco, frameInspect, updateCamZoom, measureFill: window.measureFill, VERSION, CAMZ });
+
+/* ===== v7.7.2b — bind inspect fns on __game, don't fight layout, hide shift chip ===== */
+(function () {
+  const _layout = layout;
+  layout = function () {
+    if (CAMZ && CAMZ.on && !CAMZ.leaving) {
+      camera.aspect = innerWidth / Math.max(1, innerHeight);
+      renderer.setSize(innerWidth, innerHeight, false);
+      camera.updateProjectionMatrix();
+      return;
+    }
+    _layout();
+  };
+  const _inspect3D = inspect3D;
+  inspect3D = function (kind, pos, look, fov, up) {
+    _inspect3D(kind, pos, look, fov, up);
+    /* do not leave view='kb' — layout() would snap to the old angled keypad camera */
+    if (view === 'kb' || view === 'lane' || view === 'panel' || view === 'sco' || view === 'btns' || view === 'wh') {
+      view = (CAMZ.walk && CAMZ.walk.view) || (S.mode === 'walk' ? 'pov' : 'pov');
+    }
+    if (CAMZ.bUp) camera.up.copy(CAMZ.bUp);
+  };
+  const _hide = hideInspectHUD;
+  hideInspectHUD = function (on) {
+    _hide(on);
+    try { if (typeof SHIFT !== 'undefined' && SHIFT.chip) SHIFT.chip.style.display = on ? 'none' : ''; } catch {}
+    const ck = document.getElementById('clock'); if (ck) ck.style.display = on ? 'none' : '';
+  };
+  Object.assign(window.__game, {
+    inspectLane, inspectKb, inspectPanel, inspectSco, inspect3D, frameInspect,
+    updateCamZoom, zoomOut3D, hideInspectHUD, measureFill: window.measureFill, VERSION, CAMZ
+  });
+})();
