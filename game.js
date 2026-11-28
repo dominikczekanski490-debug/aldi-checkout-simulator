@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.8 · fireworks night, town, second Aldi, sales floor restyle · 28 Nov 2026';
+const VERSION = 'v7.9 · live receipts, any till, close & restock, store detail · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -10004,3 +10004,1192 @@ Object.assign(window.__game, {
   FW, setFireworks, TOWN, openTownTill, VERSION, NAVY, restyle: true, spawnRocket, burst
 });
 
+/* =====================================================================
+   v7.9 — live receipts, till types, sit any till, restyle, close/restock,
+   labels, age ID, wallet, bags, radio, car wash, ice cream, photo, save
+   ===================================================================== */
+for (const id of ['#verLabel', '#verLabel2']) { const el = $(id); if (el) el.textContent = VERSION; }
+
+const NAVY79 = 0x00005f, ORANGE79 = 0xf39200, YELLOW79 = 0xffd400, RED79 = 0xc8102e, BLUE79 = 0x2ab4ea, CHARC79 = 0x3a3e44;
+
+/* ---------- active till (sit at any staffed till) ---------- */
+const ACTIVE = { n: TILL_NO, x: 0, z: 0, type: 'both', rec: null, parts: null, home: { bx: BELT.x, sx: SCAN.x, sz: SCAN.z, zs: BELT.zStart, ze: BELT.zEnd, lx: LOAD_SPOT.x, lz: LOAD_SPOT.z } };
+function tillTypeOf(n) { n = +n; if (n === TILL_NO || n === 3) return 'both'; return (n % 2 === 0) ? 'card' : 'both'; }
+function tillTypeText(t) { return t === 'card' ? 'CARD ONLY' : 'CASH & CARD'; }
+function tillName() { return 'Till ' + (ACTIVE.n || TILL_NO); }
+function isCardOnly() { return ACTIVE.type === 'card'; }
+
+function gatherTillRig() {
+  if (ACTIVE.parts && ACTIVE.parts.length) return ACTIVE.parts;
+  const parts = [], skip = new Set();
+  for (const c of S.customers || []) if (c.mesh) skip.add(c.mesh);
+  for (const s of (typeof shoppers !== 'undefined' ? shoppers : [])) if (s.mesh) skip.add(s.mesh);
+  for (const o of scene.children) {
+    if (skip.has(o)) continue;
+    const p = o.position; if (!p || p.y > 3.4) continue;
+    if (p.x >= -2.4 && p.x <= 2.0 && p.z >= -5.3 && p.z <= 1.8) parts.push(o);
+  }
+  for (const o of [cashierMesh, termGroup, KB && KB.group, world.drawer && world.drawer.parent, world.estop, world.tillLight, mySign && mySign.grp]) {
+    if (o && parts.indexOf(o) < 0) parts.push(o);
+  }
+  const pr = RCP && RCP.by && RCP.by['T' + TILL_NO];
+  if (pr && pr.g && parts.indexOf(pr.g) < 0) parts.push(pr.g);
+  ACTIVE.parts = parts;
+  return parts;
+}
+function moveTillRig(nx, nz) {
+  const dx = nx - ACTIVE.x, dz = nz - ACTIVE.z;
+  if (Math.abs(dx) < 0.001 && Math.abs(dz) < 0.001) return;
+  for (const o of gatherTillRig()) { o.position.x += dx; o.position.z += dz; }
+  for (const it of (S.items || [])) if (it.mesh) { it.mesh.position.x += dx; it.mesh.position.z += dz; it.x = (it.x || 0) + dx; it.z = (it.z || 0) + dz; }
+  const H = ACTIVE.home;
+  BELT.x = H.bx + nx; SCAN.x = H.sx + nx; SCAN.z = H.sz + nz;
+  BELT.zStart = H.zs + nz; BELT.zEnd = H.ze + nz;
+  LOAD_SPOT.set(H.lx + nx, 0, H.lz + nz);
+  if (world.printerPos) { world.printerPos.x += dx; world.printerPos.z += dz; }
+  if (termGroup && termGroup.userData && termGroup.userData.screenPos) { termGroup.userData.screenPos.x += dx; termGroup.userData.screenPos.z += dz; }
+}
+
+function sitTill(rec) {
+  if (!rec) return;
+  if (!X.keyIn && !X.scoSigned && !S.open && !X.signedOn) {
+    say('🪪 Scan your staff card (or turn the till key) first, then you can sit at ' + ('Till ' + rec.n), 2800);
+    if (sfx.buzz) sfx.buzz();
+    return;
+  }
+  const prev = rec.sg && rec.sg.staff && rec.sg.staff.mesh;
+  if (prev) {
+    rec._staffHome = rec._staffHome || { x: prev.position.x, z: prev.position.z };
+    prev.position.x += 0.85; prev.visible = true;
+  }
+  if (ACTIVE.rec && ACTIVE.rec !== rec && ACTIVE.rec.sg && ACTIVE.rec.sg.staff && ACTIVE.rec.sg.staff.mesh && ACTIVE.rec._staffHome) {
+    const m = ACTIVE.rec.sg.staff.mesh; m.position.x = ACTIVE.rec._staffHome.x; m.position.z = ACTIVE.rec._staffHome.z;
+  }
+  moveTillRig(rec.x || 0, rec.z || 0);
+  ACTIVE.n = rec.n; ACTIVE.x = rec.x || 0; ACTIVE.z = rec.z || 0; ACTIVE.type = tillTypeOf(rec.n); ACTIVE.rec = rec;
+  if (typeof TOWN !== 'undefined') TOWN.sit = null;
+  if (typeof setOpen === 'function') setOpen(true);
+  X.signedOn = true;
+  if (isCardOnly() && world.drawer && world.drawer.parent) world.drawer.parent.visible = false;
+  else if (world.drawer && world.drawer.parent) world.drawer.parent.visible = true;
+  if (typeof setMode === 'function') setMode('till');
+  else S.mode = 'till';
+  if (typeof layout === 'function') layout();
+  say('🪪 Signed on: ' + tillName() + ' · ' + tillTypeText(ACTIVE.type) + '. Customers will queue here.', 3000);
+  tone(880, 0.08, 'sine', 0.05); tone(1200, 0.1, 'sine', 0.05, 0.1);
+}
+
+/* till type signs */
+(function restyleTillSigns() {
+  const _ds = drawSign;
+  drawSign = function (g, w, h, n, open) {
+    _ds(g, w, h, n, open);
+    const typ = tillTypeOf(n);
+    g.fillStyle = typ === 'card' ? '#00005f' : '#f39200';
+    g.fillRect(8, h * 0.86, w - 16, h * 0.12);
+    g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(tillTypeText(typ), w / 2, h * 0.92);
+  };
+  if (typeof signs !== 'undefined') for (const sg of signs) {
+    sg.type = tillTypeOf(sg.n);
+    try { sg.set(sg.open); } catch (e) {}
+    const plate = textPanel(0.55, 0.16, tillTypeText(sg.type), { bg: sg.type === 'card' ? '#00005f' : '#f39200', fg: '#fff', px: 0.7 }, 256);
+    plate.position.set((sg.x || 0) - 0.46, 1.55, -2.15); scene.add(plate);
+    sg.typePlate = plate;
+  }
+  /* player's till 3 sign */
+  if (typeof mySign !== 'undefined' && mySign && mySign.set) try { mySign.set(mySign.open !== false); } catch (e) {}
+  const p3 = textPanel(0.6, 0.16, 'CASH & CARD', { bg: '#f39200', fg: '#fff', px: 0.7 }, 256);
+  p3.position.set(BELT.x, 1.55, -2.15); scene.add(p3);
+})();
+
+/* customers: card-only tills take card; cash customers prefer cash tills */
+const _spawnC79 = spawnCustomer;
+spawnCustomer = function () {
+  if (X.closed || X.closing) return;
+  const r = _spawnC79();
+  const c = S.customers[S.customers.length - 1];
+  if (!c) return r;
+  c.mesh.position.x = ACTIVE.x - 1.1 + (Math.random() * 0.2 - 0.1);
+  c.mesh.position.z = ACTIVE.z - 16;
+  if (c.path && c.path[0]) c.path[0].set(LOAD_SPOT.x, 0, LOAD_SPOT.z);
+  if (isCardOnly()) c.pay = 'card';
+  else if (ACTIVE.type === 'both' && Math.random() < 0.12) c.forgot = false;
+  return r;
+};
+
+const _pressTotal79 = pressTotal;
+pressTotal = function () {
+  const c = current();
+  if (c && isCardOnly()) c.pay = 'card';
+  if (c && c.pay === 'cash' && isCardOnly()) { c.pay = 'card'; say('💳 This is a card-only till – customer will pay by card', 2200); }
+  if (c && !c.forgotDone && !isCardOnly() && c.pay === 'cash' && Math.random() < 0.16) {
+    c.forgot = true; c.forgotDone = true;
+    openWalletModal(c);
+    return;
+  }
+  return _pressTotal79();
+};
+
+const _openDrawer79 = openDrawer;
+openDrawer = function () {
+  if (isCardOnly()) { sfx.buzz && sfx.buzz(); return say('💳 ' + tillName() + ' is card only – no cash drawer', 2000); }
+  return _openDrawer79();
+};
+
+/* ---------- live receipt ---------- */
+function rcpPaint(p, r) {
+  if (!p) return;
+  if (!p.liveTex) {
+    p.liveTex = canvasTex(256, 1024, () => {});
+    p.paper.material = new THREE.MeshBasicMaterial({ map: p.liveTex, side: THREE.DoubleSide });
+  }
+  const cv = p.liveTex.userData.canvas, g = p.liveTex.userData.g, W = cv.width, H = cv.height;
+  g.fillStyle = '#fbfbf4'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#00005f'; g.fillRect(0, 0, W, 70);
+  g.fillStyle = '#ffd400'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; g.fillText('ALDI', W / 2, 44);
+  g.fillStyle = '#222'; g.font = '12px monospace'; g.textAlign = 'center';
+  g.fillText((r.till || tillName()).toUpperCase() + '  ·  STORE 0815', W / 2, 88);
+  g.fillText((r.time || new Date()).toLocaleString('en-GB'), W / 2, 104);
+  g.textAlign = 'left'; g.font = '13px monospace';
+  let y = 128;
+  const lines = r.lines || [];
+  for (const l of lines) {
+    const nm = String(l.name || '').slice(0, 22);
+    g.fillText(nm, 10, y);
+    g.textAlign = 'right'; g.fillText(money(l.price), W - 10, y); g.textAlign = 'left';
+    y += 18;
+  }
+  g.strokeStyle = '#222'; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(10, y); g.lineTo(W - 10, y); g.stroke(); g.setLineDash([]);
+  y += 18;
+  const tot = lines.reduce((s, l) => s + (l.price || 0), 0);
+  g.font = 'bold 16px monospace'; g.fillText('TOTAL', 10, y); g.textAlign = 'right'; g.fillText(money(tot), W - 10, y); g.textAlign = 'left';
+  y += 20;
+  if (r.live) {
+    g.font = '12px monospace'; g.fillStyle = '#555'; g.fillText('… scanning – receipt so far', 10, y);
+  } else {
+    g.font = '12px monospace';
+    g.fillText((r.method || 'CARD'), 10, y); g.textAlign = 'right'; g.fillText(money(r.tendered || tot), W - 10, y); g.textAlign = 'left';
+    y += 16; g.fillText('CHANGE', 10, y); g.textAlign = 'right'; g.fillText(money(r.change || 0), W - 10, y); g.textAlign = 'left';
+    y += 22; g.fillStyle = '#00005f'; g.font = 'bold 12px Arial'; g.textAlign = 'center';
+    g.fillText('Thank you for shopping at ALDI', W / 2, y);
+    y += 16; g.fillStyle = '#222'; g.font = '11px monospace';
+    g.fillText('— tear here —', W / 2, y);
+    g.strokeStyle = '#444'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(8, y + 8); g.lineTo(W - 8, y + 8); g.stroke();
+  }
+  p.liveTex.needsUpdate = true;
+  p.paper.material.map = p.liveTex;
+}
+function rcpLive(p, opts) {
+  if (!p || p.empty) return;
+  const c = current();
+  const lines = (opts && opts.lines) || (c && c.lines ? c.lines.slice() : (p.liveLines || []));
+  p.liveLines = lines;
+  const final = !!(opts && opts.final);
+  const pay = RCP.pay || {};
+  const r = rcpMake(p, lines, final ? (pay.method || 'CONTACTLESS VISA') : 'SCANNING', final ? (pay.tendered || 0) : 0, final ? (pay.change || 0) : 0, 'Dominik');
+  r.till = tillName(); r.where = tillName();
+  if (!final) { r.live = true; r.method = 'SCANNING'; }
+  p.liveR = r; p.last = r;
+  rcpPaint(p, r);
+  const targetH = Math.min(0.46, 0.09 + 0.018 * Math.max(1, lines.length) + (final ? 0.1 : 0));
+  p.paper.visible = true;
+  p._fromH = p.paper.scale.y || 0.001;
+  p.paperH = targetH; p.paperT = 0; p.busy = true; p.hangT = final ? 22 : 90;
+  if (!opts || opts.whirr !== false) { try { whirr(); } catch (e) { noise(0.2, 0.03); } }
+}
+function playerPrinter() {
+  const n = ACTIVE.n || TILL_NO;
+  return (RCP.by['T' + n] || RCP.by['M' + n] || (RCP.by['T' + TILL_NO]));
+}
+
+const _finishScan79 = finishScan;
+finishScan = function (it, name, price) {
+  const r = _finishScan79(it, name, price);
+  try {
+    const c = current();
+    if (c && name) maybeAgeCheck(c, name);
+    const p = playerPrinter();
+    if (p && c) rcpLive(p, { whirr: true });
+  } catch (e) {}
+  return r;
+};
+const _addMan79 = addManualLine;
+addManualLine = function (name, price) {
+  const ok = _addMan79(name, price);
+  if (ok) { const p = playerPrinter(); if (p) rcpLive(p, { whirr: true }); }
+  return ok;
+};
+const _void79 = voidLast;
+voidLast = function () {
+  const r = _void79();
+  const p = playerPrinter(); if (p && current()) rcpLive(p, { whirr: false });
+  return r;
+};
+const _completeSale79 = completeSale;
+completeSale = function (c) {
+  const r = _completeSale79(c);
+  try {
+    const p = playerPrinter();
+    if (p) rcpLive(p, { final: true, lines: (c && c.lines) ? c.lines.slice() : p.liveLines });
+  } catch (e) {}
+  try { gameSave(true); } catch (e) {}
+  return r;
+};
+
+const _tapPrinter79 = tapPrinter;
+tapPrinter = function (p) {
+  if (p && !p.empty && (p.liveR || p.last)) {
+    const r = p.liveR || p.last;
+    showReceipt(r, null);
+    if (r.live) say('🧾 Receipt so far – keep scanning, then total and tear off', 2200);
+    return;
+  }
+  return _tapPrinter79(p);
+};
+const _showR79 = showReceipt;
+showReceipt = function (r, back) {
+  if (r && r.live) {
+    const live = Object.assign({}, r, { method: 'SCANNING – not finished', tendered: 0, change: 0 });
+    return _showR79(live, back);
+  }
+  return _showR79(r, back);
+};
+
+/* ---------- age check with ID ---------- */
+const AGE_RX = /wine|beer|lager|gin\b|prosecco|cider|vodka|whisky|rum\b|ale\b|fizz|merlot|rioja|sauvignon|malbec|champagne|port\b|knife|energy drink|red thunder/i;
+function ensureAgeUI() {
+  if ($('#ageCard')) return;
+  const d = document.createElement('div'); d.id = 'ageCard'; d.className = 'modal';
+  d.innerHTML = `<div class="card" style="max-width:340px"><h2>🔞 Challenge 25</h2>
+    <p id="ageWhy" style="margin:0 0 8px"></p>
+    <canvas id="ageCv" width="280" height="180" style="width:100%;border-radius:10px;background:#1a237e"></canvas>
+    <p id="ageDob" style="text-align:center;font-weight:700;margin:8px 0"></p>
+    <button id="ageOk" class="big">Approve ✔</button>
+    <button id="ageNo" class="big" style="background:#b71c1c">Refuse ✖</button></div>`;
+  document.body.appendChild(d);
+  $('#ageOk').onclick = () => resolveAge(true);
+  $('#ageNo').onclick = () => resolveAge(false);
+}
+function drawIdCard(c, age) {
+  const cv = $('#ageCv'); if (!cv) return;
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  g.fillStyle = '#0b1f5c'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#ffd400'; g.fillRect(0, 0, W, 28);
+  g.fillStyle = '#00005f'; g.font = 'bold 16px Arial'; g.textAlign = 'center'; g.fillText('UNITED KINGDOM  ·  PHOTO ID', W / 2, 20);
+  g.fillStyle = '#d7b899'; g.fillRect(16, 44, 70, 88);
+  g.fillStyle = '#6d4c41'; g.beginPath(); g.arc(51, 74, 18, 0, 7); g.fill();
+  g.fillRect(32, 92, 38, 36);
+  g.fillStyle = '#fff'; g.font = 'bold 14px Arial'; g.textAlign = 'left';
+  g.fillText(c.idName, 100, 60);
+  g.font = '12px Arial'; g.fillText('D.O.B.  ' + c.idDob, 100, 84);
+  g.fillText('Expires  ' + c.idExp, 100, 104);
+  g.fillText('No.  ' + c.idNo, 100, 124);
+  g.fillStyle = '#ffd400'; g.font = 'bold 11px Arial'; g.fillText('CHECK DATE OF BIRTH', 100, 150);
+}
+let AGEC = null;
+function maybeAgeCheck(c, name) {
+  if (!c || c.ageDone || !AGE_RX.test(name || '')) return;
+  if (c.ageOk && !X.ageLock) return;
+  c.ageDone = true;
+  const under = Math.random() < 0.28;
+  const age = under ? randi(16, 17) : randi(18, 47);
+  const nowY = 2026, bY = nowY - age, bM = randi(1, 12), bD = randi(1, 28);
+  c.idAge = age;
+  c.idName = pick(['Alex Patel', 'Sam Jones', 'Riley Khan', 'Jamie Evans', 'Morgan Walsh', 'Chris Okonkwo', 'Taylor Reid']);
+  c.idDob = String(bD).padStart(2, '0') + '/' + String(bM).padStart(2, '0') + '/' + bY;
+  c.idExp = '01/0' + randi(7, 9) + '/20' + randi(28, 32);
+  c.idNo = 'ID' + (1000000 + randi(0, 8999999));
+  c.ageItem = name;
+  X.ageLock = true;
+  AGEC = c;
+  ensureAgeUI();
+  $('#ageWhy').textContent = 'This item (' + name + ') needs a Challenge 25 check. Check the date of birth.';
+  $('#ageDob').textContent = 'Date of birth: ' + c.idDob + '  ·  must be 18 or over';
+  drawIdCard(c, age);
+  /* 3D card in front of the till */
+  if (c.idMesh) scene.remove(c.idMesh);
+  const t = canvasTex(256, 160, (g, w, h) => {
+    g.fillStyle = '#0b1f5c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffd400'; g.fillRect(0, 0, w, 28);
+    g.fillStyle = '#00005f'; g.font = 'bold 16px Arial'; g.textAlign = 'center'; g.fillText('PHOTO ID', w / 2, 20);
+    g.fillStyle = '#fff'; g.font = 'bold 18px Arial'; g.textAlign = 'left'; g.fillText(c.idName, 16, 60);
+    g.font = '16px Arial'; g.fillText('D.O.B.  ' + c.idDob, 16, 92);
+    g.fillText('Must be 18+', 16, 122);
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), new THREE.MeshBasicMaterial({ map: t }));
+  mesh.position.set(SCAN.x + 0.15, DESK_Y + 0.22, SCAN.z + 0.15);
+  mesh.rotation.x = -0.4; scene.add(mesh); c.idMesh = mesh;
+  openModal('ageCard');
+  say('🔞 Challenge 25 – check the ID date of birth, then Approve or Refuse', 3200);
+}
+function resolveAge(ok) {
+  const c = AGEC; closeModal();
+  if (c && c.idMesh) { scene.remove(c.idMesh); c.idMesh = null; }
+  if (!c) { X.ageLock = false; return; }
+  const legal = c.idAge >= 18;
+  X.ageLock = false; AGEC = null;
+  if (ok && legal) { c.ageOk = true; sfx.coin && sfx.coin(); say('🔞 Age check approved – ' + c.idName + ' is ' + c.idAge + '. Carry on scanning.', 2600); addCoins(1); }
+  else if (!ok && !legal) { c.ageOk = false; say('🔞 Sale refused – customer is under 18. Well spotted ✔', 2800); sfx.ok && sfx.ok(); addCoins(2); /* void the age-restricted line */ voidLast(); }
+  else if (ok && !legal) { c.ageOk = false; X.ageLock = false; say('⚠️ Wrong call – that ID is under 18. Supervisor note. −5 🪙', 3200); sfx.buzz && sfx.buzz(); addCoins(-5); voidLast(); }
+  else { c.ageOk = true; say('⚠️ Wrong call – they are 18 or over (' + c.idDob + '). Customer is annoyed. −2 🪙', 3200); sfx.buzz && sfx.buzz(); addCoins(-2); }
+}
+
+/* ---------- forgotten wallet ---------- */
+function ensureWalletUI() {
+  if ($('#walletCard')) return;
+  const d = document.createElement('div'); d.id = 'walletCard'; d.className = 'modal';
+  d.innerHTML = `<div class="card" style="max-width:340px"><h2>👛 Forgotten wallet</h2>
+    <p>The customer has no wallet on them. You can hold the shopping, wait for them to come back, or void the sale.</p>
+    <button id="wHold" class="big">⏸ Suspend / hold</button>
+    <button id="wBack" class="big">⏳ They’ll come back</button>
+    <button id="wVoid" class="big" style="background:#b71c1c">↩ Void the sale</button></div>`;
+  document.body.appendChild(d);
+  $('#wHold').onclick = () => walletAct('hold');
+  $('#wBack').onclick = () => walletAct('back');
+  $('#wVoid').onclick = () => walletAct('void');
+}
+function openWalletModal(c) {
+  ensureWalletUI(); WALLET_C = c; openModal('walletCard');
+  say('👛 Customer: “Oh no – I’ve forgotten my wallet!”', 2800);
+}
+let WALLET_C = null;
+function walletAct(kind) {
+  const c = WALLET_C || current(); closeModal(); WALLET_C = null;
+  if (!c) return;
+  if (kind === 'hold') {
+    X.suspended = true; say('⏸ Sale suspended – shopping held on ' + tillName() + '. Resume from the keypad when they come back.', 3200);
+  } else if (kind === 'back') {
+    X.suspended = true;
+    say('⏳ They’ve gone to the car – sale on hold. They’ll be back shortly…', 2800);
+    const mesh = c.mesh;
+    tween(1.2, q => { if (mesh) mesh.position.z = (ACTIVE.z - 3) - q * 4; }, () => {
+      setTimeout(() => {
+        tween(1.0, q => { if (mesh) mesh.position.z = (ACTIVE.z - 7) + q * 4; }, () => {
+          X.suspended = false; c.pay = 'card';
+          say('👛 They’re back – they’ll pay by card this time.', 2600);
+          _pressTotal79();
+        });
+      }, 4000);
+    });
+  } else {
+    const lines = (c.lines || []).length;
+    while (c.lines && c.lines.length) voidLast();
+    c.phase = 'leaving';
+    say('↩ Sale voided – ' + lines + ' items taken off. Customer is leaving.', 2600);
+    S.customers = S.customers.filter(x => x !== c);
+    S.leaving = S.leaving || []; S.leaving.push(c);
+    c.path = [V(ACTIVE.x - 1.8, 0, ACTIVE.z + 2), V(ACTIVE.x - 8, 0, 9)];
+    drawScreen(); updateHUD();
+  }
+}
+
+/* ---------- Bag for Life rack + SCO prompt ---------- */
+(function bagRack() {
+  const g = new THREE.Group();
+  box(0.28, 0.9, 0.22, M(0x2a2e33), 0, 0.45, 0, g);
+  for (let i = 0; i < 3; i++) {
+    box(0.2, 0.04, 0.18, M(0x1a1d22), 0, 0.25 + i * 0.22, 0.02, g);
+    for (let k = 0; k < 3; k++) box(0.06, 0.16, 0.02, M(0x88cce8), -0.07 + k * 0.07, 0.36 + i * 0.22, 0.06, g);
+  }
+  const s = textPanel(0.4, 0.12, 'BAG FOR LIFE 65p', { bg: '#00005f', fg: '#ffd400', px: 0.65 }, 256);
+  s.position.set(0, 1.0, 0.12); g.add(s);
+  g.position.set(0.95, 0, -1.55); scene.add(g);
+  addI({ pos: V(0.95, 1, -1.4), r: 1.1, prio: 1.1, label: () => '🛍 Sell a Bag for Life (65p)', use: () => {
+    if (addManualLine('Bag for Life', 65)) { task('bag'); say('🛍 Bag for Life – 65p added to the sale', 2000); }
+  } });
+})();
+if (typeof scoRefresh === 'function') {
+  const _scoR79 = scoRefresh;
+  scoRefresh = function () {
+    const r = _scoR79();
+    try {
+      if (scoS && scoS.lines && scoS.lines.length && !scoS.lines.some(l => /bag/i.test(l.name || '')) && !scoS.paid) {
+        const m = $('#scoMsg'); if (m && !/Bag for Life/.test(m.textContent || '')) scoMsg('Need a bag? 🛍 Bag for Life is 65p – tap the bag button', '');
+      }
+    } catch (e) {}
+    return r;
+  };
+}
+
+/* ---------- store radio (original procedural jingles) ---------- */
+const RADIO = { on: !!X.music, sta: 0, vol: settings.vol ?? 0.8, t: 0, nextDj: 12, timer: null, name: ['Oakfield FM', 'Shopwell Radio', 'Aisle 1 Hits'] };
+const DJ_LINES = [
+  'You’re on Oakfield FM – smiles, savings and a sunny mid-aisle!',
+  'This is Shopwell Radio, your in-store station. Next: a little checkout shuffle.',
+  'DJ Brook at Aisle 1 Hits – grab a Specialbuy and keep smiling!',
+  'Weather in the car park: fine for fireworks later. Shop well!',
+  'Coming up: the trolleys-and-tin-cans polka, made just for this store.'
+];
+function radioBeep() {
+  const v = 0.04 * (RADIO.vol || 0.8);
+  if (!settings.sound || !RADIO.on) return;
+  const root = [52, 55, 57, 60][RADIO.sta % 4];
+  const pat = [0, 4, 7, 12, 7, 4, 0, -3];
+  pat.forEach((st, i) => tone(440 * Math.pow(2, (root + st - 69) / 12), 0.18, i % 2 ? 'triangle' : 'sine', v, i * 0.16));
+}
+function startRadioLoop() {
+  clearInterval(RADIO.timer); RADIO.timer = null;
+  if (!RADIO.on) return;
+  ac();
+  RADIO.timer = setInterval(() => {
+    if (document.hidden || !RADIO.on || !settings.sound) return;
+    const v = 0.025 * (RADIO.vol || 0.8);
+    const n = [64, 67, 71, 67, 64, 60, 62, 64][RADIO.t % 8];
+    tone(440 * Math.pow(2, (n - 69) / 12), 0.22, 'triangle', v);
+    if (RADIO.t % 8 === 0) tone(440 * Math.pow(2, (n - 24 - 69) / 12), 0.4, 'sine', v * 1.3);
+    RADIO.t++;
+  }, 220);
+}
+const _setMusic79 = setMusic;
+setMusic = function (on) {
+  RADIO.on = !!on; X.music = !!on;
+  if (on) { startRadioLoop(); setTimeout(radioBeep, 200); say('📻 ' + RADIO.name[RADIO.sta] + ' on – original in-store jingles', 2400); }
+  else { clearInterval(RADIO.timer); RADIO.timer = null; say('📻 Store radio off', 1600); }
+  if (typeof PANEL !== 'undefined' && PANEL.state) PANEL.state.music = !!on;
+};
+if (X.music) setTimeout(() => { RADIO.on = true; startRadioLoop(); }, 800);
+function radioStation() {
+  RADIO.sta = (RADIO.sta + 1) % RADIO.name.length;
+  radioBeep(); say('📻 Station: ' + RADIO.name[RADIO.sta], 2000);
+}
+function radioVol(d) {
+  RADIO.vol = Math.max(0, Math.min(1, (RADIO.vol || 0.8) + d));
+  settings.vol = RADIO.vol; if (typeof saveSettings === 'function') saveSettings();
+  say('📻 Volume ' + Math.round(RADIO.vol * 100) + '%', 1400);
+}
+/* staff room / office radio set */
+(function radioSet() {
+  const g = new THREE.Group();
+  box(0.36, 0.22, 0.16, M(0x1a1d22), 0, 0, 0, g);
+  box(0.3, 0.08, 0.02, M(0x111111), 0, 0.04, 0.09, g);
+  const d = textPanel(0.28, 0.08, 'RADIO', { bg: '#111', fg: '#7dffb0', px: 0.7 }, 128);
+  d.position.set(0, 0.04, 0.09); g.add(d);
+  g.position.set(4.2, 1.15, -38.6); scene.add(g);
+  const hits = [];
+  function rb(x, col, lab, act) {
+    const cap = box(0.05, 0.02, 0.04, M(col), x, 0.13, 0.06, g);
+    const t = textPanel(0.08, 0.018, lab, { bg: '#111', fg: '#fff', px: 0.7 }, 64);
+    t.rotation.x = -Math.PI / 2; t.position.set(x, 0.145, 0.06); g.add(t);
+    cap.userData.act = act; cap.userData.y0 = 0.13; cap.userData.cid = 'radio';
+    TILLBTNS.hits.push(cap); hits.push(cap);
+  }
+  rb(-0.1, 0x22c55e, 'ON', () => setMusic(!RADIO.on));
+  rb(0, 0x3b82f6, 'STA', () => radioStation());
+  rb(0.1, 0xf59e0b, 'VOL+', () => radioVol(0.1));
+  addI({ pos: V(4.2, 1.2, -38.2), r: 1.4, prio: 1.4, label: () => '📻 Store radio – ' + RADIO.name[RADIO.sta] + (RADIO.on ? ' (on)' : ' (off)'), use: () => {
+    g.updateMatrixWorld(true);
+    const f = frameInspect(g, new THREE.Vector3(0, 0.2, 1), new THREE.Vector3(0, 1, 0));
+    if (f) inspect3D('btns', f.pos, f.look, f.fov, f.up);
+  } });
+})();
+
+/* ---------- detailed tills ---------- */
+(function dressMainTill() {
+  /* belt rollers */
+  for (let z = BELT.zStart + 0.15; z < BELT.zEnd; z += 0.22) {
+    const r = cyl(0.025, 0.025, 0.48, M(0x9aa1a8), 8, scene);
+    r.rotation.z = Math.PI / 2; r.position.set(BELT.x, BELT.y - 0.03, z);
+  }
+  /* a couple of lane dividers on the belt */
+  if (typeof buildDivider === 'function') {
+    try { const d1 = buildDivider(); d1.position.set(BELT.x, BELT.y + 0.02, BELT.zStart + 0.8); scene.add(d1); } catch (e) {}
+  }
+  /* bagging well */
+  box(0.5, 0.08, 0.7, M(0x1a1d22), 0.62, 0.68, -1.55, scene);
+  box(0.46, 0.02, 0.66, M(0x3a3e44), 0.62, 0.64, -1.55, scene);
+  /* scale plate */
+  box(0.28, 0.01, 0.22, M(0xc0c5ca), SCAN.x + 0.28, DESK_Y + 0.035, SCAN.z, scene);
+  /* customer display */
+  const cdg = new THREE.Group();
+  box(0.22, 0.1, 0.04, M(0x111111), 0, 0, 0, cdg);
+  const cdt = canvasTex(256, 96, (g, w, h) => { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); g.fillStyle = '#7dffb0'; g.font = 'bold 28px monospace'; g.textAlign = 'center'; g.fillText('0.00', w / 2, 58); });
+  const cdm = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.075), new THREE.MeshBasicMaterial({ map: cdt })); cdm.position.z = 0.022; cdg.add(cdm);
+  cdg.position.set(-0.95, DESK_Y + 0.55, -0.85); cdg.rotation.y = Math.PI + 0.3; scene.add(cdg);
+  world.custDisp = { g: cdg, tex: cdt };
+  /* swivel arm for card terminal */
+  const arm = new THREE.Group();
+  box(0.03, 0.02, 0.28, M(0x333333), 0, 0, 0.1, arm);
+  cyl(0.02, 0.02, 0.18, M(0x444444), 8, arm);
+  arm.position.set(-0.7, DESK_Y + 0.12, -0.5); scene.add(arm);
+  if (termGroup) { /* leave existing pos, visually near arm */ }
+  /* coupon slot */
+  box(0.16, 0.04, 0.06, M(0x222), 0.42, DESK_Y + 0.04, -0.22, scene);
+  const cs = textPanel(0.16, 0.04, 'COUPONS', { bg: '#111', fg: '#ffd400', px: 0.7 }, 128);
+  cs.rotation.x = -Math.PI / 2; cs.position.set(0.42, DESK_Y + 0.062, -0.22); scene.add(cs);
+  /* lane light pole */
+  box(0.04, 1.6, 0.04, M(0x555555), BELT.x + 0.38, 1.5, -2.35, scene);
+  const ll = box(0.1, 0.1, 0.1, B(0x22c55e), BELT.x + 0.38, 2.35, -2.35, scene);
+  world.lanePole = ll;
+  /* pole display */
+  const pd = textPanel(0.28, 0.12, 'TILL 3', { bg: '#111', fg: '#7dffb0', px: 0.7 }, 128);
+  pd.position.set(BELT.x + 0.38, 2.15, -2.28); scene.add(pd); world.poleDisp = pd;
+  /* bag hooks */
+  for (let i = 0; i < 3; i++) {
+    const h = cyl(0.012, 0.012, 0.1, M(0x888), 8, scene); h.rotation.x = 0.9; h.position.set(0.85, 0.95, -2.3 - i * 0.12);
+  }
+  /* sweets rack */
+  const sw = new THREE.Group();
+  box(0.28, 0.5, 0.16, M(0x2a2e33), 0, 0.25, 0, sw);
+  const pal = [0xe3203a, 0xffd400, 0x2ab4ea, 0x22c55e, 0xf39200];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) box(0.05, 0.07, 0.03, M(pal[(r + c) % 5]), -0.1 + c * 0.065, 0.12 + r * 0.14, 0.07, sw);
+  const sl = textPanel(0.26, 0.06, 'SWEETS', { bg: '#c8102e', fg: '#fff', px: 0.7 }, 128);
+  sl.position.set(0, 0.54, 0.09); sw.add(sl);
+  sw.position.set(0.95, 0.7, -0.85); scene.add(sw);
+  /* notes already in drawer – add a couple more visible when open */
+})();
+
+/* ---------- extra 3D buttons (tills + warehouse) + zoom-first ---------- */
+function inspectBtnCluster(objs, cid, normal, up) {
+  const list = Array.isArray(objs) ? objs.filter(Boolean) : [objs];
+  const n = normal || new THREE.Vector3(0, 1, 0);
+  const u = up || new THREE.Vector3(0, 0, -1);
+  const f = frameInspect(list, n, u);
+  if (!f) return;
+  CAMZ.cluster = cid;
+  inspect3D('btns', f.pos, f.look, f.fov, f.up || u);
+  say('🎛️ Tap a labelled button – Back to zoom out', 1800);
+}
+function nearbyBtns(m, pool, rad) {
+  const wp = new THREE.Vector3(); m.updateMatrixWorld(true); m.getWorldPosition(wp);
+  const out = [m];
+  for (const b of pool) {
+    if (b === m) continue;
+    const p = new THREE.Vector3(); b.updateMatrixWorld(true); b.getWorldPosition(p);
+    if (p.distanceTo(wp) < (rad || 0.42)) out.push(b);
+  }
+  return out;
+}
+
+(function extraTillAndWhButtons() {
+  const recs = (TILLBTNS && TILLBTNS.recs) || [];
+  const mine = recs.find(r => r.mine) || recs[0];
+  const y = DESK_Y + 0.036;
+  const g = (mine && mine.group) || scene;
+  const extra = [
+    ['OPEN', 0x22c55e, () => { if (mine) flipLane(mine); }],
+    ['CLEAN', 0x14b8a6, () => { say('🧹 Cleaner called to ' + tillName() + ' – spill kit on the way', 2200); tone(700, 0.1, 'sine', 0.05); }],
+    ['PRICE', 0xf59e0b, () => { const it = typeof frontItem === 'function' && frontItem(); say(it ? ('🏷 ' + it.def.name + ' · ' + (it.def.loose ? money(it.def.perKg) + '/kg' : money(it.def.p))) : '🏷 Nothing on the belt to price-check', 2200); }],
+    ['STAFF', 0x8b5cf6, () => { if (typeof callSupervisor === 'function') callSupervisor(); else say('🔔 Staff call from ' + tillName(), 1800); }],
+    ['REPRINT', 0x111111, () => { const p = playerPrinter(); if (p && p.last) { rcpPrint(p, p.last, { player: true }); say('🧾 Receipt reprinted', 1600); } else if (typeof printReceipt === 'function') printReceipt(); }],
+    ['PICKUP', 0x3b82f6, () => { if (isCardOnly()) return say('💷 Card-only till – no cash pickup', 1800); if (typeof openDrawer === 'function') openDrawer(); say('💷 Cash pickup requested – drawer open, wait for a supervisor', 2400); }]
+  ];
+  extra.forEach((b, i) => {
+    const cap = physBtn(-0.20 + (i % 6) * 0.085, y, 0.02, b[1], b[0], b[2], g, TILLBTNS.hits);
+    cap.userData.cid = 'till-extra';
+  });
+
+  /* warehouse extras on a small panel near the dock */
+  const ped = new THREE.Group();
+  box(0.55, 0.08, 0.35, M(0x1a1d22), 0, 0.9, 0, ped);
+  ped.position.set(-6.4, 0, -39.2); scene.add(ped);
+  const whActs = [
+    ['CHECK-IN', 0x22c55e, () => { say('📦 Delivery check-in: 4 pallets booked in · bay 2', 2400); tone(880, 0.08, 'sine', 0.05); const sl = textPanel(0.7, 0.2, 'BOOKED IN ✔', { bg: '#14532d', fg: '#fff', px: 0.7 }, 128); sl.position.set(-6.4, 1.6, -39); scene.add(sl); setTimeout(() => scene.remove(sl), 2500); }],
+    ['WASTE', 0x84cc16, () => { say('♻️ Waste & recycling: card in baler, food waste bin tagged', 2200); noise(0.2, 0.04); }],
+    ['PICK', 0xf59e0b, () => { say('📋 Pick list printed – 8 cases for aisle 4', 2000); const paper = box(0.1, 0.002, 0.04, M(0xf5f0e6), -6.4, 1.05, -39.0, scene); tween(0.35, q => { paper.scale.z = 1 + q * 6; }, () => setTimeout(() => scene.remove(paper), 1600)); noise(0.15, 0.04); }],
+    ['LIFT', 0x3b82f6, () => { WHS.lift = !WHS.lift; say(WHS.lift ? '🛗 Cage lift going UP' : '⬇️ Cage lift going DOWN', 1800); const cage = WHS.cage || (WHS.cage = box(0.9, 0.7, 0.7, M(0xf39200), -9.2, 0.4, -38.4, scene)); tween(0.5, q => { cage.position.y = WHS.lift ? 0.4 + q * 1.2 : 1.6 - q * 1.2; }); }],
+    ['TEMP', 0x67e8f9, () => { const t1 = (2 + Math.random() * 2).toFixed(1), t2 = (-18 - Math.random() * 2).toFixed(1); say('🌡️ Temp log: chiller ' + t1 + '°C · freezer ' + t2 + '°C  ✔', 2600); }],
+    ['PA', 0x8b5cf6, () => { if (typeof tannoy === 'function') tannoy(); else { tone(659, 0.3, 'sine', 0.1); say('📢 “Staff announcement from the warehouse.”', 2200); } }]
+  ];
+  whActs.forEach((a, i) => {
+    const col = i % 2, row = (i / 2) | 0;
+    const cap = physBtn(col ? 0.12 : -0.12, 0.96 - row * 0.12, 0.16, a[1], a[0], a[2], ped, WHBTNS.hits, 0.08, 0.05);
+    cap.userData.cid = 'wh-extra';
+  });
+  addI({ pos: V(-6.4, 1.2, -38.8), r: 1.5, prio: 1.6, label: () => 'Warehouse desk 3D controls', use: () => {
+    ped.updateMatrixWorld(true);
+    const f = frameInspect(ped, new THREE.Vector3(0, 0.2, 1), new THREE.Vector3(0, 1, 0));
+    if (f) { CAMZ.cluster = 'wh-extra'; inspect3D('wh', f.pos, f.look, f.fov, f.up); }
+  } });
+})();
+
+const _hitTill79 = hitTillBtns;
+hitTillBtns = function (ray) {
+  if (!TILLBTNS.hits.length) return false;
+  const hits = ray.intersectObjects(TILLBTNS.hits, false);
+  if (!hits.length) return false;
+  const m = hits[0].object;
+  const cid = m.userData.cid || (m.parent && m.parent.uuid) || 'till';
+  if (!CAMZ.on || CAMZ.leaving || CAMZ.cluster !== cid) {
+    inspectBtnCluster(nearbyBtns(m, TILLBTNS.hits, 0.45), cid, new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1));
+    return true;
+  }
+  pressMesh(m);
+  if (typeof m.userData.act === 'function') m.userData.act();
+  return true;
+};
+const _hitWh79 = hitWhBtns;
+hitWhBtns = function (ray) {
+  if (!WHBTNS.hits.length) return false;
+  const hits = ray.intersectObjects(WHBTNS.hits, false);
+  if (!hits.length) return false;
+  const m = hits[0].object;
+  const cid = m.userData.cid || 'wh';
+  if (!CAMZ.on || CAMZ.leaving || (CAMZ.kind !== 'wh' && CAMZ.kind !== 'btns') || (CAMZ.cluster && CAMZ.cluster !== cid)) {
+    if (!CAMZ.on || CAMZ.leaving || CAMZ.cluster !== cid) {
+      inspectBtnCluster(nearbyBtns(m, WHBTNS.hits, 0.5), cid, new THREE.Vector3(0, 0.2, 1), new THREE.Vector3(0, 1, 0));
+      return true;
+    }
+  }
+  pressMesh(m);
+  if (typeof m.userData.act === 'function') m.userData.act();
+  return true;
+};
+const _zoomOut79 = zoomOut3D;
+zoomOut3D = function () { CAMZ.cluster = null; return _zoomOut79(); };
+
+/* ---------- store restyle: products in trays, endcaps, floor, aisles 30–49 ---------- */
+(function dressShelves() {
+  if (aisleInst && aisleInst.bm) aisleInst.bm.visible = false;
+  /* products sitting in the orange trays on main gondolas */
+  const geo = new THREE.BoxGeometry(0.16, 0.12, 0.1);
+  const n = LOW ? 80 : 220;
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+  const dummy = new THREE.Object3D();
+  const pal = [0xe3203a, 0xf39200, 0xffd400, 0x2ab4ea, 0x18b85a, 0xffffff, 0x00005f, 0x7b3fa0];
+  let i = 0;
+  const aislesX = [-8, -4, 0, 4, 8];
+  const levels = LOW ? [0.22, 0.82, 1.42] : [0.20, 0.58, 0.96, 1.34, 1.72];
+  for (const x of aislesX) for (const side of [-1, 1]) for (const y of levels) {
+    for (let z = -25.2; z < -8.6; z += LOW ? 1.35 : 0.95) {
+      if (i >= n) break;
+      dummy.position.set(x + side * 0.42, y + 0.12, z);
+      dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, tmpC.setHex(pal[Math.abs((x * 3 + z * 5 + y * 7) | 0) % pal.length]));
+      i++;
+    }
+  }
+  mesh.count = i; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; scene.add(mesh);
+
+  /* end-of-aisle promo bays */
+  for (const x of aislesX) for (const z of [-7.4, -26.8]) {
+    box(1.15, 1.15, 0.7, M(CHARC79), x, 0.58, z, scene);
+    box(1.05, 0.04, 0.6, M(ORANGE79), x, 1.18, z, scene);
+    for (let k = 0; k < 4; k++) box(0.2, 0.28, 0.18, M(pal[k % pal.length]), x - 0.35 + (k % 2) * 0.4, 0.28 + Math.floor(k / 2) * 0.4, z + 0.1, scene);
+    const hd = textPanel(1.0, 0.22, z > -10 ? 'THIS WEEK' : 'SPECIALBUYS', { bg: '#00005f', fg: '#ffd400', px: 0.6 }, 256);
+    hd.position.set(x, 1.38, z + (z > -10 ? 0.36 : -0.36)); if (z < -10) hd.rotation.y = Math.PI; scene.add(hd);
+  }
+
+  /* floor graphics */
+  function decal(w, d, x, z, draw, rot) {
+    const t = canvasTex(256, 128, draw);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; if (rot) m.rotation.z = rot; m.position.set(x, 0.02, z); scene.add(m);
+  }
+  decal(3.2, 0.9, 0, -6.4, (g, w, h) => { g.fillStyle = '#00005f'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd400'; g.font = 'bold 40px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('WELCOME', w / 2, h / 2); });
+  decal(2.8, 0.7, 8, -12, (g, w, h) => { g.fillStyle = '#00005f'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 32px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SPECIALBUYS', w / 2, h / 2); });
+  decal(1.6, 0.5, -2, -10, (g, w, h) => { g.fillStyle = '#f39200'; g.beginPath(); g.moveTo(20, h / 2); g.lineTo(w - 40, 10); g.lineTo(w - 40, h - 10); g.closePath(); g.fill(); }, 0);
+
+  /* more hanging signs */
+  function hs(txt, x, z, sub) {
+    const p = textPanel(2.4, 0.5, txt, { bg: '#111111', fg: '#ffffff', sub: sub || '', subFg: '#ffd400', px: 0.6 }, 512);
+    p.position.set(x, 3.2, z); scene.add(p);
+  }
+  hs('CUPBOARD', -8, -16, 'Tins · Pasta');
+  hs('DRINKS', 4, -16, 'Soft drinks · Water');
+  hs('SNACKS', -4, -20);
+
+  /* ----- aisles 30–49 (food hall) ----- */
+  const lv = LOW ? [0.18, 0.86, 1.56] : [0.16, 0.52, 0.88, 1.24, 1.60];
+  const Z0 = -34, Z1 = -16, ZC = (Z0 + Z1) / 2;
+  /* recolor leftover light gondola frames in this zone */
+  scene.traverse(o => {
+    if (!o.isMesh || !o.material || o.material.map) return;
+    const p = o.getWorldPosition(new THREE.Vector3());
+    if (p.x > -100 && p.x < -62 && p.z > -36 && p.z < -14) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) if (m.color && m.color.getHex() === 0x7a8087) m.color.setHex(CHARC79);
+    }
+  });
+  const trayG = new THREE.BoxGeometry(0.55, 0.07, 0.26);
+  const trayM = new THREE.MeshLambertMaterial({ color: 0xc45c26 });
+  const trayN = LOW ? 60 : 180;
+  const trays = new THREE.InstancedMesh(trayG, trayM, trayN);
+  const prod = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.11, 0.09), new THREE.MeshLambertMaterial({ color: 0xffffff }), LOW ? 80 : 240);
+  let ti = 0, pi = 0;
+  for (let a = 0; a < 10; a++) {
+    const x = -98 + a * 3.5;
+    for (const side of [-1, 1]) for (const y of lv) {
+      for (let z = Z0 + 0.6; z < Z1 - 0.4; z += LOW ? 1.5 : 1.0) {
+        if (ti < trayN) { dummy.position.set(x + side * 0.42, y + 0.04, z); dummy.updateMatrix(); trays.setMatrixAt(ti++, dummy.matrix); }
+        if (pi < prod.count) { dummy.position.set(x + side * 0.42, y + 0.14, z); dummy.updateMatrix(); prod.setMatrixAt(pi, dummy.matrix); prod.setColorAt(pi, tmpC.setHex(pal[(a + (z | 0) + (y * 3 | 0)) % pal.length])); pi++; }
+      }
+      /* yellow lip */
+      box(0.04, 0.03, Z1 - Z0 - 0.4, M(YELLOW79), x + side * 0.54, y - 0.02, ZC, scene);
+    }
+    /* hanging boards + end-of-aisle bays */
+    const names = ['TINS & JARS', 'PASTA & RICE', 'BREAKFAST', 'CRISPS & NUTS', 'SWEETS & CHOC', 'SOFT DRINKS', 'HOUSEHOLD', 'FREE FROM', 'DAIRY & EGGS', 'FROZEN'];
+    const hb = textPanel(2.2, 0.45, names[a], { bg: '#111', fg: '#fff', px: 0.6 }, 256);
+    hb.position.set(x + 1.75, 3.15, -15.2); scene.add(hb);
+    for (const z of [-15.2, -35.0]) {
+      box(1.1, 1.1, 0.65, M(CHARC79), x, 0.55, z, scene);
+      box(1.0, 0.04, 0.55, M(ORANGE79), x, 1.12, z, scene);
+      const tag = textPanel(0.9, 0.18, 'THIS WEEK', { bg: '#00005f', fg: '#ffd400', px: 0.65 }, 128);
+      tag.position.set(x, 1.32, z + (z > -20 ? 0.34 : -0.34)); if (z < -20) tag.rotation.y = Math.PI; scene.add(tag);
+    }
+  }
+  trays.count = ti; scene.add(trays);
+  prod.count = pi; if (prod.instanceColor) prod.instanceColor.needsUpdate = true; scene.add(prod);
+  /* floor graphic + LEDs + pallets + bins in the food hall */
+  decal(4.2, 1.0, -82, -14.2, (g, w, h) => { g.fillStyle = '#00005f'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd400'; g.font = 'bold 28px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('AISLES 30–39', w / 2, h / 2); });
+  const ledG = new THREE.BoxGeometry(5.5, 0.05, 0.16);
+  const ledM = new THREE.MeshBasicMaterial({ color: 0xfffff2 });
+  const leds = new THREE.InstancedMesh(ledG, ledM, 12);
+  let le = 0;
+  for (let z = -18; z > -34; z -= 5) for (const x of [-94, -80, -68]) {
+    if (le >= 12) break;
+    dummy.position.set(x, (typeof CEIL === 'number' ? Math.min(CEIL, 6.2) : 5.2) - 0.2, z); dummy.updateMatrix(); leds.setMatrixAt(le++, dummy.matrix);
+  }
+  leds.count = le; scene.add(leds);
+  for (const [x, z] of [[-61.5, -18], [-61.5, -30], [-100.5, -20]]) {
+    box(1.1, 0.16, 0.9, M(0x8d6e63), x, 0.08, z, scene);
+    box(1.0, 0.7, 0.8, M(ORANGE79), x, 0.52, z, scene);
+    const pl = textPanel(0.8, 0.16, 'PALLET', { bg: '#00005f', fg: '#fff', px: 0.7 }, 128);
+    pl.position.set(x, 0.95, z); scene.add(pl);
+  }
+  for (const [x, z] of [[-63, -15.5], [-90, -15.5]]) {
+    const bin = cyl(0.35, 0.4, 0.7, M(0xf39200), 10, scene); bin.position.set(x, 0.35, z);
+    box(0.5, 0.2, 0.5, M(0xe3203a), x, 0.6, z, scene);
+  }
+})();
+
+/* ---------- label printer: pick a real product ---------- */
+function barcodeFor(def, i) { return '20' + String(100000000 + (i || 0) * 97 + (def.p || 0)).slice(-10); }
+function ensureLabelUI() {
+  if ($('#labCard')) return;
+  const d = document.createElement('div'); d.id = 'labCard'; d.className = 'modal';
+  d.innerHTML = `<div class="card" style="max-width:420px;max-height:80vh;overflow:auto"><h2>🏷 Print a shelf label</h2>
+    <input id="labQ" placeholder="Search products" style="width:100%;margin:6px 0;padding:8px;border-radius:8px;border:1px solid #ccc">
+    <div id="labList" style="max-height:46vh;overflow:auto;text-align:left"></div>
+    <button id="labX" class="ghost">Cancel</button></div>`;
+  document.body.appendChild(d);
+  $('#labX').onclick = () => closeModal();
+  $('#labQ').oninput = () => renderLabList($('#labQ').value);
+}
+let LAB_AT = null;
+function renderLabList(q) {
+  const box = $('#labList'); if (!box) return;
+  const s = (q || '').toLowerCase();
+  const list = PRODUCTS.filter(p => !s || (p.name || '').toLowerCase().includes(s)).slice(0, 40);
+  box.innerHTML = list.map((p, i) => `<button data-i="${PRODUCTS.indexOf(p)}" style="display:block;width:100%;text-align:left;margin:3px 0;padding:8px">
+    <b>${p.name}</b><br><small>${p.loose ? money(p.perKg) + '/kg' : money(p.p)} · ${p.cat} · ${barcodeFor(p, PRODUCTS.indexOf(p))}</small></button>`).join('');
+  box.onclick = e => { const b = e.target.closest('button'); if (!b) return; printShelfLabel(PRODUCTS[+b.dataset.i]); };
+}
+function openLabelPicker(at) {
+  LAB_AT = at || (target && target.pos) || player.pos;
+  ensureLabelUI(); renderLabList(''); openModal('labCard');
+}
+function printShelfLabel(def) {
+  closeModal();
+  if (!def) return;
+  const at = LAB_AT || player.pos;
+  const price = def.loose ? money(def.perKg) + '/kg' : money(def.p);
+  const bc = barcodeFor(def, PRODUCTS.indexOf(def));
+  const lab = textPanel(0.32, 0.12, def.name.split(' ').slice(0, 3).join(' '), { bg: '#ffd400', fg: '#111', sub: price + '  ' + bc, subFg: '#222', px: 0.55 }, 256);
+  lab.rotation.x = -Math.PI / 2;
+  lab.position.set(at.x, (at.y || 0) + 0.9, at.z);
+  /* stand it on the shelf edge facing the aisle */
+  lab.rotation.x = 0; lab.position.y = 1.05;
+  scene.add(lab);
+  tone(2400, 0.04, 'square', 0.06); tone(2400, 0.04, 'square', 0.06, 0.08);
+  say('🏷 Printed: ' + def.name + ' · ' + price + ' · ' + bc, 2800);
+  if (typeof task === 'function') task('label');
+}
+const _relabel79 = relabel;
+relabel = function (def) {
+  /* if carrying the gun, offer the full product list (pre-filtered if we have a def) */
+  openLabelPicker(target && target.pos);
+  if (def) setTimeout(() => { const q = $('#labQ'); if (q) { q.value = (def.name || '').split(' ')[0]; renderLabList(q.value); } }, 50);
+};
+
+/* ---------- close store: lock, empty car park, restock ---------- */
+function collectParkedCars() {
+  if (world.parkedCars && world.parkedCars.length) return world.parkedCars;
+  const cars = [];
+  const trol = new Set(world.trolleys || []);
+  for (const o of scene.children) {
+    if (trol.has(o) || !o.position) continue;
+    const z = o.position.z, x = o.position.x;
+    if (z > 11 && z < 72 && Math.abs(x) < 54 && o.position.y < 0.4) {
+      if (o === SU || (SU && Object.values(SU).indexOf(o) >= 0)) continue;
+      cars.push(o);
+    }
+  }
+  /* also overflow CARS.list */
+  if (typeof CARS !== 'undefined' && CARS.list) for (const c of CARS.list) if (c.m && cars.indexOf(c.m) < 0) cars.push(c.m);
+  world.parkedCars = cars;
+  return cars;
+}
+function emptyCarPark() {
+  const cars = collectParkedCars();
+  cars.forEach((c, i) => {
+    const x0 = c.position.x, z0 = c.position.z;
+    setTimeout(() => {
+      tween(2.2 + Math.random(), q => { c.position.x = x0 + q * (x0 >= 0 ? 30 : -30); c.position.z = z0 + q * 6; }, () => { c.visible = false; });
+    }, i * 40);
+  });
+  say('🚗 Car park is emptying – shoppers are heading home', 2600);
+}
+function fillParkedCars() {
+  const cars = world.parkedCars || [];
+  for (const c of cars) { c.visible = true; }
+}
+const RESTOCK = { on: false, crew: [], t: 0 };
+function startNightRestock() {
+  if (RESTOCK.on) return; RESTOCK.on = true; RESTOCK.t = 0;
+  const openGaps = () => gaps.filter(g => !g.filled);
+  if (!openGaps().length && aisleInst && aisleInst.boxes) {
+    for (let k = 0; k < 6; k++) { try { makeGap(randi(0, aisleInst.boxes.length - 1), true); } catch (e) {} }
+  }
+  const n = LOW ? 2 : 3;
+  for (let i = 0; i < n; i++) {
+    const p = (typeof buildStaff === 'function') ? buildStaff(pick(['Mo', 'Ali', 'Jo', 'Pat']), -8 - i, -38, 0) : null;
+    const mesh = (p && p.mesh) || buildPerson();
+    if (!p) { mesh.position.set(-8 - i, 0, -38); scene.add(mesh); }
+    const cage = new THREE.Group();
+    box(0.7, 1.1, 0.85, M(0x9aa1a8), 0, 0.55, 0, cage);
+    box(0.66, 0.05, 0.8, M(0xc45c26), 0, 0.2, 0, cage);
+    for (const [x, z] of [[-0.25, 0.35], [0.25, 0.35], [-0.25, -0.35], [0.25, -0.35]]) { const w = cyl(0.08, 0.08, 0.06, M(0x222), 8, cage); w.rotation.z = Math.PI / 2; w.position.set(x, 0.08, z); }
+    cage.position.set(mesh.position.x + 0.7, 0, mesh.position.z); scene.add(cage);
+    RESTOCK.crew.push({ m: mesh, cage, i, st: 'go', gap: null });
+  }
+  say('🧱 Night crew: colleagues are bringing cages from the warehouse to fill the gaps', 3200);
+}
+function updateRestock(dt) {
+  if (!RESTOCK.on) return;
+  const open = gaps.filter(g => !g.filled);
+  for (const c of RESTOCK.crew) {
+    if (!c.gap || c.gap.filled) c.gap = open.find(g => !RESTOCK.crew.some(o => o !== c && o.gap === g)) || open[0];
+    if (!c.gap) { animLimbs(c.m, false); continue; }
+    /* gap has x/z from boxes */
+    const b = aisleInst.boxes[c.gap.idx];
+    const tx = b ? b[0] : 0, tz = b ? b[2] : -16;
+    const dx = tx - c.m.position.x, dz = tz - 0.8 - c.m.position.z, d = Math.hypot(dx, dz);
+    if (d > 0.4) {
+      const sp = 1.5 * dt; c.m.position.x += dx / d * sp; c.m.position.z += dz / d * sp; c.m.rotation.y = Math.atan2(dx, dz);
+      c.cage.position.set(c.m.position.x + Math.sin(c.m.rotation.y) * 0.7, 0, c.m.position.z + Math.cos(c.m.rotation.y) * 0.7);
+      animLimbs(c.m, true);
+    } else {
+      animLimbs(c.m, false);
+      if (!c.gap.filled) {
+        c.gap.filled = true;
+        try {
+          const bm = aisleInst.bm, idx = c.gap.idx, boxd = aisleInst.boxes[idx];
+          if (bm && boxd) { /* restore instance if scaled down – makeGap likely hid it */ bm.setMatrixAt(idx, bm.instanceMatrix); /* refill via interact if present */ }
+        } catch (e) {}
+        /* visually pop a box onto the shelf */
+        if (b) { const m = box(b[3] || 0.2, b[4] || 0.2, b[5] || 0.2, M(b[6] || 0xf39200), b[0], b[1], b[2], scene); }
+        if (typeof task === 'function') task('restock');
+      }
+      c.gap = null;
+    }
+  }
+  const left = gaps.filter(g => !g.filled).length;
+  RESTOCK.t += dt;
+  if (left === 0 && RESTOCK.t > 4) {
+    /* done – stay in store quietly */
+  }
+}
+function stopNightRestock() {
+  RESTOCK.on = false;
+  for (const c of RESTOCK.crew) { if (c.cage) scene.remove(c.cage); if (c.m && c.m.parent) { /* staff meshes stay as colleagues */ } }
+  RESTOCK.crew = [];
+}
+
+const _closeStore79 = closeStore;
+closeStore = function () {
+  const r = _closeStore79();
+  /* also fire immediately-visible bits; full lock happens after the existing delay – hook the end */
+  return r;
+};
+/* when closed flag flips, empty park + restock. Poll in updateMore. */
+let _wasClosed79 = !!X.closed;
+function onClosedNow() {
+  if (typeof PANEL !== 'undefined' && PANEL.state) { PANEL.state.openSign = false; if (PANEL.drawOpenSign) PANEL.drawOpenSign(); }
+  X.doorMode = 'locked';
+  emptyCarPark();
+  startNightRestock();
+  /* mega walkers leave too */
+  if (typeof MEGA !== 'undefined' && MEGA.walkers) for (const w of MEGA.walkers) { if (w.m) w.tx = 20; }
+}
+function onOpenedNow() {
+  if (typeof PANEL !== 'undefined' && PANEL.state) { PANEL.state.openSign = true; if (PANEL.drawOpenSign) PANEL.drawOpenSign(); }
+  fillParkedCars();
+  stopNightRestock();
+}
+if (typeof PANEL !== 'undefined' && PANEL.act) {
+  const _act = PANEL.act;
+  PANEL.act = function (key) {
+    const r = _act(key);
+    if (key === 'sign') {
+      if (PANEL.state && !PANEL.state.openSign && !X.closed) closeStore();
+      if (PANEL.state && PANEL.state.openSign && X.closed) openStore();
+    }
+    return r;
+  };
+}
+
+/* ---------- car wash ---------- */
+const WASH = { on: false, foam: false, cars: [], t: 0, group: null };
+(function buildCarWash() {
+  const G = new THREE.Group(); WASH.group = G;
+  const x0 = 38, z0 = 38;
+  box(4.4, 0.1, 8.5, M(0x3a3e44), 0, 0.05, 0, G);
+  box(0.2, 2.4, 8.5, M(0x90caf9), -2.1, 1.3, 0, G); box(0.2, 2.4, 8.5, M(0x90caf9), 2.1, 1.3, 0, G);
+  box(4.4, 0.15, 8.5, M(0x1565c0), 0, 2.55, 0, G);
+  const sign = textPanel(3.2, 0.5, 'DRIVE-THRU WASH', { bg: '#1565c0', fg: '#fff', px: 0.6 }, 256);
+  sign.position.set(0, 2.85, 4.3); G.add(sign);
+  WASH.brushes = [];
+  for (const x of [-0.7, 0.7]) {
+    const br = new THREE.Group();
+    cyl(0.08, 0.08, 2.0, M(0x333), 8, br);
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; const arm = box(0.06, 1.4, 0.06, M(0x1565c0), Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15, br); }
+    br.position.set(x, 1.3, 0); G.add(br); WASH.brushes.push(br);
+  }
+  WASH.foamDrops = [];
+  G.position.set(x0, 0, z0); scene.add(G);
+  addCol(x0, z0, 4.6, 8.6);
+  const ped = new THREE.Group(); box(0.4, 1.1, 0.2, M(0x1a1d22), 0, 0.55, 0, ped);
+  ped.position.set(x0 + 2.8, 0, z0 + 2); scene.add(ped);
+  const acts = [
+    ['START', 0x22c55e, () => { WASH.on = true; say('🚿 Car wash START – drive through!', 2000); }],
+    ['FOAM', 0x67e8f9, () => { WASH.foam = !WASH.foam; say(WASH.foam ? '🫧 Foam on' : '🫧 Foam off', 1600); }],
+    ['STOP', 0xef4444, () => { WASH.on = false; say('🚿 Car wash stopped', 1600); }]
+  ];
+  acts.forEach((a, i) => {
+    const cap = physBtn(0, 0.95 - i * 0.16, 0.12, a[1], a[0], a[2], ped, WHBTNS.hits, 0.1, 0.05);
+    cap.userData.cid = 'wash';
+  });
+  addI({ pos: V(x0 + 2.8, 1, z0 + 2), r: 1.6, prio: 1.5, label: () => '🚿 Car wash controls', use: () => {
+    ped.updateMatrixWorld(true);
+    const f = frameInspect(ped, new THREE.Vector3(0, 0.2, 1), new THREE.Vector3(0, 1, 0));
+    if (f) { CAMZ.cluster = 'wash'; inspect3D('btns', f.pos, f.look, f.fov, f.up); }
+  } });
+  /* a resident wash car */
+  const car = buildCar(0xeeeeee); car.position.set(x0, 0, z0 - 5.5); scene.add(car); WASH.shuttle = car; WASH.sy = z0 - 5.5;
+})();
+function updateWash(dt) {
+  if (WASH.brushes) for (const b of WASH.brushes) if (WASH.on) b.rotation.y += dt * 4;
+  if (WASH.shuttle && WASH.on) {
+    WASH.shuttle.position.z += dt * 1.6;
+    if (WASH.shuttle.position.z > 38 + 6) WASH.shuttle.position.z = 38 - 5.5;
+  }
+  if (WASH.foam && WASH.on && WASH.group && !LOW && Math.random() < 0.4) {
+    const d = box(0.08, 0.08, 0.08, M(0xeeeeff), 38 + rand(-0.8, 0.8), 1.2 + Math.random(), 38 + rand(-1, 1), scene);
+    d.material.transparent = true; d.material.opacity = 0.7;
+    tween(0.8, q => { d.position.y -= q * 0.8; d.material.opacity = 0.7 - q * 0.7; }, () => scene.remove(d));
+  }
+}
+
+/* ---------- ice cream van in sunny weather ---------- */
+function iceJingle() {
+  if (!settings.sound) return;
+  [659, 784, 880, 784, 659, 523, 587, 659].forEach((n, i) => tone(n, 0.14, 'triangle', 0.06, i * 0.15));
+}
+function updateIceVan() {
+  if (!SU || !SU.s_ice) return;
+  const h = X.timeMode === 'auto' ? X.tod : { day: 13, sunset: 17.9, night: 22.5 }[X.timeMode] || 13;
+  const sunny = (!WX || WX.mode === 'clear' || !WX.target || WX.target === 'clear') && (h >= 9 && h <= 18);
+  const owned = !!(X.owned && X.owned.s_ice);
+  SU.s_ice.visible = sunny || owned;
+  SU._iceSunny = sunny;
+}
+const _applySU79 = applyStoreUps;
+applyStoreUps = function () { _applySU79(); updateIceVan(); };
+/* jingle occasionally when visible */
+/* buy already exists */
+
+/* ---------- photo mode ---------- */
+const PHOTO = { on: false, filter: 0, filters: ['none', 'warm', 'cool', 'mono'] };
+function ensurePhotoUI() {
+  if ($('#photoBar')) return;
+  const b = document.createElement('div'); b.id = 'photoBar';
+  b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:none;gap:8px;flex-wrap:wrap;justify-content:center';
+  b.innerHTML = `<button id="phShot" class="big">📷 Capture</button><button id="phFilt" class="ghost">Filter: none</button><button id="phX" class="ghost">Exit</button>`;
+  document.body.appendChild(b);
+  const st = document.createElement('style');
+  st.textContent = `body.photoMode #hud, body.photoMode #hint, body.photoMode #say, body.photoMode #banner, body.photoMode #annBanner, body.photoMode #idCard, body.photoMode .shiftChip, body.photoMode #clock, body.photoMode #lookHint { display:none !important; }
+    body.photoMode canvas.filter-warm { filter: saturate(1.15) sepia(.15) contrast(1.05); }
+    body.photoMode canvas.filter-cool { filter: saturate(.9) hue-rotate(12deg) brightness(1.05); }
+    body.photoMode canvas.filter-mono { filter: grayscale(1) contrast(1.1); }`;
+  document.head.appendChild(st);
+  $('#phShot').onclick = () => photoCapture();
+  $('#phFilt').onclick = () => { PHOTO.filter = (PHOTO.filter + 1) % PHOTO.filters.length; applyPhotoFilter(); };
+  $('#phX').onclick = () => setPhotoMode(false);
+}
+function applyPhotoFilter() {
+  const name = PHOTO.filters[PHOTO.filter];
+  const cv = (typeof canvas !== 'undefined' && canvas) || renderer.domElement;
+  cv.classList.remove('filter-warm', 'filter-cool', 'filter-mono');
+  if (name !== 'none') cv.classList.add('filter-' + name);
+  const b = $('#phFilt'); if (b) b.textContent = 'Filter: ' + name;
+}
+function setPhotoMode(on) {
+  ensurePhotoUI();
+  PHOTO.on = !!on;
+  document.body.classList.toggle('photoMode', PHOTO.on);
+  $('#photoBar').style.display = PHOTO.on ? 'flex' : 'none';
+  if (PHOTO.on) {
+    if (S.mode !== 'walk') { if (typeof setMode === 'function') setMode('walk'); }
+    if (typeof setFree === 'function') try { setFree(true); } catch (e) {}
+    say('📷 Photo mode – look around, pick a filter, then Capture. HUD is hidden.', 2800);
+  } else {
+    applyPhotoFilter();
+    const cv = (typeof canvas !== 'undefined' && canvas) || renderer.domElement;
+    cv.classList.remove('filter-warm', 'filter-cool', 'filter-mono');
+    say('📷 Photo mode off', 1400);
+  }
+  applyPhotoFilter();
+}
+function photoCapture() {
+  try {
+    renderer.render(scene, camera);
+    const src = renderer.domElement;
+    const a = document.createElement('a');
+    a.download = 'aldi-' + Date.now() + '.png';
+    a.href = src.toDataURL('image/png');
+    a.click();
+    say('📷 Snapshot saved', 1600); tone(1320, 0.08, 'sine', 0.06);
+  } catch (e) { say('📷 Could not save the snapshot', 2000); }
+}
+
+/* ---------- save / load ---------- */
+function gameState() {
+  return {
+    ver: 'v7.9', t: Date.now(),
+    coins: X.coins, owned: X.owned, equip: X.equip, day: X.day, prog: X.prog, claimed: X.claimed,
+    fund: X.fund, life: lifetime, settings,
+    music: X.music, xp: X.xp || ((lifetime.served || 0) * 10 + (lifetime.scanned || 0)),
+    rank: X.rank || 1, achievements: X.ach || {},
+    uniform: X.equip && X.equip.uniform
+  };
+}
+function gameSave(silent) {
+  const st = gameState();
+  SS('save', st); saveProg(); if (typeof saveSettings === 'function') saveSettings(); SS('life', lifetime); if (typeof saveFund === 'function') saveFund();
+  if (!silent) say('💾 Game saved – money, upgrades, rank, uniform and settings', 2400);
+}
+function gameLoad() {
+  const st = LS('save');
+  if (!st) return say('💾 No save yet – I’ll auto-save as you play', 2200);
+  Object.assign(X, { coins: st.coins ?? X.coins, owned: st.owned || X.owned, equip: st.equip || X.equip, day: st.day || X.day, prog: st.prog || X.prog, claimed: st.claimed || X.claimed, fund: st.fund ?? X.fund, xp: st.xp, rank: st.rank, ach: st.achievements || {} });
+  if (st.life) Object.assign(lifetime, st.life);
+  if (st.settings) Object.assign(settings, st.settings);
+  saveProg(); SS('life', lifetime);
+  if (typeof applyStoreUps === 'function') applyStoreUps();
+  say('💾 Game loaded', 2000);
+  if (typeof updateHUD === 'function') updateHUD();
+}
+function gameResetAll() {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.indexOf('till3.') === 0) localStorage.removeItem(k);
+  } catch (e) {}
+  say('🔄 Save reset – reload the page for a fresh start', 2800);
+}
+setInterval(() => { if (S && S.started) try { gameSave(true); } catch (e) {} }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.started) try { gameSave(true); } catch (e) {} });
+
+/* menu buttons */
+(function menuSave() {
+  const m = $('#mReset');
+  if (!m || $('#mSave')) return;
+  const s = document.createElement('button'); s.id = 'mSave'; s.className = 'ghost'; s.textContent = 'Save game 💾'; s.onclick = () => gameSave();
+  const l = document.createElement('button'); l.id = 'mLoad'; l.className = 'ghost'; l.textContent = 'Load game'; l.onclick = () => gameLoad();
+  const r = document.createElement('button'); r.id = 'mResetAll'; r.className = 'ghost'; r.textContent = 'Reset saved game'; r.onclick = () => gameResetAll();
+  const p = document.createElement('button'); p.id = 'mPhoto'; p.className = 'ghost'; p.textContent = '📷 Photo mode'; p.onclick = () => { closeModal(); setPhotoMode(true); };
+  m.parentNode.insertBefore(s, m);
+  m.parentNode.insertBefore(l, m);
+  m.parentNode.insertBefore(r, m);
+  m.parentNode.insertBefore(p, m);
+})();
+
+/* ---------- sit-here on every staffed till ---------- */
+(function bindSitTills() {
+  const recs = (TILLBTNS && TILLBTNS.recs) ? TILLBTNS.recs.slice() : [];
+  if (typeof TOWN !== 'undefined' && TOWN.tills) for (const t of TOWN.tills) recs.push({ x: t.x, z: t.z, n: t.n, town: true, rec: t });
+  const seen = new Set();
+  for (const rec of recs) {
+    const k = rec.n + '@' + (rec.x || 0) + ',' + (rec.z || 0);
+    if (seen.has(k)) continue; seen.add(k);
+    if (rec.mine) {
+      addI({ pos: V(0.05, 1, 1.1), r: 1.4, prio: 0.4, label: () => S.mode === 'walk' ? '🪑 Sit at Till 3 · CASH & CARD' : null, use: () => sitTill({ n: TILL_NO, x: 0, z: 0, mine: true }) });
+      continue;
+    }
+    addI({ pos: V(rec.x + (rec.town ? 0 : 0.05), 1, (rec.z || 0) + (rec.town ? 0.9 : 0.7)), r: 1.5, prio: 2.2,
+      label: () => '🪑 Sit here / Use till ' + rec.n + ' · ' + tillTypeText(tillTypeOf(rec.n)),
+      use: () => sitTill(rec) });
+  }
+  if (typeof openTownTill === 'function') openTownTill = function (rec) { sitTill({ x: rec.x, z: rec.z, n: rec.n, town: true, rec: rec }); };
+})();
+
+/* layout follows ACTIVE till */
+{
+  const _layout79 = layout;
+  layout = function () {
+    if (CAMZ && CAMZ.on && !CAMZ.leaving) {
+      camera.aspect = innerWidth / Math.max(1, innerHeight);
+      renderer.setSize(innerWidth, innerHeight, false);
+      camera.updateProjectionMatrix();
+      return;
+    }
+    _layout79();
+    if (ACTIVE && (ACTIVE.x || ACTIVE.z) && S.mode !== 'walk') {
+      /* _layout79 may already have added TOWN.sit; we cleared TOWN.sit in sitTill */
+      camera.position.x += ACTIVE.x; camera.position.z += ACTIVE.z;
+      camTarget.x += ACTIVE.x; camTarget.z += ACTIVE.z;
+      camera.lookAt(camTarget);
+    }
+  };
+}
+
+/* toolbox extras */
+{
+  const _x = extraCtrlRows;
+  extraCtrlRows = row => _x(row) +
+    row('📷 Photo mode', `<button data-c="photo">OPEN</button>`) +
+    row('📻 Radio station', `<button data-c="rsta">${RADIO.name[RADIO.sta]}</button>`) +
+    row('📻 Radio volume', `<button data-c="rvol">${Math.round(RADIO.vol * 100)}%</button>`);
+  const tab = document.getElementById('tabCtrl');
+  if (tab) tab.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.c === 'photo') { closeModal(); setPhotoMode(true); }
+    if (b.dataset.c === 'rsta') { radioStation(); if (typeof renderCtrl === 'function') renderCtrl(); }
+    if (b.dataset.c === 'rvol') { radioVol(RADIO.vol >= 1 ? -0.8 : 0.2); if (typeof renderCtrl === 'function') renderCtrl(); }
+  });
+}
+
+/* update hook */
+{
+  const _um = updateMore;
+  updateMore = function (dt) {
+    _um(dt);
+    updateWash(dt);
+    updateRestock(dt);
+    updateIceVan();
+    if (RADIO.on) {
+      RADIO.nextDj -= dt;
+      if (RADIO.nextDj <= 0) { RADIO.nextDj = rand(40, 80); if (S.mode !== 'walk' || Math.random() < 0.5) say('📻 ' + pick(DJ_LINES), 2800); radioBeep(); }
+    }
+    if (!!X.closed !== _wasClosed79) {
+      if (X.closed) onClosedNow(); else onOpenedNow();
+      _wasClosed79 = !!X.closed;
+    }
+    if (world.custDisp && world.custDisp.tex && S.mode !== 'walk') {
+      const c = current(); const tot = c ? (typeof custTotal === 'function' ? custTotal(c) : 0) : 0;
+      const g = world.custDisp.tex.userData.g, cv = world.custDisp.tex.userData.canvas;
+      if (g) { g.fillStyle = '#111'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#7dffb0'; g.font = 'bold 28px monospace'; g.textAlign = 'center'; g.fillText(money(tot), cv.width / 2, 58); world.custDisp.tex.needsUpdate = true; }
+    }
+    if (SU && SU.s_ice && SU.s_ice.visible && SU._iceSunny && !SU._jingleT) SU._jingleT = 8;
+    if (SU && SU.s_ice && SU.s_ice.visible) {
+      SU._jingleT = (SU._jingleT || 12) - dt;
+      if (SU._jingleT <= 0) { SU._jingleT = 18; if (Math.hypot((player.pos.x + 17), (player.pos.z - 67)) < 40) iceJingle(); }
+    }
+  };
+}
+
+Object.assign(window.__game, {
+  VERSION, ACTIVE, sitTill, tillTypeOf, tillName, rcpLive, playerPrinter, setPhotoMode, photoCapture, PHOTO,
+  gameSave, gameLoad, gameResetAll, RADIO, setMusic, WASH, RESTOCK, startNightRestock, emptyCarPark, openLabelPicker, printShelfLabel,
+  maybeAgeCheck, inspectBtnCluster
+});
