@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.9.2 · readable till button zoom · 28 Nov 2026';
+const VERSION = 'v7.9.3 · till buttons press in place · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -12169,5 +12169,30 @@ inspectBtnCluster = function (objs, cid, normal, up) {
 try {
   if (typeof window !== 'undefined' && window.__game) {
     Object.assign(window.__game, { inspectBtnCluster, tillDeskCluster, VERSION });
+  }
+} catch (e) {}
+
+/* ===== v7.9.3 — till console buttons press in place, no cluster zoom ===== */
+hitTillBtns = function (ray) {
+  if (!TILLBTNS.hits.length) return false;
+  const hits = ray.intersectObjects(TILLBTNS.hits, false);
+  if (!hits.length) return false;
+  const m = hits[0].object;
+  pressMesh(m);
+  if (typeof m.userData.act === 'function') m.userData.act();
+  return true;
+};
+if (typeof interactables !== 'undefined') {
+  for (const it of interactables) {
+    let lab = '';
+    try { lab = typeof it.label === 'function' ? it.label() : (it.label || ''); } catch (e) { lab = ''; }
+    if (/3D buttons|Till control buttons/.test(String(lab))) {
+      it.use = () => say('🎛️ Tap a till button to press it – no need to zoom', 1800);
+    }
+  }
+}
+try {
+  if (typeof window !== 'undefined' && window.__game) {
+    Object.assign(window.__game, { hitTillBtns, VERSION });
   }
 } catch (e) {}
