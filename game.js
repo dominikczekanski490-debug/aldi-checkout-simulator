@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.9.3 · till buttons press in place · 28 Nov 2026';
+const VERSION = 'v7.9.3 · till buttons press in place, smoother on phone · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -12196,3 +12196,249 @@ try {
     Object.assign(window.__game, { hitTillBtns, VERSION });
   }
 } catch (e) {}
+
+/* ===== v7.9.3b — iPhone / low-end performance pass ===== */
+const PERF = {
+  groups: { town: null, warehouse: null },
+  tick: 0, acc: 0, frames: 0, lowHits: 0, auto: false,
+  lastCull: 0, wantTown: true, wantWh: true
+};
+
+function applyPerfCaps(forceLow) {
+  const low = !!(forceLow || LOW || settings.low || PERF.auto);
+  renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+  if (low) {
+    renderer.shadowMap.enabled = false;
+    if (sun) sun.castShadow = false;
+    camera.far = Math.min(camera.far, 70);
+    if (scene.fog) { scene.fog.near = 20; scene.fog.far = 70; }
+    camera.updateProjectionMatrix();
+  } else {
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    if (sun && sun.shadow) {
+      sun.shadow.mapSize.set(512, 512);
+      if (sun.shadow.map) { try { sun.shadow.map.dispose(); } catch (e) {} sun.shadow.map = null; }
+    }
+  }
+}
+applyPerfCaps(false);
+
+/* merge / instance static shelf packs that are still individual meshes */
+(function instanceStaticShelves() {
+  const buckets = new Map();
+  const wp = new THREE.Vector3();
+  function zone(x, z) {
+    if (x > 70 && z > 28) return 'town';
+    if (x < -10 && z < -34) return 'warehouse';
+    return 'main';
+  }
+  scene.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    if (o.userData && (o.userData.dyn || o.userData.act || o.userData.isTillDesk || o.userData.key || o.userData.isBtnLabel)) return;
+    const g = o.geometry;
+    if (!g || !g.parameters) return;
+    const w = g.parameters.width, h = g.parameters.height, d = g.parameters.depth;
+    if (!(w && h && d)) return;
+    if (w > 0.65 || h > 0.65 || d > 0.65) return;
+    if (Math.max(w, h, d) < 0.05) return;
+    if (o.material && (o.material.transparent || Array.isArray(o.material))) return;
+    let p = o.parent;
+    while (p && p !== scene) {
+      if (p.userData && (p.userData.ph != null || p.userData.body || p.userData.limbs)) return;
+      if (p.name === 'tillConsole') return;
+      p = p.parent;
+    }
+    o.updateMatrixWorld(true);
+    o.getWorldPosition(wp);
+    const key = zone(wp.x, wp.z) + '|' + (o.material && o.material.uuid) + '|' + w.toFixed(3) + 'x' + h.toFixed(3) + 'x' + d.toFixed(3);
+    let arr = buckets.get(key);
+    if (!arr) { arr = []; buckets.set(key, arr); }
+    arr.push(o);
+  });
+  let instanced = 0, groups = 0;
+  for (const list of buckets.values()) {
+    if (list.length < 8) continue;
+    const proto = list[0];
+    const mesh = new THREE.InstancedMesh(proto.geometry, proto.material, list.length);
+    list.forEach((m, i) => {
+      m.updateMatrixWorld(true);
+      mesh.setMatrixAt(i, m.matrixWorld);
+      if (m.parent) m.parent.remove(m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.frustumCulled = true;
+    mesh.userData.staticShelf = true;
+    scene.add(mesh);
+    instanced += list.length;
+    groups++;
+  }
+  PERF.instanced = instanced;
+  PERF.instGroups = groups;
+})();
+
+/* parent far areas into cull groups */
+(function buildCullGroups() {
+  const town = new THREE.Group(); town.name = 'cull-town';
+  const wh = new THREE.Group(); wh.name = 'cull-warehouse';
+  scene.add(town, wh);
+  PERF.groups.town = town;
+  PERF.groups.warehouse = wh;
+  TOWN.cull = town;
+  const wp = new THREE.Vector3();
+  const keep = new Set();
+  [camera, hemi, sun, sun && sun.target, cashierMesh].forEach(o => { if (o) keep.add(o); });
+  const kids = scene.children.slice();
+  for (const o of kids) {
+    if (!o || keep.has(o) || o === town || o === wh) continue;
+    if (o.isLight) continue;
+    if (o.isInstancedMesh && o.userData && o.userData.staticShelf) {
+      /* instanced shelves already baked in world space; hide with the group by parenting (identity) */
+    }
+    o.updateMatrixWorld(true);
+    if (o.getWorldPosition) o.getWorldPosition(wp);
+    else { wp.set(o.position.x, o.position.y, o.position.z); }
+    /* skip huge ground planes whose centre is near the origin */
+    const isTown = wp.x > 70 && wp.z > 28;
+    const isWh = wp.x < -10 && wp.z < -34;
+    if (isTown) town.attach(o);
+    else if (isWh) wh.attach(o);
+  }
+  /* town cars follow their mesh; if the car was attached, updates still work */
+})();
+
+function refreshCull(force) {
+  const t = now();
+  if (!force && t - PERF.lastCull < 220) return;
+  PERF.lastCull = t;
+  if (X && X.drone) {
+    if (PERF.groups.town) PERF.groups.town.visible = true;
+    if (PERF.groups.warehouse) PERF.groups.warehouse.visible = true;
+    return;
+  }
+  const px = (S.mode === 'walk') ? player.pos.x : ((typeof ACTIVE !== 'undefined' && ACTIVE.x) || 0);
+  const pz = (S.mode === 'walk') ? player.pos.z : ((typeof ACTIVE !== 'undefined' && ACTIVE.z) || 0);
+  const nearTown = px > 55 && pz > 22;
+  const nearWh = px < 8 && pz < -26 && px > -80;
+  if (nearTown) PERF.wantTown = true;
+  else if (px < 48 || pz < 16) PERF.wantTown = false;
+  if (nearWh && px < -4) PERF.wantWh = true;
+  else if (pz > -22 || px > 16 || px < -90) PERF.wantWh = false;
+  if (PERF.groups.town) PERF.groups.town.visible = !!PERF.wantTown;
+  if (PERF.groups.warehouse) PERF.groups.warehouse.visible = !!PERF.wantWh;
+}
+
+function enableAutoLow() {
+  if (PERF.auto || LOW) return;
+  PERF.auto = true;
+  settings.low = true;
+  try { saveSettings(); } catch (e) {}
+  applyPerfCaps(true);
+  say('⚙️ Low quality on – smoother on this phone. It’ll stay on next time you open the game.', 3600);
+}
+
+const _drawScreen793 = drawScreen;
+let _dsAt = 0, _dsPend = false;
+drawScreen = function () {
+  const t = now();
+  const gap = (LOW || PERF.auto) ? 80 : 50;
+  if (t - _dsAt < gap) { _dsPend = true; return; }
+  _dsAt = t; _dsPend = false;
+  _drawScreen793();
+};
+
+const _updateShoppers793 = updateShoppers;
+updateShoppers = function (dt) {
+  PERF.tick++;
+  const px = (S.mode === 'walk') ? player.pos.x : 0;
+  const pz = (S.mode === 'walk') ? player.pos.z : 0;
+  if (typeof shoppers === 'undefined' || !shoppers.length) return _updateShoppers793(dt);
+  const all = shoppers.slice();
+  const near = [];
+  for (const s of all) {
+    const m = s.mesh;
+    if (!m) continue;
+    const dx = m.position.x - px, dz = m.position.z - pz, d = Math.hypot(dx, dz);
+    const inHiddenTown = PERF.groups.town && !PERF.groups.town.visible && m.position.x > 70;
+    if (inHiddenTown || d > 36) {
+      m.visible = false;
+      if (s.path && s.path.length && (PERF.tick % 3) === 0) {
+        const tgt = s.path[0], ddx = tgt.x - m.position.x, ddz = tgt.z - m.position.z, dd = Math.hypot(ddx, ddz), sp = 0.9 * dt * 3;
+        if (dd < sp) { m.position.x = tgt.x; m.position.z = tgt.z; s.path.shift(); }
+        else { m.position.x += ddx / dd * sp; m.position.z += ddz / dd * sp; }
+      }
+    } else { m.visible = true; near.push(s); }
+  }
+  shoppers.length = 0;
+  for (const s of near) shoppers.push(s);
+  _updateShoppers793(dt);
+  shoppers.length = 0;
+  for (const s of all) shoppers.push(s);
+};
+
+const _updateTown793 = typeof updateTown === 'function' ? updateTown : function () {};
+updateTown = function (dt) {
+  if (PERF.groups.town && !PERF.groups.town.visible) return;
+  _updateTown793(dt);
+};
+
+const _updateCrowd793 = typeof updateCrowd === 'function' ? updateCrowd : null;
+if (_updateCrowd793) {
+  updateCrowd = function (dt) {
+    const px = (S.mode === 'walk') ? player.pos.x : 0;
+    const pz = (S.mode === 'walk') ? player.pos.z : 0;
+    const hideTown = PERF.groups.town && !PERF.groups.town.visible;
+    if (typeof walkers !== 'undefined') {
+      for (const w of walkers) {
+        if (!w.mesh) continue;
+        const far = (hideTown && w.mesh.position.x > 70) || Math.hypot(w.mesh.position.x - px, w.mesh.position.z - pz) > 36;
+        w.mesh.visible = !far;
+        if (far && w.path && w.path.length && (PERF.tick % 3) === 0) {
+          const tgt = w.path[0], m = w.mesh, dx = tgt.x - m.position.x, dz = tgt.z - m.position.z, d = Math.hypot(dx, dz), sp = 1.1 * dt * 3;
+          if (d < sp) w.path.shift();
+          else { m.position.x += dx / d * sp; m.position.z += dz / d * sp; }
+        }
+      }
+    }
+    if (typeof traffic !== 'undefined') {
+      for (const c of traffic) {
+        if (!c.car) continue;
+        if (hideTown && c.car.position.x > 70) { c.car.visible = false; continue; }
+        c.car.visible = true;
+      }
+    }
+    _updateCrowd793(dt);
+  };
+}
+
+const _loop793 = loop;
+loop = function () {
+  requestAnimationFrame(loop);
+  const t = now();
+  const raw = Math.min((t - last) / 1000, 0.1);
+  last = t;
+  acc += raw;
+  const minFrame = (LOW || PERF.auto) ? (1 / 24) : 0;
+  if (minFrame && acc < minFrame) return;
+  const step = Math.min(acc, 0.1); acc = 0;
+  PERF.frames++;
+  PERF.acc += step;
+  if (PERF.acc >= 1) {
+    const fps = PERF.frames / PERF.acc;
+    PERF.acc = 0; PERF.frames = 0;
+    if (!PERF.auto && !LOW && t > 6000) {
+      if (fps < 40) { PERF.lowHits++; if (PERF.lowHits >= 3) enableAutoLow(); }
+      else PERF.lowHits = 0;
+    }
+  }
+  refreshCull(false);
+  if (_dsPend && (now() - _dsAt) >= ((LOW || PERF.auto) ? 80 : 50)) { _dsAt = now(); _dsPend = false; _drawScreen793(); }
+  update(step);
+  renderer.render(scene, camera);
+};
+
+try {
+  if (typeof window !== 'undefined' && window.__game) {
+    Object.assign(window.__game, { PERF, applyPerfCaps, enableAutoLow, VERSION, refreshCull });
+  }
+} catch (e) {}
+refreshCull(true);
