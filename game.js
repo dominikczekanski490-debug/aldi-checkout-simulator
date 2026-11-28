@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.3 · jobs, owner mode, phone, giant, staff games · 28 Nov 2026';
+const VERSION = 'v8.4 · Manchester City Centre, live receipts, smoother Aldi look · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -13527,3 +13527,607 @@ $('#tabCtrl').addEventListener('click', e => {
 });
 
 Object.assign(window.__game, { JOB83, setScale83, startMystery, startGuard, setOwner83, openPhone83, openMugGame, openQuiz83, pushText83 });
+
+/* v8.4 on v8.3 — welcome sign, store name, live receipt feed, safe perf, fuller Aldi look */
+const STORE_NAME = 'Aldi Manchester City Centre';
+const STORE_PLACE = 'Manchester City Centre';
+const TOWN_STORE_NAME = 'Aldi Town Centre';
+const TOWN_STORE_PLACE = 'Town Centre';
+
+/* ---------- safe perf: cap DPR, drop shadows, tighten far clip ---------- */
+function capFar84() {
+  if (!camera) return;
+  const low = !!(LOW || settings.low || PERF.auto);
+  const x = (S.mode === 'walk') ? player.pos.x : 0;
+  const mega = x < -36, town = x > 70;
+  camera.far = low ? (mega || town ? 70 : 48) : (mega || town ? 95 : 70);
+  if (scene.fog) { scene.fog.near = camera.far * 0.45; scene.fog.far = camera.far; }
+  camera.updateProjectionMatrix();
+}
+const _applyPerf84 = applyPerfCaps;
+applyPerfCaps = function (forceLow) {
+  _applyPerf84(forceLow);
+  const low = !!(forceLow || LOW || settings.low || PERF.auto);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, low ? 1 : 1.25));
+  renderer.shadowMap.enabled = false;
+  if (sun) sun.castShadow = false;
+  capFar84();
+};
+applyPerfCaps(false);
+const _layout84 = layout;
+layout = function () {
+  _layout84();
+  capFar84();
+  const p = window.__photoCam;
+  if (!p) return;
+  camera.fov = p.fov || 42; camera.near = p.near || 0.05;
+  camera.position.set(p.x, p.y, p.z);
+  camera.lookAt(p.lx, p.ly, p.lz);
+  camera.updateProjectionMatrix();
+};
+
+/* ---------- welcome sign + store name ---------- */
+function welcomeSignTex(place) {
+  return canvasTex(512, 1100, (g, w, h) => {
+    g.fillStyle = '#f3f4f6'; g.fillRect(0, 0, w, Math.round(h * 0.36));
+    g.fillStyle = '#1a1a1a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 52px Arial, Helvetica, sans-serif';
+    g.fillText('Welcome to Aldi', w / 2, 140);
+    g.font = 'bold 40px Arial, Helvetica, sans-serif';
+    const words = String(place).split(' ');
+    if (words.length > 2) {
+      g.fillText(words.slice(0, 2).join(' '), w / 2, 220);
+      g.fillText(words.slice(2).join(' '), w / 2, 268);
+    } else g.fillText(place, w / 2, 248);
+    g.fillStyle = '#5eb6e0'; g.fillRect(0, Math.round(h * 0.36), w, Math.ceil(h * 0.64));
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 40px Arial, Helvetica, sans-serif';
+    g.fillText('Opening Times', w / 2, h * 0.44);
+    const rows = ['Monday – Saturday', '8am – 10pm', 'Sunday', '10am – 4pm', 'Bank Holidays', '8am – 8pm'];
+    rows.forEach((t, i) => {
+      g.font = (i % 2 ? 'bold 32px' : 'bold 26px') + ' Arial, Helvetica, sans-serif';
+      g.fillText(t, w / 2, h * 0.52 + i * 70);
+    });
+  });
+}
+function placeWelcomeSign(place, x, z, ry) {
+  const t = welcomeSignTex(place);
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry || 0;
+  box(0.09, 2.4, 0.09, M(0x3a3e44), 0, 1.2, -0.04, g);
+  box(1.14, 2.34, 0.06, M(0x2b2f35), 0, 1.3, -0.03, g);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.25), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
+  m.position.set(0, 1.3, 0.005); g.add(m);
+  scene.add(g); addCol(x, z, 0.55, 0.4);
+  return g;
+}
+placeWelcomeSign(STORE_PLACE, DOOR.x - DOOR.w / 2 - 0.9, STORE.z1 + 0.16, 0);
+(function townWelcome() {
+  const A = TOWN.aldi, D = 16, doorZ = A.z + D / 2;
+  placeWelcomeSign(TOWN_STORE_PLACE, A.x - 3.15, doorZ + 0.16, 0);
+})();
+
+function storeTitleFor(p) {
+  if (p && (p.town || (p.key && p.key[0] === 'C') || (TOWN && TOWN.sit))) return TOWN_STORE_NAME;
+  return STORE_NAME;
+}
+(function nameTheStore84() {
+  try { document.title = STORE_NAME + ' – Till 3'; } catch (e) {}
+  if (MEGA && MEGA.areas) MEGA.areas.forEach(a => { if (a && a.n === 'MAIN STORE') a.n = 'MANCHESTER CITY CENTRE'; });
+  if (MEGA && MEGA.dest) MEGA.dest.forEach(d => {
+    if (!d || !d.n) return;
+    d.n = d.n.replace(/^Megastore entrance$/, 'Manchester City Centre entrance')
+      .replace(/^Megastore tills/, 'Manchester City Centre tills')
+      .replace(/\bMegastore\b/g, 'Manchester City Centre');
+  });
+  if (typeof STOPS !== 'undefined') STOPS.forEach(s => { if (s && s.name && /Megastore/.test(s.name)) s.name = s.name.replace('Megastore', 'Manchester City Centre'); });
+  if (typeof buildMapCanvas === 'function') buildMapCanvas();
+  if (!$('#css84')) {
+    const s = document.createElement('style'); s.id = 'css84';
+    s.textContent = '#storeChip{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9;background:#00005fe8;color:#fff;font:700 12px/1.2 Arial,sans-serif;padding:5px 12px;border-radius:14px;pointer-events:none;letter-spacing:.2px}#storeChip b{color:#ffd400}';
+    document.head.appendChild(s);
+  }
+  if (!$('#storeChip')) {
+    const el = document.createElement('div'); el.id = 'storeChip';
+    el.innerHTML = '🏪 <b>Manchester City Centre</b>';
+    document.body.appendChild(el);
+  }
+  const _uh = updateHUD;
+  updateHUD = function () {
+    _uh();
+    const el = $('#storeChip'); if (!el) return;
+    const inTown = !!(TOWN && (TOWN.sit || (player.pos.x > 140 && player.pos.z > 48 && player.pos.x < 180 && player.pos.z < 72)));
+    el.innerHTML = inTown ? '🏪 <b>Town Centre</b>' : '🏪 <b>Manchester City Centre</b>';
+    el.style.display = S.started ? 'block' : 'none';
+  };
+})();
+
+const _showR84 = showReceipt;
+showReceipt = function (r, back) {
+  const out = _showR84(r, back);
+  try {
+    const body = $('#rcptBody');
+    if (body && body.innerHTML) {
+      const nm = (r && (r.storeName || storeTitleFor(null))) || STORE_NAME;
+      body.innerHTML = body.innerHTML.replace(/ALDI STORES · fan game store<br>Megastore, 1 Christmas Lane, Anytown/g,
+        nm + ' · fan game store<br>1 Christmas Lane, Manchester');
+    }
+  } catch (e) {}
+  return out;
+};
+const _rcpPaint84 = rcpPaint;
+rcpPaint = function (p, r) {
+  _rcpPaint84(p, r);
+  try {
+    if (!p || !p.liveTex || !p.liveTex.userData) return;
+    const cv = p.liveTex.userData.canvas, g = p.liveTex.userData.g, W = cv.width;
+    g.fillStyle = '#222'; g.font = '11px monospace'; g.textAlign = 'center';
+    g.fillText((storeTitleFor(p) || STORE_NAME).toUpperCase(), W / 2, 118);
+    p.liveTex.needsUpdate = true;
+  } catch (e) {}
+};
+
+/* ---------- live receipt: 0.2s per-line feed, buzz, every till / SCO ---------- */
+function printBuzz84() {
+  try { noise(0.16, 0.028); tone(190, 0.07, 'sawtooth', 0.035); tone(720, 0.05, 'square', 0.012, 0.03); } catch (e) {}
+}
+rcpLive = function (p, opts) {
+  if (!p || p.empty) return;
+  const c = current();
+  const lines = (opts && opts.lines) || (c && c.lines ? c.lines.slice() : (p.liveLines || []));
+  p.liveLines = lines;
+  const final = !!(opts && opts.final);
+  const pay = RCP.pay || {};
+  const r = rcpMake(p, lines, final ? (pay.method || 'CONTACTLESS VISA') : 'SCANNING', final ? (pay.tendered || 0) : 0, final ? (pay.change || 0) : 0, 'Dominik');
+  r.till = tillName(); r.where = tillName(); r.storeName = storeTitleFor(p);
+  if (!final) { r.live = true; r.method = 'SCANNING'; }
+  p.liveR = r; p.last = r;
+  rcpPaint(p, r);
+  const lineH = 0.022;
+  const targetH = Math.min(0.54, 0.085 + lineH * Math.max(1, lines.length) + (final ? 0.12 : 0));
+  p.paper.visible = true;
+  p._fromH = Math.max(0.001, p.paper.scale.y || 0.001);
+  if (opts && opts.reset) p._fromH = 0.001;
+  p.paperH = Math.max(targetH, p._fromH + lineH * 0.6);
+  p.feedT = 0; p.busy = false; p.paperT = 99;
+  p.hangT = final ? 28 : 90;
+  p.tearPending = final ? 0.45 : null;
+  p.tearT = null;
+  p.paper.position.y = 0.092;
+  if (!opts || opts.whirr !== false) printBuzz84();
+};
+playerPrinter = function () {
+  if (typeof scoSt !== 'undefined' && scoSt) {
+    const p = scoSt.printer || RCP.by['S' + scoSt.n] || RCP.by['Q' + scoSt.n];
+    if (p) return p;
+  }
+  if (TOWN && TOWN.sit && TOWN.sit.printer) return TOWN.sit.printer;
+  const n = (ACTIVE && ACTIVE.n) || TILL_NO;
+  return RCP.by['T' + n] || RCP.by['M' + n] || RCP.by['S' + n] || RCP.by['Q' + n] || RCP.by['C' + n] || RCP.by['T' + TILL_NO];
+};
+const _updPr84 = updatePrinters;
+updatePrinters = function (dt) {
+  _updPr84(dt);
+  for (const p of RCP.list) {
+    if (!p || p.empty || !p.paper) continue;
+    if (p.feedT != null && p.feedT < 1) {
+      p.feedT += dt / 0.2;
+      const q = Math.min(1, p.feedT);
+      const e = 1 - (1 - q) * (1 - q);
+      const h = (p._fromH || 0.001) + ((p.paperH || 0.001) - (p._fromH || 0.001)) * e;
+      p.paper.scale.y = Math.max(0.001, h);
+      p.paper.visible = true; p.busy = false;
+      const curl = 0.1 + Math.min(0.55, p.paper.scale.y * 1.15);
+      p.paper.rotation.x = -0.06 - curl * (0.4 + 0.3 * Math.min(1, p.paper.scale.y / 0.28));
+      if (q >= 1) p.feedT = 1;
+    } else if (p.paper.visible && p.paper.scale.y > 0.02 && p.tearT == null) {
+      const curl = 0.1 + Math.min(0.55, p.paper.scale.y * 1.15);
+      p.paper.rotation.x = -0.06 - curl * (0.4 + 0.3 * Math.min(1, p.paper.scale.y / 0.28));
+    }
+    if (p.tearPending != null && (p.feedT == null || p.feedT >= 1)) {
+      p.tearPending -= dt;
+      if (p.tearPending <= 0) { p.tearPending = null; p.tearT = 0; printBuzz84(); }
+    }
+    if (p.tearT != null && p.tearT < 1) {
+      p.tearT += dt / 0.28;
+      const q = Math.min(1, p.tearT);
+      p.paper.visible = true;
+      p.paper.position.y = 0.092 - q * 0.22;
+      p.paper.rotation.x = -0.7 - q * 0.5;
+      if (p.paper.material) { p.paper.material.transparent = true; p.paper.material.opacity = 1 - q * 0.15; }
+      if (q >= 1) {
+        p.paper.visible = false; p.paper.scale.y = 0.001; p.paper.position.y = 0.092;
+        p.paper.rotation.x = -0.08; p.tearT = 1; p.liveR = null;
+        if (p.paper.material) p.paper.material.opacity = 1;
+      }
+    }
+  }
+};
+if (typeof scoFinish === 'function') {
+  const _scoFin84 = scoFinish;
+  scoFinish = function (method, tendered, change) {
+    const r = _scoFin84(method, tendered, change);
+    try {
+      const p = playerPrinter();
+      if (p && scoS && scoS.lines) rcpLive(p, { final: true, lines: scoS.lines.slice() });
+    } catch (e) {}
+    return r;
+  };
+}
+(function hookSco84() {
+  function wrap(id) {
+    const btn = $(id); if (!btn || btn._v84feed) return;
+    const prev = btn.onclick;
+    btn.onclick = function (e) {
+      const n0 = (scoS && scoS.lines) ? scoS.lines.length : 0;
+      const r = prev && prev.call(this, e);
+      try {
+        if (scoS && scoS.lines && scoS.lines.length > n0) {
+          const p = playerPrinter();
+          if (p) rcpLive(p, { lines: scoS.lines.slice() });
+        }
+      } catch (e2) {}
+      return r;
+    };
+    btn._v84feed = 1;
+  }
+  wrap('#scoScan'); wrap('#scoBag');
+})();
+if (TOWN && TOWN.tills) TOWN.tills.forEach(rec => {
+  if (rec.printer) return;
+  rec.printer = makePrinter('C' + rec.n, 'Till ' + rec.n + ' · Town Centre', rec.x + 0.22, 0.85, rec.z - 0.2, 0, scene, { kind: 'till', n: rec.n, town: true });
+});
+
+/* ---------- Aldi look: colours, floor, packs, rounded stock, people, fullness ---------- */
+(function aldiLook84() {
+  const NAVY = 0x00005f, ORANGE = 0xf39200, YELLOW = 0xffd400, CHARC = 0x3a3e44;
+  const _tmp = new THREE.Matrix4();
+  const setM = (im, i, x, y, z, sx, sy, sz, rx, ry, rz) => {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0));
+    _tmp.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx == null ? 1 : sx, sy == null ? 1 : sy, sz == null ? 1 : sz));
+    im.setMatrixAt(i, _tmp);
+  };
+
+  /* light grey grouted floor on the main hall */
+  const flT = canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#c5c9ce'; c.fillRect(0, 0, w, h);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const v = 188 + ((x * 5 + y * 3) % 16);
+      c.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      c.fillRect(x * 32 + 1, y * 32 + 1, 30, 30);
+    }
+    c.fillStyle = 'rgba(150,154,160,0.45)';
+    for (let x = 0; x < w; x += 32) c.fillRect(x, 0, 1, h);
+    for (let y = 0; y < h; y += 32) c.fillRect(0, y, w, 1);
+    for (let i = 0; i < 400; i++) { c.fillStyle = 'rgba(80,84,90,0.12)'; c.fillRect((i * 47) % w, (i * 89) % h, 2, 1); }
+  });
+  flT.wrapS = flT.wrapT = THREE.RepeatWrapping;
+  scene.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.geometry.parameters) return;
+    if (Math.abs((o.rotation && o.rotation.x) + Math.PI / 2) > 0.05) return;
+    const w = o.geometry.parameters.width, h = o.geometry.parameters.height;
+    if (w === 76 && h === 47) {
+      flT.repeat.set(38, 24);
+      o.material = new THREE.MeshLambertMaterial({ map: flT, color: 0xe8eaed });
+      world.floor = o;
+    }
+  });
+
+  /* orange price lips (Aldi ticket colour) */
+  if (typeof LABT73 !== 'undefined' && LABT73.userData && LABT73.userData.g) {
+    const c = LABT73.userData.canvas, g = LABT73.userData.g, w = c.width, h = c.height;
+    g.fillStyle = '#f39200'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#111'; g.font = 'bold 20px Arial';
+    const prices = ['99p', '£1.29', '75p', '£2.15', '65p', '£1.89'];
+    for (let i = 0; i < 4; i++) { g.fillText(prices[i % prices.length], 8 + i * 64, 23); g.fillRect(i * 64, 0, 2, h); }
+    g.fillStyle = '#ffd400'; g.fillRect(0, h - 3, w, 3);
+    LABT73.needsUpdate = true;
+  }
+
+  /* leftover silver frames → charcoal */
+  scene.traverse(o => {
+    if (!o.isMesh || !o.material || o.material.map) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) if (m.color && m.color.getHex && m.color.getHex() === 0x7a8087) m.color.setHex(CHARC);
+  });
+
+  /* richer packaging atlas on existing pack textures */
+  function paintPack(g, w, h, kind) {
+    const cols = [['#c62828', '#fff'], ['#1565c0', '#ffd400'], ['#2e7d32', '#fff'], ['#f39200', '#111']];
+    const [bg, fg] = cols[kind % 4];
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, 16);
+    g.fillStyle = '#00005f'; g.font = 'bold 9px Arial'; g.textAlign = 'center';
+    g.fillText(['BEST', 'DAILY', 'FRESH', 'ESSENT.'][kind % 4], w / 2, 12);
+    g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(5, 22, w - 10, 28);
+    g.fillStyle = '#111'; g.font = 'bold 8px Arial';
+    g.fillText(['Beans', 'Cornflakes', 'Pasta', 'Biscuits'][kind % 4], w / 2, 34);
+    g.font = '7px Arial'; g.fillText(['400g', '500g', '1kg', '200g'][kind % 4], w / 2, 45);
+    g.fillStyle = fg; g.fillRect(0, h - 18, w, 18);
+    g.fillStyle = kind % 2 ? '#111' : '#fff'; g.font = 'bold 11px Arial';
+    g.fillText(['65p', '89p', '£1.15', '99p'][kind % 4], w / 2, h - 5);
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, 0, 4, h);
+  }
+  if (typeof aisleInst !== 'undefined' && aisleInst.packs) {
+    aisleInst.packs.forEach((t, i) => {
+      if (t.userData && t.userData.g) paintPack(t.userData.g, t.userData.canvas.width, t.userData.canvas.height, i);
+      t.needsUpdate = true;
+    });
+  }
+
+  /* bevelled shelf front lips — rounded cylinders along main + food-hall aisles */
+  const lips = [];
+  const aisles = [-8, -4, 0, 4, 8];
+  for (const x of aisles) for (const side of [-1, 1]) for (const y of [0.1, 0.48, 0.86, 1.24, 1.62])
+    lips.push([x + side * 0.52, y - 0.01, -17, 0, 18]);
+  for (let a = 0; a < 10; a++) {
+    const x = -98 + a * 3.5;
+    for (const side of [-1, 1]) for (const y of [0.16, 0.52, 0.88, 1.24, 1.60])
+      lips.push([x + side * 0.54, y - 0.02, -25, 0, 17]);
+  }
+  const lipIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), M(CHARC), lips.length);
+  lips.forEach(([x, y, z, ry, len], i) => setM(lipIM, i, x, y, z, 1, len, 1, Math.PI / 2, ry, 0));
+  scene.add(lipIM);
+
+  /* cylinders for tins + bottles on the main aisles (instanced) */
+  const tins = [], bottles = [];
+  for (const x of aisles) for (const side of [-1, 1]) {
+    for (let z = -25; z < -9; z += 0.55) {
+      const px = x + side * 0.42;
+      for (let k = 0; k < 3; k++) tins.push([px + (k - 1) * 0.07, 0.58, z + (k % 2) * 0.04, pick([0xc62828, 0x1565c0, 0xf9a825, 0xefebe9, 0x2e7d32])]);
+      if (x === 4 || x === -4) bottles.push([px, 0.98, z, pick([0x1565c0, 0x43a047, 0xc62828, 0x6a1b9a])]);
+    }
+  }
+  const tinIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.11, 8), new THREE.MeshLambertMaterial(), tins.length);
+  tins.forEach(([x, y, z, c], i) => { setM(tinIM, i, x, y, z); tinIM.setColorAt(i, tmpC.setHex(c)); });
+  scene.add(tinIM);
+  const botIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.032, 0.035, 0.22, 8), new THREE.MeshLambertMaterial(), bottles.length);
+  bottles.forEach(([x, y, z, c], i) => { setM(botIM, i, x, y, z); botIM.setColorAt(i, tmpC.setHex(c)); });
+  scene.add(botIM);
+
+  /* packed produce: textured crate tops + price cards over the existing fruit run */
+  const fruits = [
+    { name: 'Braeburn Apples', price: '£1.29', col: '#c62828', hex: 0xc62828 },
+    { name: 'Easy Peelers', price: '89p', col: '#fb8c00', hex: 0xfb8c00 },
+    { name: 'Ripe Bananas', price: '62p', col: '#fdd835', hex: 0xfdd835 },
+    { name: 'Conference Pears', price: '£1.15', col: '#7cb342', hex: 0x7cb342 }
+  ];
+  function fruitTop(f) {
+    return canvasTex(128, 128, (c, w, h) => {
+      c.fillStyle = '#6d4c41'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#8d6e63'; c.fillRect(6, 6, w - 12, h - 12);
+      for (let r = 0; r < 4; r++) for (let col = 0; col < 4; col++) {
+        const x = 22 + col * 24, y = 22 + r * 24;
+        c.fillStyle = f.col; c.beginPath(); c.arc(x, y, 10, 0, 7); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc(x - 3, y - 3, 3, 0, 7); c.fill();
+      }
+    });
+  }
+  function priceTex(f) {
+    return canvasTex(256, 128, (c, w, h) => {
+      c.fillStyle = '#f39200'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#00005f'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8);
+      c.fillStyle = '#111'; c.textAlign = 'center';
+      c.font = 'bold 26px Arial'; c.fillText(f.name, w / 2, 52);
+      c.font = 'bold 40px Arial'; c.fillText(f.price, w / 2, 102);
+    });
+  }
+  const cratePos = [];
+  for (const x of [-13.15, -11.2]) for (let z = -24.8; z < -8.8; z += 1.15) cratePos.push([x, z]);
+  const topIMs = fruits.map(f => new THREE.InstancedMesh(new THREE.PlaneGeometry(0.72, 0.55), new THREE.MeshLambertMaterial({ map: fruitTop(f) }), cratePos.length));
+  const cardIMs = fruits.map(f => new THREE.InstancedMesh(new THREE.PlaneGeometry(0.46, 0.22), new THREE.MeshBasicMaterial({ map: priceTex(f) }), cratePos.length));
+  const fc = fruits.map(() => 0);
+  cratePos.forEach(([x, z], i) => {
+    const typ = i % fruits.length, ti = fc[typ]++;
+    setM(topIMs[typ], ti, x, 1.02, z, 1, 1, 1, -Math.PI / 2, 0, 0);
+    setM(cardIMs[typ], ti, x, 1.16, z + (x < -12 ? 0.42 : -0.42));
+  });
+  topIMs.forEach((im, i) => { im.count = fc[i]; if (im.count) scene.add(im); });
+  cardIMs.forEach((im, i) => { im.count = fc[i]; if (im.count) scene.add(im); });
+  /* a few neat instanced fruit on the front crates */
+  const bumps = [];
+  cratePos.forEach(([x, z], i) => {
+    if (i % 2) return;
+    const typ = i % fruits.length;
+    for (let k = 0; k < 4; k++) bumps.push([x + ((k % 2) - 0.5) * 0.18, 1.08, z + (Math.floor(k / 2) - 0.5) * 0.16, typ]);
+  });
+  const bumpIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshLambertMaterial(), bumps.length);
+  bumps.forEach(([x, y, z, typ], i) => { setM(bumpIM, i, x, y, z); bumpIM.setColorAt(i, tmpC.setHex(fruits[typ].hex)); });
+  scene.add(bumpIM);
+
+  /* end-caps, pallets, extra stock at aisle ends */
+  const endT = canvasTex(256, 512, (c, w, h) => {
+    c.fillStyle = '#00005f'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#f39200'; c.fillRect(0, 0, w, 70);
+    c.fillStyle = '#111'; c.font = 'bold 40px Arial'; c.textAlign = 'center';
+    c.fillText('THIS WEEK', w / 2, 50);
+    c.fillStyle = '#ffd400'; c.font = 'bold 36px Arial'; c.fillText('DEAL', w / 2, 130);
+    const cols = ['#e53935', '#1565c0', '#43a047', '#fdd835', '#efebe9', '#8e24aa'];
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 3; i++) {
+      c.fillStyle = cols[(r + i) % 6]; c.fillRect(18 + i * 76, 160 + r * 80, 68, 70);
+    }
+    c.fillStyle = '#fff'; c.font = 'bold 28px Arial'; c.fillText('from 99p', w / 2, h - 24);
+  });
+  const ends = [[-8, -7.6], [0, -7.6], [4, -7.6], [8, -7.6], [-8, -26.4], [0, -26.4], [8, -26.4],
+    [-98, -15.2], [-91, -15.2], [-84, -15.2], [-77, -15.2], [-70, -15.2],
+    [-98, -34.8], [-84, -34.8], [-70, -34.8]];
+  const endIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1.05, 1.55, 0.7), new THREE.MeshLambertMaterial({ map: endT }), ends.length);
+  ends.forEach(([x, z], i) => { setM(endIM, i, x, 0.78, z); addCol(x, z, 1.1, 0.8); });
+  scene.add(endIM);
+
+  const palT = canvasTex(128, 256, (c, w, h) => {
+    c.fillStyle = '#c8d0d4'; c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 28) for (let x = 0; x < w; x += 32) {
+      c.fillStyle = pick(['#1565c0', '#c62828', '#43a047', '#f9a825', '#efebe9']);
+      c.fillRect(x + 2, y + 2, 28, 24);
+    }
+    const grd = c.createLinearGradient(0, 0, w, 0);
+    grd.addColorStop(0, 'rgba(255,255,255,0.35)'); grd.addColorStop(1, 'rgba(80,90,100,0.18)');
+    c.fillStyle = grd; c.fillRect(0, 0, w, h);
+  });
+  const pals = [[-10.2, -6.4], [10.6, -6.6], [11.2, -28.5], [-14.6, -7.2], [-61.5, -14.5], [-61.5, -22], [-100.5, -16]];
+  const palWood = new THREE.InstancedMesh(new THREE.BoxGeometry(1.15, 0.12, 0.9), M(0xa1784a), pals.length);
+  const palStk = new THREE.InstancedMesh(new THREE.BoxGeometry(1.05, 0.95, 0.82), new THREE.MeshLambertMaterial({ map: palT }), pals.length);
+  pals.forEach(([x, z], i) => { setM(palWood, i, x, 0.06, z); setM(palStk, i, x, 0.58, z); addCol(x, z, 1.2, 1.0); });
+  scene.add(palWood, palStk);
+
+  /* ribbed belt texture on plain black mega / neighbour till tops */
+  const beltT = canvasTex(64, 256, (c, w, h) => {
+    c.fillStyle = '#1a1c20'; c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 10) {
+      c.fillStyle = y % 20 ? '#2a2d33' : '#22252a'; c.fillRect(0, y, w, 6);
+      c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(0, y, w, 1);
+    }
+  });
+  beltT.wrapS = beltT.wrapT = THREE.RepeatWrapping; beltT.repeat.set(1, 4);
+  const belts = [];
+  for (let i = 0; i < 9; i++) belts.push([-124 + i * 3 - 0.46, 0.832, -2.65]);
+  const others = [-5.2, -2.85, 2.45, 4.8, 7.15, 9.5, 11.85, 14.2, 16.55];
+  others.forEach(x => belts.push([x - 0.46, 0.792, -2.65]));
+  const beltIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.5, 3.25), new THREE.MeshLambertMaterial({ map: beltT }), belts.length);
+  const qX = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  belts.forEach(([x, y, z], i) => { _tmp.compose(new THREE.Vector3(x, y, z), qX, new THREE.Vector3(1, 1, 1)); beltIM.setMatrixAt(i, _tmp); });
+  scene.add(beltIM);
+})();
+
+/* smoother low-poly people: capsules, rounded heads, hands, varied hair & clothes */
+const SHIRTS84 = [0xc8102e, 0x1565c0, 0x2e7d32, 0x6d4c41, 0x455a64, 0x8e24aa, 0xef6c00, 0x00838f, 0x212121, 0xf5f5f5, 0x00005f, 0xf39200];
+const _oldPerson = buildPerson;
+buildPerson = function () {
+  const g = new THREE.Group();
+  const skin = M(pick(SKINS));
+  const shirtCol = pick(SHIRTS84);
+  let shirtMat = M(shirtCol);
+  const roll = Math.random();
+  if (roll < 0.18) {
+    _jumperT = _jumperT || canvasTex(128, 128, (c, w, h) => {
+      c.fillStyle = '#b71c1c'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#fff';
+      for (let y = 20; y < h; y += 40) {
+        c.fillRect(0, y, w, 6);
+        for (let x = 8; x < w; x += 22) { c.beginPath(); c.moveTo(x, y + 26); c.lineTo(x + 8, y + 12); c.lineTo(x + 16, y + 26); c.fill(); }
+      }
+      c.fillStyle = '#2e7d32'; c.fillRect(0, h - 14, w, 14);
+    });
+    shirtMat = new THREE.MeshLambertMaterial({ map: _jumperT });
+  } else if (roll < 0.3) {
+    shirtMat = new THREE.MeshLambertMaterial({
+      map: canvasTex(64, 64, (c, w, h) => {
+        c.fillStyle = '#' + shirtCol.toString(16).padStart(6, '0'); c.fillRect(0, 0, w, h);
+        c.fillStyle = 'rgba(255,255,255,0.15)';
+        for (let y = 0; y < h; y += 8) c.fillRect(0, y, w, 3);
+      })
+    });
+  }
+  const legsM = M(pick([0x1b2a49, 0x333333, 0x5d4037, 0x37474f, 0x4e342e, 0x455a64]));
+  const capL = new THREE.CapsuleGeometry(0.055, 0.52, 3, 8);
+  const L1 = new THREE.Mesh(capL, legsM), L2 = new THREE.Mesh(capL, legsM);
+  L1.geometry.translate(0, -0.28, 0); L2.geometry = L1.geometry;
+  L1.position.set(-0.075, 0.72, 0); L2.position.set(0.075, 0.72, 0);
+  g.add(L1, L2);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.42, 4, 10), shirtMat);
+  body.position.y = 1.12; body.scale.z = 0.78; g.add(body);
+  const capA = new THREE.CapsuleGeometry(0.042, 0.38, 3, 8);
+  const A1 = new THREE.Mesh(capA, shirtMat), A2 = new THREE.Mesh(capA, shirtMat);
+  A1.geometry.translate(0, -0.2, 0); A2.geometry = A1.geometry;
+  A1.position.set(-0.22, 1.38, 0); A2.position.set(0.22, 1.38, 0);
+  g.add(A1, A2);
+  const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), skin); h1.position.set(-0.22, 1.05, 0.02);
+  const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), skin); h2.position.set(0.22, 1.05, 0.02);
+  g.add(h1, h2);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, LOW ? 10 : 14, LOW ? 8 : 12), skin);
+  head.position.y = 1.58; g.add(head);
+  const hr = Math.random(), hairM = M(hr < 0.82 ? pick(HAIR) : pick([0x1565c0, 0x2e7d32, 0xf9a825, 0xb71c1c]));
+  if (hr < 0.12) {
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 12), M(0xd50000));
+    hat.position.y = 1.76; hat.rotation.z = 0.25; g.add(hat);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M(0xffffff)); pom.position.set(-0.05, 1.86, 0); g.add(pom);
+    const rim = cyl(0.125, 0.125, 0.04, M(0xffffff), 14, g); rim.position.y = 1.66;
+  } else if (hr < 0.28) {
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), hairM); bun.position.set(0, 1.68, -0.08); g.add(bun);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hairM); cap.position.y = 1.60; g.add(cap);
+  } else if (hr < 0.42) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.136, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hairM); cap.position.y = 1.60; g.add(cap);
+    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.16, 3, 6), hairM); tail.position.set(0, 1.48, -0.14); tail.rotation.x = 0.5; g.add(tail);
+  } else if (hr < 0.55) {
+    const capH = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8, 0, Math.PI * 2, 0, 1.2), M(pick([0x1565c0, 0xc62828, 0x212121, 0xf5f5f5])));
+    capH.position.y = 1.64; g.add(capH);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 12), capH.material); brim.position.y = 1.58; g.add(brim);
+  } else {
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.136, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hairM);
+    hair.position.y = 1.60; g.add(hair);
+  }
+  for (const sx of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), M(0x111111));
+    e.position.set(sx * 0.045, 1.60, 0.11); g.add(e);
+  }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.007, 4, 10, Math.PI), M(0x7a2b2b));
+  smile.position.set(0, 1.54, 0.118); smile.rotation.z = Math.PI; g.add(smile);
+  g.userData.limbs = { L1, L2, A1, A2 };
+  g.userData.hands = { h1, h2 };
+  g.scale.setScalar(rand(0.92, 1.06));
+  return g;
+};
+
+(function restyleExistingPeople() {
+  function swap(old) {
+    if (!old || old === cashierMesh || old.userData._v84p) return old;
+    const n = buildPerson();
+    n.position.copy(old.position); n.rotation.copy(old.rotation);
+    n.scale.copy(old.scale);
+    n.userData.ph = old.userData.ph;
+    n.userData.pushing = old.userData.pushing;
+    /* keep trolleys / baskets / carried props */
+    const keep = [];
+    old.children.forEach(ch => {
+      if (ch.userData && (ch.userData.pushing || ch.userData.trolley)) keep.push(ch);
+      else if (ch.type === 'Group' && ch.children.some(c => c.isMesh && (c.geometry && c.geometry.type === 'TorusGeometry'))) keep.push(ch);
+    });
+    /* any child that looks like a trolley (wide group offset in z) */
+    old.children.forEach(ch => {
+      if (keep.indexOf(ch) >= 0) return;
+      if (ch.position && ch.position.z > 0.4 && ch.position.y < 0.2) keep.push(ch);
+      else if (ch.position && ch.position.x > 0.2 && ch.position.y > 0.5 && ch.position.y < 0.9) keep.push(ch);
+    });
+    keep.forEach(ch => n.add(ch));
+    if (old.userData.pushing && n.userData.limbs) {
+      n.userData.limbs.A1.rotation.x = n.userData.limbs.A2.rotation.x = -1.1;
+      n.userData.pushing = true;
+    }
+    n.userData._v84p = 1;
+    if (old.parent) { old.parent.add(n); old.parent.remove(old); }
+    else { scene.add(n); scene.remove(old); }
+    return n;
+  }
+  if (typeof shoppers !== 'undefined') shoppers.forEach(s => { if (s.mesh) s.mesh = swap(s.mesh); });
+  if (typeof MEGA !== 'undefined' && MEGA.walkers) MEGA.walkers.forEach(w => { if (w.m) w.m = swap(w.m); });
+})();
+
+/* more shoppers + parked trolleys in the main store and food hall */
+(function moreShoppers84() {
+  const spots = [
+    [2.15, -14.5, 0, 1], [1.7, -18, Math.PI, 1], [-2.1, -16, 0, 0],
+    [4.3, -12.5, Math.PI, 1], [-7.6, -20, 0, 1], [-11.0, -10.5, Math.PI, 1],
+    [-12.4, -16, 0, 0], [6.2, -22, Math.PI, 1], [-0.2, -9.5, 0, 1],
+    [-82, -22, 0, 1], [-80.5, -26, Math.PI, 1], [-86, -20, 0.2, 0],
+    [-84, -30, 0, 1], [10.4, -2.2, -Math.PI / 2, 1], [-4.8, -2.4, Math.PI / 2, 1],
+    [3.2, -3.0, Math.PI, 0], [-13.8, -12, 0, 1], [8.5, -15, Math.PI, 1]
+  ];
+  spots.forEach(([x, z, ry, tr]) => {
+    const p = buildPerson(); p.userData.ph = Math.random() * 100;
+    p.position.set(x, 0, z); p.rotation.y = ry;
+    if (tr) {
+      const t = buildTrolley(); t.position.set(0, 0, 0.75); p.add(t); p.userData.pushing = true;
+      const L = p.userData.limbs; if (L && L.A1) { L.A1.rotation.x = L.A2.rotation.x = -1.1; }
+    }
+    scene.add(p);
+    if (typeof shoppers !== 'undefined') shoppers.push({ mesh: p, path: [], pause: rand(2, 8) });
+  });
+  const parked = [[-9.6, -6.8, 0], [-9.2, -7.3, 0], [10.8, -5.8, Math.PI / 2], [1.2, -8.4, 0], [-80.5, -15.6, 0]];
+  parked.forEach(([x, z, ry]) => { const t = buildTrolley(); t.position.set(x, 0, z); t.rotation.y = ry; scene.add(t); });
+})();
+
+Object.assign(window.__game || (window.__game = {}), {
+  STORE_NAME, STORE_PLACE, rcpLive, playerPrinter, printBuzz84, capFar84,
+  spawnCustomer, addManualLine, current, sitTill, VERSION, renderer, scene, camera, layout
+});
+
