@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.5d · fridges, freezers and bakery detail · 28 Nov 2026';
+const VERSION = 'v8.5e · packed fridge shelves and fuller bakery · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -15936,4 +15936,395 @@ Object.assign(window.__game || (window.__game = {}), {
     milk: milkItems.length, yog: yogItems.length, meat: meatItems.length,
     frozen: frozItems.length, chest: chestItems.length, doors: doorGlass.length, outHide: outHide.length
   });
+})();
+// v8.5e — pack fridge shelves edge-to-edge and fill bakery bins (append-only)
+(function v85ePackedFridges() {
+  const TMP = new THREE.Object3D();
+  const MAT = new THREE.Matrix4();
+  const POS = new THREE.Vector3();
+  const QUA = new THREE.Quaternion();
+  const SCL = new THREE.Vector3();
+  const stock = [];
+  const tag = (o) => {
+    if (!o) return o;
+    o.userData.stock85e = true;
+    o.userData.outHide85 = true;
+    stock.push(o);
+    o.frustumCulled = true;
+    scene.add(o);
+    return o;
+  };
+  const place = (it) => {
+    TMP.position.set(it.x, it.y, it.z);
+    TMP.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+    TMP.scale.set(it.sx || 1, it.sy || 1, it.sz || 1);
+    TMP.updateMatrix();
+    return TMP.matrix;
+  };
+  const addIM = (geo, mat, items, xform, keepVisible) => {
+    if (!items.length) return null;
+    const im = new THREE.InstancedMesh(geo, mat, items.length);
+    items.forEach((it, i) => {
+      im.setMatrixAt(i, xform ? xform(it, i) : place(it));
+    });
+    im.instanceMatrix.needsUpdate = true;
+    im.computeBoundingSphere();
+    if (keepVisible) {
+      im.frustumCulled = true;
+      scene.add(im);
+      return im;
+    }
+    return tag(im);
+  };
+
+  // hide the sparse v8.5d island/wall milk, yoghurt, meat, doors and lights
+  // (not freezer packs at x≈13 or bakery at x≈-14)
+  const drop = [];
+  scene.traverse(o => {
+    if (!o.isInstancedMesh || !o.userData || !o.userData.chill85) return;
+    if (!o.count) return;
+    o.getMatrixAt(0, MAT);
+    MAT.decompose(POS, QUA, SCL);
+    if (POS.x > 31.2 && POS.x < 38.6) drop.push(o);
+  });
+  drop.forEach(o => {
+    if (o.parent) o.parent.remove(o);
+    o.visible = false;
+    o.userData.hide85e = true;
+  });
+
+  // ---------- pack art (original names only) ----------
+  const mkTicket = (name, price, unit, bg) => canvasTex(256, 80, (g, w, h) => {
+    g.fillStyle = '#ffd400'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#111'; g.fillRect(4, 4, w - 8, h - 8);
+    g.fillStyle = bg || '#ffd400'; g.fillRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#111'; g.textAlign = 'left';
+    g.font = 'bold 16px Arial'; g.fillText(name, 12, 22);
+    g.font = 'bold 36px Arial'; g.fillText(price, 12, 58);
+    g.textAlign = 'right'; g.font = '12px Arial'; g.fillText(unit, w - 12, 68);
+  });
+  const milkT = canvasTex(256, 512, (g, w, h) => {
+    g.fillStyle = '#f3f6f3'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2e7d32'; g.fillRect(0, 0, w, 90);
+    g.fillStyle = '#fff'; g.font = 'bold 36px Arial'; g.textAlign = 'center';
+    g.fillText('Meadow Hill', w / 2, 58);
+    g.fillStyle = '#1b5e20'; g.fillRect(0, 90, w, 16);
+    g.fillStyle = '#1565c0'; g.font = 'bold 30px Arial';
+    g.fillText('Semi-Skimmed', w / 2, 150);
+    g.fillStyle = '#333'; g.font = 'bold 26px Arial';
+    g.fillText('4 pints', w / 2, 200);
+    g.fillStyle = '#2e7d32'; g.fillRect(24, 240, w - 48, 80);
+    g.fillStyle = '#fff'; g.font = 'bold 44px Arial'; g.fillText('£1.29', w / 2, 295);
+    g.fillStyle = '#444'; g.font = '16px Arial'; g.fillText('56.9p / pint', w / 2, 360);
+    g.fillStyle = '#222'; g.fillRect(36, 420, w - 72, 60);
+    g.fillStyle = '#fff'; g.font = '11px monospace'; g.fillText('||||| 2084 11029 |||||', w / 2, 456);
+  });
+  const yogT = canvasTex(384, 256, (g, w, h) => {
+    g.fillStyle = '#f8e8ef'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#c2185b'; g.fillRect(0, 0, w, 54);
+    g.fillStyle = '#fff'; g.font = 'bold 32px Arial'; g.textAlign = 'center';
+    g.fillText('Orchard Pot  ·  6 pack', w / 2, 38);
+    for (let i = 0; i < 6; i++) {
+      const x = 28 + (i % 3) * 120, y = 80 + Math.floor(i / 3) * 70;
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(x + 44, y + 28, 36, 24, 0, 0, 7); g.fill();
+      g.fillStyle = '#c2185b'; g.beginPath(); g.ellipse(x + 44, y + 28, 22, 14, 0, 0, 7); g.fill();
+    }
+    g.fillStyle = '#111'; g.font = 'bold 22px Arial'; g.fillText('Strawberry  ·  £1.75', w / 2, 248);
+  });
+  const cheeseT = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#f3e2a0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e6c15a'; g.fillRect(0, 0, w, 70);
+    g.fillStyle = '#5d3a00'; g.font = 'bold 28px Arial'; g.textAlign = 'center';
+    g.fillText('Dairy Dale', w / 2, 32);
+    g.font = 'bold 24px Arial'; g.fillText('Mature Cheddar', w / 2, 58);
+    g.fillStyle = '#5d3a00'; g.font = 'bold 40px Arial'; g.fillText('£1.89', w / 2, 150);
+    g.font = '16px Arial'; g.fillText('400g  ·  £4.73 / kg', w / 2, 186);
+    g.fillStyle = '#5d3a00'; g.fillRect(30, 210, w - 60, 28);
+    g.fillStyle = '#f3e2a0'; g.font = '11px monospace'; g.fillText('||||| 2084 33018 |||||', w / 2, 230);
+  });
+  const hamT = canvasTex(384, 256, (g, w, h) => {
+    g.fillStyle = '#f4d4d0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.fillRect(16, 16, 200, 160);
+    g.fillStyle = '#b71c1c'; g.fillRect(16, 16, 200, 40);
+    g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.textAlign = 'center';
+    g.fillText("Butcher's Select", 116, 44);
+    g.fillStyle = '#222'; g.font = 'bold 20px Arial';
+    g.fillText('Cooked Ham', 116, 88);
+    g.font = '16px Arial'; g.fillText('120g  sliced', 116, 116);
+    g.fillStyle = '#b71c1c'; g.font = 'bold 32px Arial'; g.fillText('£1.49', 116, 160);
+    g.fillStyle = 'rgba(198,40,40,0.4)';
+    g.beginPath(); g.ellipse(300, 140, 70, 44, 0, 0, 7); g.fill();
+  });
+  const mealT = canvasTex(384, 256, (g, w, h) => {
+    g.fillStyle = '#1a3a2a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffd400'; g.fillRect(0, 0, w, 16); g.fillRect(0, h - 16, w, 16);
+    g.fillStyle = '#fff'; g.font = 'bold 28px Arial'; g.textAlign = 'center';
+    g.fillText('Oven Ready', w / 2, 56);
+    g.font = 'bold 32px Arial'; g.fillText('Cottage Pie', w / 2, 104);
+    g.fillStyle = '#ffd400'; g.font = 'bold 36px Arial'; g.fillText('£2.29', w / 2, 168);
+    g.fillStyle = '#cfe8d0'; g.font = '16px Arial'; g.fillText('400g  ·  ready in 25 mins', w / 2, 210);
+  });
+  const juiceT = canvasTex(256, 512, (g, w, h) => {
+    g.fillStyle = '#fff3e0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ef6c00'; g.fillRect(0, 0, w, 90);
+    g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.textAlign = 'center';
+    g.fillText('Orchard Press', w / 2, 58);
+    g.fillStyle = '#e65100'; g.font = 'bold 30px Arial';
+    g.fillText('Orange Juice', w / 2, 150);
+    g.fillStyle = '#333'; g.font = 'bold 24px Arial'; g.fillText('1 litre  ·  not from', w / 2, 200);
+    g.font = 'bold 24px Arial'; g.fillText('concentrate', w / 2, 230);
+    g.fillStyle = '#ef6c00'; g.fillRect(24, 270, w - 48, 80);
+    g.fillStyle = '#fff'; g.font = 'bold 44px Arial'; g.fillText('89p', w / 2, 325);
+    g.fillStyle = '#555'; g.font = '16px Arial'; g.fillText('89p / litre', w / 2, 380);
+  });
+
+  const kinds = [
+    { id: 0, name: 'milk',  mat: new THREE.MeshLambertMaterial({ map: milkT }),  geo: new THREE.CylinderGeometry(0.032, 0.036, 0.24, 10), zh: 0.24, zPitch: 0.084, dPitch: 0.07,  yOff: 0.13, deep: 4 },
+    { id: 1, name: 'juice', mat: new THREE.MeshLambertMaterial({ map: juiceT }), geo: new THREE.BoxGeometry(0.062, 0.22, 0.062),           zh: 0.22, zPitch: 0.08,  dPitch: 0.07,  yOff: 0.12, deep: 4 },
+    { id: 2, name: 'yog',   mat: new THREE.MeshLambertMaterial({ map: yogT }),   geo: new THREE.BoxGeometry(0.16, 0.09, 0.11),            zh: 0.09, zPitch: 0.175, dPitch: 0.12,  yOff: 0.055, deep: 3 },
+    { id: 3, name: 'cheese',mat: new THREE.MeshLambertMaterial({ map: cheeseT }),geo: new THREE.BoxGeometry(0.09, 0.085, 0.065),          zh: 0.085,zPitch: 0.10,  dPitch: 0.075, yOff: 0.052, deep: 3 },
+    { id: 4, name: 'ham',   mat: new THREE.MeshLambertMaterial({ map: hamT }),   geo: new THREE.BoxGeometry(0.15, 0.075, 0.06),           zh: 0.075,zPitch: 0.16,  dPitch: 0.08,  yOff: 0.048, deep: 3 },
+    { id: 5, name: 'meal',  mat: new THREE.MeshLambertMaterial({ map: mealT }),  geo: new THREE.BoxGeometry(0.16, 0.06, 0.12),            zh: 0.06, zPitch: 0.17,  dPitch: 0.13,  yOff: 0.04,  deep: 3 }
+  ];
+  const lists = kinds.map(() => []);
+  const tickets = [];
+  const doorGlass = [], doorFrame = [], doorHandle = [], backs = [], lights = [];
+  const doorW = 0.74;
+  const low = !!(typeof LOW !== 'undefined' && LOW);
+
+  function kindAt(z, seed) {
+    return (Math.floor(Math.abs(z - seed) / 1.15) ) % kinds.length;
+  }
+  function fillFace(originX, s, yLevels, z0, z1, rotY, backOff, glassOff) {
+    // s = -1 means products extend toward -X (shopper on the west); +1 toward +X
+    const backX = originX + s * backOff;
+    const glassX = originX + s * glassOff;
+    const L = z1 - z0, C = (z0 + z1) / 2;
+    backs.push({ x: backX - s * 0.01, y: 1.05, z: C, ry: rotY, sx: L - 0.06, sy: 1.85 });
+    for (let z = z0 + 0.06; z + doorW <= z1 - 0.02; z += doorW) {
+      const zc = z + doorW / 2;
+      doorGlass.push({ x: glassX, y: 1.07, z: zc, ry: rotY, sx: doorW - 0.05, sy: 1.68 });
+      const fw = 0.05;
+      doorFrame.push({ x: glassX, y: 1.90, z: zc, ry: rotY, sx: doorW, sy: fw, sz: 0.03 });
+      doorFrame.push({ x: glassX, y: 0.24, z: zc, ry: rotY, sx: doorW, sy: fw, sz: 0.03 });
+      doorFrame.push({ x: glassX, y: 1.07, z: zc - doorW / 2 + 0.02, ry: rotY, sx: fw, sy: 1.72, sz: 0.03 });
+      doorFrame.push({ x: glassX, y: 1.07, z: zc + doorW / 2 - 0.02, ry: rotY, sx: fw, sy: 1.72, sz: 0.03 });
+      doorHandle.push({ x: glassX + Math.cos(rotY) * 0.02, y: 1.07, z: zc + s * (doorW / 2 - 0.12), ry: rotY, sx: 0.018, sy: 0.42, sz: 0.02 });
+    }
+    for (const y of yLevels) {
+      lights.push({ x: backX + s * 0.08, y: y + 0.30, z: C, sx: 0.18, sy: 0.015, sz: L - 0.1 });
+      let z = z0 + 0.08;
+      while (z < z1 - 0.08) {
+        const k = kinds[kindAt(z, z0 + originX)];
+        const deep = low ? Math.min(2, k.deep) : k.deep;
+        const zPitch = k.zPitch;
+        if (z + zPitch * 0.5 > z1 - 0.06) break;
+        for (let row = 0; row < deep; row++) {
+          lists[k.id].push({
+            x: backX + s * (0.02 + row * k.dPitch),
+            y: y + k.yOff,
+            z: z + zPitch / 2,
+            ry: rotY
+          });
+        }
+        if ((z - z0) % 0.24 < zPitch) {
+          tickets.push({
+            x: glassX - s * 0.05,
+            y: y - 0.015,
+            z: z + zPitch / 2,
+            ry: rotY,
+            sx: 0.22,
+            sy: 0.05,
+            kind: k.id
+          });
+        }
+        z += zPitch;
+      }
+    }
+  }
+
+  // island glass-door fridges — deeper stage so facings can sit 3–4 deep
+  const fx = 33.6;
+  const islandRuns = [[-40, -29.6], [-26.8, -8]];
+  const isleLevels = low ? [0.5, 1.15] : [0.42, 0.78, 1.14, 1.50];
+  for (const [a, b] of islandRuns) {
+    for (const s of [-1, 1]) {
+      fillFace(fx, s, isleLevels, a, b, s * Math.PI / 2, 0.82, 1.14);
+    }
+    if (typeof addCol === 'function') addCol(fx, (a + b) / 2, 2.35, b - a);
+  }
+
+  // wall multideck
+  const WX = (typeof STORE !== 'undefined' ? STORE.x1 : 38) - 0.6;
+  const wallLevels = low ? [0.5, 1.2] : [0.45, 0.8, 1.15, 1.5];
+  fillFace(WX, -1, wallLevels, -40, -8, -Math.PI / 2, 0.72, 1.02);
+
+  // bake instanced facings
+  kinds.forEach((k, i) => addIM(k.geo, k.mat, lists[i]));
+
+  const glassMat = new THREE.MeshLambertMaterial({ color: 0xcfefff, transparent: true, opacity: 0.16, depthWrite: false });
+  addIM(new THREE.PlaneGeometry(1, 1), glassMat, doorGlass, (it) => {
+    TMP.position.set(it.x, it.y, it.z);
+    TMP.rotation.set(0, it.ry || 0, 0);
+    TMP.scale.set(it.sx, it.sy, 1);
+    TMP.updateMatrix(); return TMP.matrix;
+  });
+  addIM(new THREE.BoxGeometry(1, 1, 1), M(0xc5ccd2), doorFrame);
+  addIM(new THREE.BoxGeometry(1, 1, 1), M(0x9aa3ab), doorHandle);
+  addIM(new THREE.BoxGeometry(1, 1, 1), B(0xfff6de), lights);
+  addIM(new THREE.PlaneGeometry(1, 1), B(0xe8f4ff), backs, (it) => {
+    TMP.position.set(it.x, it.y, it.z);
+    TMP.rotation.set(0, it.ry || 0, 0);
+    TMP.scale.set(it.sx, it.sy, 1);
+    TMP.updateMatrix(); return TMP.matrix;
+  });
+
+  // shelf-edge price tickets — one texture strip, tinted per kind
+  const tickT = canvasTex(256, 80, (g, w, h) => {
+    g.fillStyle = '#ffd400'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#111'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+    g.fillStyle = '#111'; g.textAlign = 'left';
+    g.font = 'bold 15px Arial'; g.fillText('Chilled', 10, 20);
+    g.font = 'bold 34px Arial'; g.fillText('from 89p', 10, 56);
+    g.font = '11px Arial'; g.textAlign = 'right'; g.fillText('each', w - 10, 68);
+  });
+  const tickMat = new THREE.MeshBasicMaterial({ map: tickT, side: THREE.DoubleSide });
+  const tickIM = addIM(new THREE.PlaneGeometry(1, 1), tickMat, tickets, (it) => {
+    TMP.position.set(it.x, it.y, it.z);
+    TMP.rotation.set(0, it.ry || 0, 0);
+    TMP.scale.set(it.sx, it.sy, 1);
+    TMP.updateMatrix(); return TMP.matrix;
+  });
+  if (tickIM) {
+    tickets.forEach((it, i) => {
+      const c = [0xffffff, 0xffe0b2, 0xf8bbd0, 0xfff59d, 0xffcdd2, 0xc8e6c9][it.kind % 6];
+      tickIM.setColorAt(i, new THREE.Color(c));
+    });
+    if (tickIM.instanceColor) tickIM.instanceColor.needsUpdate = true;
+  }
+
+  // ---------- bakery bins: denser stock, more loaves / rolls / croissants / doughnuts ----------
+  if (typeof BK !== 'undefined' && BK.bays && BK.bays.length && typeof setBay === 'function') {
+    BK.max = low ? 18 : 32;
+    BK.bays.forEach(b => {
+      const old = b.im;
+      const im = new THREE.InstancedMesh(old.geometry, old.material, BK.max);
+      im.frustumCulled = true;
+      scene.add(im);
+      if (old.parent) old.parent.remove(old);
+      b.im = im;
+    });
+    const _setBay = setBay;
+    setBay = function (b, n) {
+      b.n = (typeof clamp === 'function' ? clamp(n, 0, BK.max) : Math.max(0, Math.min(BK.max, n)));
+      const d = new THREE.Object3D();
+      b.im.count = b.n;
+      const cols = 6, deep = 4;
+      for (let i = 0; i < b.n; i++) {
+        const c = i % cols;
+        const r = Math.floor(i / cols) % deep;
+        const layer = Math.floor(i / (cols * deep));
+        const croissant = b.type.id === 'croissant' || b.type.id === 'donut';
+        d.position.set(
+          b.x - 0.36 + c * 0.125 + (r % 2 ? 0.02 : 0),
+          b.y + 0.035 + layer * 0.05,
+          b.z - 0.22 + r * 0.115
+        );
+        d.rotation.set(
+          croissant ? -Math.PI / 2 : 0,
+          b.type.id === 'baguette' ? 0 : i * 0.4,
+          b.type.id === 'baguette' ? Math.PI / 2 : 0
+        );
+        d.updateMatrix();
+        b.im.setMatrixAt(i, d.matrix);
+      }
+      b.im.instanceMatrix.needsUpdate = true;
+    };
+    BK.bays.forEach(b => setBay(b, BK.max));
+
+    // extra loaves, rolls, croissants and doughnuts sitting in every bin
+    const loafPts = [], rollPts = [], croiPts = [], donutPts = [];
+    BK.bays.forEach((b, bi) => {
+      for (let i = 0; i < (low ? 4 : 8); i++) {
+        const c = i % 4, r = Math.floor(i / 4);
+        const x = b.x - 0.22 + c * 0.14;
+        const z = b.z - 0.05 + r * 0.14;
+        const y = b.y + 0.07;
+        if (b.type.id === 'baguette' || bi === 1) loafPts.push({ x, y: y + 0.02, z, ry: 0.3 + i * 0.2, rz: 0.1 });
+        else if (b.type.id === 'croissant' || bi === 0) croiPts.push({ x, y, z, ry: i * 0.7 });
+        else if (b.type.id === 'donut' || bi === 3) donutPts.push({ x, y: y + 0.01, z, ry: i });
+        else rollPts.push({ x: x + 0.02, y: y - 0.01, z, ry: i * 0.5 });
+      }
+      // a few rolls in every bay so none look sparse
+      for (let i = 0; i < 4; i++) {
+        rollPts.push({
+          x: b.x - 0.28 + i * 0.16,
+          y: b.y + 0.08,
+          z: b.z + 0.12,
+          ry: i * 0.8
+        });
+      }
+    });
+    const loafGeo = (THREE.CapsuleGeometry)
+      ? new THREE.CapsuleGeometry(0.042, 0.15, 4, 8)
+      : new THREE.CylinderGeometry(0.042, 0.048, 0.20, 10);
+    addIM(loafGeo, M(0xc49a6c), loafPts, (it) => {
+      TMP.position.set(it.x, it.y, it.z);
+      TMP.rotation.set(Math.PI / 2, it.ry || 0, it.rz || 0);
+      TMP.updateMatrix(); return TMP.matrix;
+    }, true);
+    addIM(new THREE.SphereGeometry(0.038, 8, 6), M(0xddb07a), rollPts, null, true);
+    addIM(new THREE.TorusGeometry(0.045, 0.022, 6, 10, Math.PI * 1.2), M(0xd9953f), croiPts, (it) => {
+      TMP.position.set(it.x, it.y, it.z);
+      TMP.rotation.set(-Math.PI / 2, it.ry || 0, 0);
+      TMP.updateMatrix(); return TMP.matrix;
+    }, true);
+    addIM(new THREE.TorusGeometry(0.04, 0.02, 6, 12), M(0xf48fb1), donutPts, (it) => {
+      TMP.position.set(it.x, it.y, it.z);
+      TMP.rotation.set(-Math.PI / 2, 0, 0);
+      TMP.updateMatrix(); return TMP.matrix;
+    }, true);
+    // extra loaves on the front tray
+    const extraLoaf = [];
+    if (typeof BK.x === 'number') {
+      const trayX = BK.x - 0.55, trayZ = BK.z - 0.52;
+      for (let i = 0; i < 8; i++) {
+        extraLoaf.push({
+          x: trayX - 0.16 + (i % 4) * 0.11,
+          y: 1.01,
+          z: trayZ - 0.08 + Math.floor(i / 4) * 0.14,
+          ry: i * 0.3, rz: 0.08
+        });
+      }
+      addIM(loafGeo, M(0xb08958), extraLoaf, (it) => {
+        TMP.position.set(it.x, it.y, it.z);
+        TMP.rotation.set(Math.PI / 2, it.ry || 0, it.rz || 0);
+        TMP.updateMatrix(); return TMP.matrix;
+      }, true);
+    }
+  }
+
+  // distance-cull this stock when looking from the car park (same test as v8.5d)
+  function outsideCam() {
+    if (!camera) return false;
+    if (typeof S !== 'undefined' && S.mode && S.mode !== 'walk') return false;
+    const x = camera.position.x, z = camera.position.z;
+    return z > 5.2 && x > -24 && x < 16;
+  }
+  function apply() {
+    const out = outsideCam();
+    for (let i = 0; i < stock.length; i++) if (stock[i]) stock[i].visible = !out;
+  }
+  if (typeof capFar84 === 'function') {
+    const _cap = capFar84;
+    capFar84 = function () { _cap(); apply(); };
+    if (window.__game) window.__game.capFar84 = capFar84;
+  }
+  (function loop() { apply(); requestAnimationFrame(loop); })();
+
+  console.log('[v8.5e] packed fridges + fuller bakery ' + JSON.stringify({
+    milk: lists[0].length, juice: lists[1].length, yog: lists[2].length,
+    cheese: lists[3].length, ham: lists[4].length, meal: lists[5].length,
+    tickets: tickets.length, doors: doorGlass.length
+  }));
 })();
