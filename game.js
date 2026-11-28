@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.9 · live receipts, any till, close & restock, store detail · 28 Nov 2026';
+const VERSION = 'v7.9.1 · ranks, chat, trolley race, locker, achievements · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -11193,3 +11193,761 @@ Object.assign(window.__game, {
   gameSave, gameLoad, gameResetAll, RADIO, setMusic, WASH, RESTOCK, startNightRestock, emptyCarPark, openLabelPicker, printShelfLabel,
   maybeAgeCheck, inspectBtnCluster
 });
+
+/* =====================================================================
+   v7.9.1 — promotion ladder, till chat, trolley race, locker, achievements,
+   button-zoom framing fix, aisles 30–49 both sides stocked (incl. low mode)
+   ===================================================================== */
+for (const id of ['#verLabel', '#verLabel2']) { const el = $(id); if (el) el.textContent = VERSION; }
+
+/* ---------- CSS: rank, chat, toasts, locker ---------- */
+(function inject791css() {
+  if ($('#css791')) return;
+  const s = document.createElement('style'); s.id = 'css791';
+  s.textContent = `
+  #rankChip{border-bottom-color:#ffd400;cursor:pointer}
+  #rankChip b{font-size:12px}
+  #achToast{position:fixed;top:72px;left:50%;transform:translateX(-50%) translateY(-20px);background:rgba(11,31,92,.94);color:#fff;border-radius:14px;padding:10px 16px;z-index:90;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:0 6px 20px rgba(0,0,0,.35);border-bottom:3px solid #ffd400;font-weight:700;text-align:center;max-width:86vw}
+  #achToast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  #achToast small{display:block;font-weight:500;opacity:.85;margin-top:2px}
+  #chatBubble{position:fixed;left:10px;right:10px;bottom:96px;z-index:40;background:#fff;color:#111;border-radius:16px;padding:10px 12px 8px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;border:2px solid #00005f}
+  #chatBubble.on{display:block}
+  #chatBubble .who{font-weight:800;color:#00005f;font-size:12px;margin-bottom:4px}
+  #chatBubble .q{font-size:15px;margin:0 0 8px}
+  #chatBubble .opts{display:flex;flex-direction:column;gap:6px}
+  #chatBubble .opts button{text-align:left;background:#f4f6fb;border:0;border-radius:10px;padding:8px 10px;font:inherit;font-weight:700;color:#0b1f5c}
+  #chatHappy{position:absolute;top:8px;right:12px;font-size:18px}
+  #raceHud{position:fixed;top:118px;left:50%;transform:translateX(-50%);z-index:45;background:rgba(11,31,92,.9);color:#fff;border-radius:12px;padding:6px 14px;font-weight:800;display:none;border-bottom:3px solid #f39200;white-space:nowrap}
+  #raceHud.on{display:block}
+  .achList{text-align:left;max-height:50vh;overflow:auto}
+  .achList .row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eee}
+  .achList .row.off{opacity:.45}
+  .achList .ic{font-size:22px;width:28px;text-align:center}
+  `;
+  document.head.appendChild(s);
+})();
+
+/* ---------- promotion ladder ---------- */
+const RANKS = [
+  { id: 0, name: 'Colleague', xp: 0, unlock: 'Starter role – you’re on the checkouts.' },
+  { id: 1, name: 'Senior Colleague', xp: 60, unlock: 'Bonus 🪙 on every sale.' },
+  { id: 2, name: 'Store Supervisor', xp: 180, unlock: 'Age-check bonus and a navy lanyard option.' },
+  { id: 3, name: 'Assistant Manager', xp: 400, unlock: 'Green and red fleeces unlocked in your locker.' },
+  { id: 4, name: 'Store Manager', xp: 750, unlock: 'All uniforms, gold badge trim and a trophy.' }
+];
+X.xp = X.xp || 0; X.rank = X.rank || 0;
+function rankOf(xp) { let r = 0; for (const k of RANKS) if (xp >= k.xp) r = k.id; return r; }
+function rankName(i) { return (RANKS[i] || RANKS[0]).name; }
+function ensureRankChip() {
+  if ($('#rankChip')) return $('#rankChip');
+  const el = document.createElement('div');
+  el.id = 'rankChip'; el.className = 'chip'; el.title = 'Your rank and XP';
+  el.innerHTML = '🏅 <b id="sRank">Colleague</b><small id="sXp">0 XP</small>';
+  const chips = document.querySelector('#hud .chips');
+  if (chips) chips.appendChild(el);
+  el.onclick = () => showRankCard();
+  return el;
+}
+function refreshRankHUD() {
+  ensureRankChip();
+  const r = RANKS[X.rank] || RANKS[0], next = RANKS[X.rank + 1];
+  const sr = $('#sRank'), sx = $('#sXp');
+  if (sr) sr.textContent = r.name;
+  if (sx) sx.textContent = next ? (X.xp + ' / ' + next.xp + ' XP') : (X.xp + ' XP');
+  const sm = document.querySelector('#idCard .icBody small');
+  if (sm) sm.textContent = r.name;
+}
+function showRankCard() {
+  const r = RANKS[X.rank] || RANKS[0], next = RANKS[X.rank + 1];
+  const body = RANKS.map(k => `<div class="row ${k.id === X.rank ? '' : (k.id < X.rank ? '' : 'off')}"><span class="ic">${k.id === X.rank ? '🏅' : (k.id < X.rank ? '✅' : '🔒')}</span><div><b>${k.name}</b> · ${k.xp} XP<br><small>${k.unlock}</small></div></div>`).join('');
+  showInfo('🏅 ' + r.name, `<p>You have <b>${X.xp} XP</b>${next ? ' · next: ' + next.name + ' at ' + next.xp + ' XP' : ' · top of the ladder!'}</p><div class="achList">${body}</div>`);
+}
+function addXP(n, why) {
+  if (!n) return;
+  X.xp = Math.max(0, (X.xp || 0) + n);
+  const was = X.rank || 0, now = rankOf(X.xp);
+  if (now > was) {
+    X.rank = now;
+    const r = RANKS[now];
+    say('🏅 Promoted to ' + r.name + '! ' + r.unlock, 3600);
+    tone(880, 0.1, 'sine', 0.08); tone(1174, 0.12, 'sine', 0.08, 0.12); tone(1568, 0.2, 'sine', 0.1, 0.24);
+    applyUniform();
+    if (now >= 1) unlockAch('senior');
+    if (now >= 4) unlockAch('manager');
+  }
+  refreshRankHUD();
+}
+const _finishScan791 = finishScan;
+finishScan = function (it, name, price) {
+  const r = _finishScan791(it, name, price);
+  try { addXP(1); unlockAch('firstscan'); if ((lifetime.scanned || S.stats.scanned) >= 40) unlockAch('scan40'); if ((lifetime.scanned || 0) >= 100) unlockAch('scan100'); } catch (e) {}
+  return r;
+};
+const _completeSale791 = completeSale;
+completeSale = function (c) {
+  const r = _completeSale791(c);
+  try {
+    addXP(8);
+    if ((X.rank || 0) >= 1) addCoins(1);
+    unlockAch('firstsale');
+    const n = lifetime.served || S.stats.served || 0;
+    if (n >= 10) unlockAch('serve10');
+    if (n >= 50) unlockAch('serve50');
+    if (c && (c.happy || 0) >= 8) unlockAch('happycust');
+  } catch (e) {}
+  return r;
+};
+const _task791 = task;
+task = function (id, n) {
+  const r = _task791(id, n);
+  try { addXP(3); if (id === 'bag') unlockAch('baglife'); if (id === 'restock') unlockAch('restock5'); if (id === 'label') unlockAch('label'); if (id === 'close') unlockAch('closed'); } catch (e) {}
+  return r;
+};
+
+/* ---------- achievements ---------- */
+const ACHDEFS = [
+  { id: 'firstscan', name: 'First beep', desc: 'Scan your first item', icon: '🔔' },
+  { id: 'firstsale', name: 'First customer', desc: 'Serve someone at the till', icon: '🙂' },
+  { id: 'serve10', name: 'Queue buster', desc: 'Serve 10 customers', icon: '⚡' },
+  { id: 'serve50', name: 'Checkout legend', desc: 'Serve 50 customers', icon: '🏆' },
+  { id: 'scan40', name: 'Beep beep', desc: 'Scan 40 items', icon: '🛒' },
+  { id: 'scan100', name: 'Scan sprint', desc: 'Scan 100 items', icon: '🚀' },
+  { id: 'baglife', name: 'Bag for Life', desc: 'Sell a Bag for Life', icon: '🛍' },
+  { id: 'restock5', name: 'Night owl', desc: 'Restock shelf gaps', icon: '🧱' },
+  { id: 'label', name: 'Price perfect', desc: 'Print a shelf-edge label', icon: '🏷' },
+  { id: 'ageok', name: 'Challenge 25', desc: 'Get an age check right', icon: '🔞' },
+  { id: 'anytill', name: 'Any till will do', desc: 'Sit at a till that isn’t Till 3', icon: '🪑' },
+  { id: 'closed', name: 'Goodnight shop', desc: 'Close the store for the night', icon: '🌙' },
+  { id: 'chat', name: 'Friendly face', desc: 'Chat with a customer at the till', icon: '💬' },
+  { id: 'happycust', name: 'Made their day', desc: 'Finish a sale with a very happy customer', icon: '😄' },
+  { id: 'race', name: 'Trolley ace', desc: 'Finish a lap of the trolley race', icon: '🏎️' },
+  { id: 'photo', name: 'Say cheese', desc: 'Open photo mode', icon: '📷' },
+  { id: 'locker', name: 'Kit check', desc: 'Open your uniform locker', icon: '👕' },
+  { id: 'senior', name: 'Moving up', desc: 'Reach Senior Colleague', icon: '🏅' },
+  { id: 'manager', name: 'The boss', desc: 'Reach Store Manager', icon: '⭐' },
+  { id: 'hands', name: 'Fresh hands', desc: 'Wash your hands in the staff room', icon: '🧼' }
+];
+X.ach = X.ach || {};
+function unlockAch(id) {
+  if (!id || X.ach[id]) return;
+  const d = ACHDEFS.find(a => a.id === id); if (!d) return;
+  X.ach[id] = { t: Date.now() };
+  showAchToast(d);
+  placeTrophies();
+  try { gameSave(true); } catch (e) {}
+}
+function showAchToast(d) {
+  let el = $('#achToast');
+  if (!el) { el = document.createElement('div'); el.id = 'achToast'; document.body.appendChild(el); }
+  el.innerHTML = d.icon + ' Achievement unlocked: ' + d.name + '<small>' + d.desc + '</small>';
+  el.classList.add('on');
+  clearTimeout(showAchToast.t); showAchToast.t = setTimeout(() => el.classList.remove('on'), 3200);
+  tone(1200, 0.08, 'sine', 0.07); tone(1600, 0.12, 'sine', 0.07, 0.1);
+}
+function renderAchList() {
+  const n = ACHDEFS.filter(a => X.ach[a.id]).length;
+  return `<p><b>${n} / ${ACHDEFS.length}</b> trophies</p><div class="achList">` + ACHDEFS.map(a => {
+    const on = !!X.ach[a.id];
+    return `<div class="row ${on ? '' : 'off'}"><span class="ic">${on ? a.icon : '▫️'}</span><div><b>${a.name}</b><br><small>${a.desc}</small></div></div>`;
+  }).join('') + '</div>';
+}
+function openAchMenu() {
+  if (typeof showInfo === 'function') showInfo('🏆 Achievements', renderAchList());
+  else say('🏆 ' + ACHDEFS.filter(a => X.ach[a.id]).length + ' / ' + ACHDEFS.length + ' trophies');
+}
+/* trophy shelf in the (shop-floor) staff room */
+const TROPHY = { slots: [], g: null };
+(function buildTrophyShelf() {
+  const g = new THREE.Group(); TROPHY.g = g;
+  box(1.8, 0.06, 0.28, M(0x6d4c41), 0, 1.15, 0, g);
+  box(1.8, 0.06, 0.28, M(0x6d4c41), 0, 1.55, 0, g);
+  box(0.08, 1.2, 0.28, M(0x5d4037), -0.88, 1.15, 0, g);
+  box(0.08, 1.2, 0.28, M(0x5d4037), 0.88, 1.15, 0, g);
+  const sign = textPanel(1.2, 0.18, 'TROPHY SHELF', { bg: '#00005f', fg: '#ffd400', px: 0.65 }, 256);
+  sign.position.set(0, 1.85, 0.02); g.add(sign);
+  g.position.set(6.4, 0, -34.6); g.rotation.y = Math.PI; scene.add(g);
+  addI({ pos: V(6.4, 1.3, -34.1), r: 1.5, prio: 1.2, label: () => '🏆 Trophy shelf – ' + ACHDEFS.filter(a => X.ach[a.id]).length + '/' + ACHDEFS.length, use: () => openAchMenu() });
+  ACHDEFS.forEach((a, i) => {
+    const row = i < 10 ? 1.22 : 1.62, col = (i % 10) - 4.5;
+    const cup = new THREE.Group();
+    const c = box(0.07, 0.08, 0.07, M(0xffd400), 0, 0.08, 0, cup);
+    const stem = cyl(0.015, 0.02, 0.06, M(0xffd400), 8, cup); stem.position.y = 0.03;
+    cup.position.set(col * 0.16, row, 0.02); cup.visible = false; g.add(cup);
+    TROPHY.slots.push({ id: a.id, mesh: cup });
+  });
+  placeTrophies();
+})();
+function placeTrophies() {
+  for (const s of TROPHY.slots) s.mesh.visible = !!(X.ach && X.ach[s.id]);
+}
+
+/* hooks for a few more achievements */
+const _sitTill791 = typeof sitTill === 'function' ? sitTill : null;
+if (_sitTill791) {
+  sitTill = function (rec) {
+    const r = _sitTill791(rec);
+    if (rec && rec.n && rec.n !== TILL_NO) unlockAch('anytill');
+    return r;
+  };
+}
+const _setPhoto791 = typeof setPhotoMode === 'function' ? setPhotoMode : null;
+if (_setPhoto791) {
+  setPhotoMode = function (on) { const r = _setPhoto791(on); if (on) unlockAch('photo'); return r; };
+}
+const _resolveAge791 = typeof resolveAge === 'function' ? resolveAge : null;
+if (_resolveAge791) {
+  resolveAge = function (ok) {
+    const c = typeof AGEC !== 'undefined' ? AGEC : null;
+    const legal = c && c.idAge >= 18;
+    const r = _resolveAge791(ok);
+    if ((ok && legal) || (!ok && c && !legal)) unlockAch('ageok');
+    return r;
+  };
+}
+
+/* ---------- till chat (kid-friendly bubbles) ---------- */
+const CHATS = [
+  { q: 'Have you got any batteries today?', opts: [
+    { t: 'Yes – aisle 4, halfway down!', h: 2 },
+    { t: 'I’ll ask a colleague to show you.', h: 1 },
+    { t: 'Sorry, I’m not sure!', h: 0 }
+  ] },
+  { q: 'The mince pies smell amazing. Are they still warm?', opts: [
+    { t: 'Fresh from the bakery this morning!', h: 2 },
+    { t: 'There are plenty left in the middle aisle.', h: 1 }
+  ] },
+  { q: 'You’re really quick! Do you practise at home?', opts: [
+    { t: 'Ha, only at work – thank you!', h: 2 },
+    { t: 'Just doing my best today.', h: 1 }
+  ] },
+  { q: 'Where do the trolleys go when we’re done?', opts: [
+    { t: 'The trolley shelter by the entrance – thanks!', h: 2 },
+    { t: 'Just leave it in a bay and we’ll collect it.', h: 1 }
+  ] },
+  { q: 'Can I have a Bag for Life please?', opts: [
+    { t: 'Of course – 65p, I’ll add one now.', h: 2, bag: true },
+    { t: 'We have them right here if you’d like one.', h: 1 }
+  ] },
+  { q: 'Is it going to rain later? I left my coat in the car.', opts: [
+    { t: 'Looks all right for now – you’ll be fine!', h: 1 },
+    { t: 'Fingers crossed it stays dry for you.', h: 1 }
+  ] },
+  { q: 'My little one loves the toys. Are they in the middle aisle?', opts: [
+    { t: 'Specialbuys is the middle aisle – have a look!', h: 2 },
+    { t: 'Toys are that way – I’ll point it out.', h: 1 }
+  ] }
+];
+const CHAT = { on: false, t: 8, happy: 5 };
+function ensureChatUI() {
+  if ($('#chatBubble')) return;
+  const d = document.createElement('div'); d.id = 'chatBubble';
+  d.innerHTML = '<div class="who">Customer</div><div id="chatHappy">🙂</div><p class="q" id="chatQ"></p><div class="opts" id="chatOpts"></div>';
+  document.body.appendChild(d);
+}
+function chatFace(h) { return h >= 8 ? '😄' : h >= 5 ? '🙂' : h >= 3 ? '😐' : '😟'; }
+function hideChat() { const el = $('#chatBubble'); if (el) el.classList.remove('on'); CHAT.on = false; }
+function openTillChat(force) {
+  const c = current();
+  if (!c || c.phase === 'leaving' || S.mode === 'walk' || S.modal) { hideChat(); return; }
+  if (c.chatted && !force) return;
+  ensureChatUI();
+  c.happy = c.happy == null ? 5 : c.happy;
+  const topic = pick(CHATS);
+  CHAT.cur = topic; CHAT.cust = c; CHAT.on = true; c.chatted = true;
+  $('#chatQ').textContent = '“' + topic.q + '”';
+  $('#chatHappy').textContent = chatFace(c.happy);
+  const box = $('#chatOpts'); box.innerHTML = '';
+  topic.opts.forEach((o, i) => {
+    const b = document.createElement('button'); b.textContent = o.t;
+    b.onclick = ev => { ev.preventDefault(); replyChat(o); };
+    box.appendChild(b);
+  });
+  $('#chatBubble').classList.add('on');
+}
+function replyChat(o) {
+  const c = CHAT.cust || current();
+  hideChat();
+  if (!c) return;
+  c.happy = Math.max(0, Math.min(10, (c.happy || 5) + (o.h || 0)));
+  CHAT.happy = c.happy;
+  if (o.bag && typeof addManualLine === 'function') addManualLine('Bag for Life', 65);
+  say('You: “' + o.t + '”  ' + chatFace(c.happy), 2600);
+  tone(o.h >= 2 ? 880 : 520, 0.08, 'sine', 0.05);
+  unlockAch('chat');
+  addXP(1);
+}
+/* wash-hands achievement (existing sink use is already there; wrap say? hook after) – also kick chat while scanning */
+
+/* ---------- trolley racing ---------- */
+const RACE = { on: false, t: 0, i: 0, best: X.bestLap || 0, gates: [], ai: [], hud: null, trolley: null };
+(function buildRaceCourse() {
+  const path = [
+    [8, 18], [16, 22], [22, 28], [20, 38], [10, 44], [-2, 42], [-8, 32], [-4, 22], [8, 18]
+  ];
+  RACE.path = path;
+  const g = new THREE.Group();
+  /* start banner */
+  box(0.08, 2.4, 0.08, M(0x333), -0.2, 1.2, 17.4, g);
+  box(0.08, 2.4, 0.08, M(0x333), 4.2, 1.2, 17.4, g);
+  const ban = textPanel(4.2, 0.45, 'TROLLEY RACE', { bg: '#f39200', fg: '#00005f', sub: 'Best lap on the board', subFg: '#fff', px: 0.55 }, 512);
+  ban.position.set(2.0, 2.35, 17.4); ban.rotation.y = Math.PI; if (ban.material) ban.material.side = THREE.DoubleSide; g.add(ban);
+  const line = box(4.2, 0.02, 0.3, M(0xffffff), 2.0, 0.03, 17.6, g);
+  /* cones along the path */
+  path.forEach((p, i) => {
+    if (i === path.length - 1) return;
+    const nx = path[i + 1][0] - p[0], nz = path[i + 1][1] - p[1], len = Math.hypot(nx, nz) || 1;
+    const px = -nz / len * 1.1, pz = nx / len * 1.1;
+    for (const s of [-1, 1]) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 8), new THREE.MeshLambertMaterial({ color: s > 0 ? 0xf39200 : 0xffffff }));
+      cone.position.set(p[0] + px * s, 0.25, p[1] + pz * s); g.add(cone);
+    }
+    RACE.gates.push({ x: p[0], z: p[1], i });
+  });
+  scene.add(g);
+  addI({ pos: V(2, 1, 17.2), r: 2.2, prio: 2, label: () => RACE.on ? '🏎️ Racing! Next gate ' + (RACE.i + 1) : '🏎️ Trolley race – start a lap', use: () => startRace() });
+  /* AI racers */
+  for (let k = 0; k < 2; k++) {
+    const p = buildPerson();
+    const t = (typeof buildTrolley === 'function') ? buildTrolley() : box(0.4, 0.4, 0.6, M(0xc0c0c0), 0, 0.3, 0.5, p);
+    if (t && t !== p) { t.position.set(0, 0, 0.7); p.add(t); }
+    const start = path[k + 1];
+    p.position.set(start[0] + (k ? 0.6 : -0.6), 0, start[1]);
+    scene.add(p);
+    RACE.ai.push({ m: p, i: k + 1, sp: 1.4 + k * 0.25, t: 0 });
+  }
+})();
+function ensureRaceHud() {
+  if ($('#raceHud')) return;
+  const d = document.createElement('div'); d.id = 'raceHud'; document.body.appendChild(d);
+}
+function startRace() {
+  if (S.mode !== 'walk' && typeof setMode === 'function') setMode('walk');
+  S.mode = 'walk';
+  RACE.on = true; RACE.t = 0; RACE.i = 0;
+  player.pos.x = 2; player.pos.z = 16.4; player.yaw = 0;
+  if (typeof teleport === 'function') teleport(2, 16.4, 0, -0.05);
+  else if (window.__game && __game.teleport) __game.teleport(2, 16.4, 0, -0.05);
+  ensureRaceHud(); $('#raceHud').classList.add('on');
+  say('🏎️ Go! Push your trolley through the cones – beat your best lap' + (RACE.best ? ' (' + RACE.best.toFixed(2) + 's)' : '') + '!', 2800);
+  tone(660, 0.1, 'square', 0.06); tone(880, 0.12, 'square', 0.06, 0.15);
+}
+function endRace(ok) {
+  RACE.on = false;
+  const el = $('#raceHud'); if (el) el.classList.remove('on');
+  if (!ok) return say('🏎️ Race cancelled', 1600);
+  const t = RACE.t;
+  const best = !RACE.best || t < RACE.best;
+  if (best) { RACE.best = t; X.bestLap = t; }
+  say(best ? ('🏎️ New best lap: ' + t.toFixed(2) + 's! 🏆') : ('🏎️ Lap: ' + t.toFixed(2) + 's · best ' + RACE.best.toFixed(2) + 's'), 3200);
+  unlockAch('race'); addXP(6); if (best) addCoins(3);
+  tone(880, 0.1, 'sine', 0.07); tone(1320, 0.18, 'sine', 0.08, 0.12);
+  try { gameSave(true); } catch (e) {}
+}
+function updateRace(dt) {
+  /* AI always cruise the loop */
+  for (const a of RACE.ai) {
+    const p0 = RACE.path[a.i % RACE.path.length], p1 = RACE.path[(a.i + 1) % RACE.path.length];
+    const dx = p1[0] - a.m.position.x, dz = p1[1] - a.m.position.z, d = Math.hypot(dx, dz);
+    const sp = a.sp * dt;
+    if (d <= sp) { a.m.position.x = p1[0]; a.m.position.z = p1[1]; a.i++; }
+    else { a.m.position.x += dx / d * sp; a.m.position.z += dz / d * sp; a.m.rotation.y = Math.atan2(dx, dz); }
+    if (typeof animLimbs === 'function') animLimbs(a.m, true);
+  }
+  if (!RACE.on) return;
+  RACE.t += dt;
+  const el = $('#raceHud');
+  if (el) el.textContent = '🏎️ ' + RACE.t.toFixed(2) + 's  ·  gate ' + (RACE.i + 1) + '/' + (RACE.gates.length) + (RACE.best ? '  ·  best ' + RACE.best.toFixed(2) + 's' : '');
+  const g = RACE.gates[RACE.i];
+  if (g && Math.hypot(player.pos.x - g.x, player.pos.z - g.z) < 2.2) {
+    RACE.i++;
+    tone(900 + RACE.i * 40, 0.05, 'square', 0.04);
+    if (RACE.i >= RACE.gates.length) endRace(true);
+  }
+}
+
+/* ---------- uniform locker ---------- */
+X.equip = X.equip || {};
+X.equip.badge = X.equip.badge || 'DOMINIK';
+X.equip.lanyard = X.equip.lanyard || 'navy';
+X.equip.hatKind = X.equip.hatKind || (X.equip.hat !== false && X.owned && X.owned.hat ? 'santa' : 'none');
+const FLEECES = [
+  { id: 'u_blue', name: 'Blue fleece', col: 0x1f3f9a, rank: 0 },
+  { id: 'u_navy', name: 'Navy fleece', col: 0x00005f, rank: 0 },
+  { id: 'u_green', name: 'Green fleece', col: 0x1b7a3a, rank: 3 },
+  { id: 'u_red', name: 'Red fleece', col: 0xb71c1c, rank: 3 },
+  { id: 'u_purple', name: 'Purple fleece', col: 0x6a1b9a, rank: 4 },
+  { id: 'u_black', name: 'Black fleece', col: 0x222222, rank: 4 }
+];
+const LANY = { navy: 0x00005f, orange: 0xf39200, yellow: 0xffd400, red: 0xc8102e, black: 0x111111 };
+function ensureFleeceMat() {
+  if (world.playerFleece) return world.playerFleece;
+  const mat = new THREE.MeshLambertMaterial({ color: 0x1f3f9a });
+  world.playerFleece = mat;
+  if (cashierMesh && cashierMesh.userData.body) {
+    cashierMesh.userData.body.traverse(o => {
+      if (!o.isMesh || !o.material || !o.material.color) return;
+      const h = o.material.color.getHex();
+      if (h === 0x1f3f9a || h === 0x00005f) o.material = mat;
+    });
+  }
+  return mat;
+}
+function ensureHats() {
+  if (!world.beanie && cashierMesh && cashierMesh.userData.body) {
+    const h = new THREE.Group();
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0x00005f));
+    cap.position.y = 0.02; h.add(cap);
+    const brim = cyl(0.14, 0.14, 0.03, M(0x00005f), 12, h); brim.position.y = 0.01;
+    h.position.set(0, 1.36, -0.02); cashierMesh.userData.body.add(h); world.beanie = h; h.visible = false;
+  }
+}
+function ensureBadge() {
+  if (world.playerBadge || !cashierMesh || !cashierMesh.userData.body) return;
+  const t = canvasTex(128, 64, () => {});
+  world.badgeTex = t;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.045), new THREE.MeshBasicMaterial({ map: t }));
+  m.position.set(0.12, 0.95, 0.12); cashierMesh.userData.body.add(m);
+  world.playerBadge = m;
+}
+function paintBadge() {
+  ensureBadge();
+  if (!world.badgeTex) return;
+  const cv = world.badgeTex.userData.canvas, g = world.badgeTex.userData.g, W = cv.width, H = cv.height;
+  const gold = (X.rank || 0) >= 4;
+  g.fillStyle = gold ? '#ffd400' : '#ffffff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#00005f'; g.fillRect(4, 4, W - 8, H - 8);
+  g.fillStyle = gold ? '#ffd400' : '#fff';
+  g.font = 'bold 18px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText((X.equip.badge || 'DOMINIK').slice(0, 12), W / 2, H * 0.4);
+  g.font = '11px Arial'; g.fillText(rankName(X.rank || 0), W / 2, H * 0.72);
+  world.badgeTex.needsUpdate = true;
+  const b = document.querySelector('#idCard .icBody b'); if (b) b.textContent = X.equip.badge || 'DOMINIK';
+  const sm = document.querySelector('#idCard .icBody small'); if (sm) sm.textContent = rankName(X.rank || 0);
+}
+function colorLanyard() {
+  const hex = LANY[X.equip.lanyard] || LANY.navy;
+  function paint(root) {
+    if (!root) return;
+    root.traverse(o => {
+      if (!o.isMesh || !o.material || !o.material.color) return;
+      const h = o.material.color.getHex();
+      if (h === 0x0b1f5c || h === 0x00005f || h === 0x1f4fbf || h === 0xf39200 || h === 0xffd400 || h === 0xc8102e || h === 0x111111) {
+        /* strap-like thin pieces only */
+        if (o.geometry && o.geometry.parameters && (o.geometry.parameters.width < 0.03 || o.geometry.parameters.depth < 0.01 || o.geometry.parameters.height < 0.15)) {
+          o.material = o.material.color ? o.material : o.material;
+        }
+      }
+    });
+  }
+  /* dedicated strap refs if we tagged them; else tint obvious navy straps */
+  if (world.lanyard) world.lanyard.traverse(o => {
+    if (o.isMesh && o.material && o.material.color) {
+      const p = o.geometry && o.geometry.parameters;
+      if (p && p.width && p.width <= 0.012) { if (!o.userData._lan) { o.material = o.material.clone(); o.userData._lan = 1; } o.material.color.setHex(hex); }
+    }
+  });
+  if (KB && KB.lanyard) KB.lanyard.traverse(o => {
+    if (o.isMesh && o.material && o.material.color) {
+      const p = o.geometry && o.geometry.parameters;
+      if (p && (p.width <= 0.02 && p.height >= 0.1)) { if (!o.userData._lan) { o.material = o.material.clone(); o.userData._lan = 1; } o.material.color.setHex(hex); }
+    }
+  });
+}
+function applyUniform() {
+  const fleeces = FLEECES;
+  const id = X.equip.uniform || 'u_blue';
+  const f = fleeces.find(u => u.id === id) || fleeces[0];
+  ensureFleeceMat().color.setHex(f.col);
+  ensureHats();
+  const kind = X.equip.hatKind || 'none';
+  if (world.santa) world.santa.visible = kind === 'santa';
+  if (world.beanie) world.beanie.visible = kind === 'beanie';
+  paintBadge();
+  colorLanyard();
+  if (typeof applyUpgrades === 'function') {
+    /* don't fight santa visibility after this */
+  }
+}
+function fleeceUnlocked(f) {
+  if ((X.rank || 0) >= (f.rank || 0)) return true;
+  if (X.owned && X.owned[f.id]) return true;
+  return f.rank === 0;
+}
+function openLockerUI() {
+  unlockAch('locker');
+  const fleeces = FLEECES.map(f => {
+    const ok = fleeceUnlocked(f);
+    const on = (X.equip.uniform || 'u_blue') === f.id;
+    return `<button data-fl="${f.id}" ${ok ? '' : 'disabled'} style="margin:3px;${on ? 'outline:3px solid #ffd400' : ''}">${ok ? f.name : '🔒 ' + f.name}</button>`;
+  }).join('');
+  const hats = [['none', 'No hat'], ['santa', 'Santa hat'], ['beanie', 'Beanie']].map(([id, n]) =>
+    `<button data-hat="${id}" style="margin:3px;${(X.equip.hatKind || 'none') === id ? 'outline:3px solid #ffd400' : ''}">${n}</button>`).join('');
+  const lans = Object.keys(LANY).map(id =>
+    `<button data-lan="${id}" style="margin:3px;background:#eee;${X.equip.lanyard === id ? 'outline:3px solid #ffd400' : ''}">${id}</button>`).join('');
+  const html = `<p>Change your kit – it shows on the cashier, your badge and your lanyard.</p>
+    <p><b>Fleece</b></p><div>${fleeces}</div>
+    <p><b>Hat</b></p><div>${hats}</div>
+    <p><b>Badge name</b></p><input id="lockBadge" value="${(X.equip.badge || 'DOMINIK').replace(/"/g, '')}" maxlength="12" style="width:90%;padding:8px;border-radius:8px;border:1px solid #ccc">
+    <p><b>Lanyard</b></p><div>${lans}</div>
+    <button id="lockSave" class="big">Save kit ✔</button>`;
+  if (typeof showInfo === 'function') showInfo('👕 Your locker', html);
+  else say('👕 Opened your locker');
+  setTimeout(() => {
+    const root = $('#info') || document;
+    root.addEventListener('click', lockClick, { once: false });
+    const sv = $('#lockSave'); if (sv) sv.onclick = saveLocker;
+  }, 50);
+}
+function lockClick(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.fl) {
+    const f = FLEECES.find(u => u.id === b.dataset.fl); if (!f || !fleeceUnlocked(f)) return;
+    X.equip.uniform = f.id; X.owned = X.owned || {}; X.owned[f.id] = 1;
+  }
+  if (b.dataset.hat) {
+    X.equip.hatKind = b.dataset.hat;
+    if (b.dataset.hat === 'santa') { X.owned.hat = 1; X.equip.hat = true; }
+    if (b.dataset.hat === 'none') X.equip.hat = false;
+  }
+  if (b.dataset.lan) X.equip.lanyard = b.dataset.lan;
+  applyUniform();
+}
+function saveLocker() {
+  const inp = $('#lockBadge');
+  if (inp) X.equip.badge = (inp.value || 'DOMINIK').slice(0, 12).toUpperCase() || 'DOMINIK';
+  applyUniform();
+  closeModal(); say('👕 Kit saved – fleece, hat, badge and lanyard updated', 2600);
+  try { gameSave(true); } catch (e) {}
+  if (typeof renderShop === 'function') renderShop();
+}
+addI({ pos: V(13.1, 1.2, -33.27), r: 1.15, prio: 2.4, label: () => '👕 Your locker – change fleece, hat, badge and lanyard', use: () => openLockerUI() });
+applyUniform();
+const _applyUp791 = applyUpgrades;
+applyUpgrades = function () { _applyUp791(); applyUniform(); };
+
+/* wash hands hook via wrapping the existing use is hard; watch say? skip, hook if we can find it later.
+   We'll unlock 'hands' when player uses the sink by wrapping addI is too late. Optional: proximity in update. */
+
+/* ---------- button cluster zoom: full desk, 90% width, face-on ---------- */
+function tillDeskCluster(m) {
+  const wp = new THREE.Vector3(); m.updateMatrixWorld(true); m.getWorldPosition(wp);
+  const caps = [];
+  const seen = new Set();
+  function add(o) {
+    if (!o || seen.has(o)) return; seen.add(o); caps.push(o);
+  }
+  const pool = (TILLBTNS && TILLBTNS.hits) || [];
+  for (const b of pool) {
+    const p = new THREE.Vector3(); b.updateMatrixWorld(true); b.getWorldPosition(p);
+    if (Math.abs(p.y - wp.y) < 0.2 && p.distanceTo(wp) < 1.05) {
+      add(b);
+      if (b.parent) {
+        b.parent.children.forEach(ch => {
+          if (ch === b || !ch.isMesh) return;
+          const q = new THREE.Vector3(); ch.getWorldPosition(q);
+          if (q.distanceTo(p) < 0.08) add(ch);
+        });
+      }
+    }
+  }
+  return caps.length ? caps : [m];
+}
+const _fi791 = frameInspect;
+frameInspect = function (roots, normal, upHint, fill) {
+  const f = _fi791(roots, normal, upHint);
+  if (!f) return f;
+  const want = (fill != null) ? fill : 0.92;
+  if (Math.abs(want - 0.92) < 0.001) return f;
+  const dir = f.pos.clone().sub(f.look);
+  const len = dir.length();
+  if (len < 1e-4) return f;
+  const newLen = len * 0.92 / want;
+  f.pos.copy(f.look).addScaledVector(dir.normalize(), newLen);
+  f.dist = newLen;
+  return f;
+};
+inspectBtnCluster = function (objs, cid, normal, up) {
+  const seed = Array.isArray(objs) ? objs[0] : objs;
+  const list = (seed && tillDeskCluster(seed)) || (Array.isArray(objs) ? objs.filter(Boolean) : [objs]);
+  const n = normal || new THREE.Vector3(0, 1, 0);
+  const u = up || new THREE.Vector3(0, 0, -1);
+  const f = frameInspect(list, n, u, 0.90);
+  if (!f) return;
+  CAMZ.cluster = cid || 'till-desk';
+  inspect3D('btns', f.pos, f.look, f.fov, f.up || u);
+  say('🎛️ All till buttons – tap one, or Back to zoom out', 1800);
+  CAMZ.last = f;
+};
+const _hitTill791 = hitTillBtns;
+hitTillBtns = function (ray) {
+  if (!TILLBTNS.hits.length) return false;
+  const hits = ray.intersectObjects(TILLBTNS.hits, false);
+  if (!hits.length) return false;
+  const m = hits[0].object;
+  const cid = 'till-desk';
+  if (!CAMZ.on || CAMZ.leaving || CAMZ.cluster !== cid) {
+    inspectBtnCluster(m, cid, new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1));
+    return true;
+  }
+  pressMesh(m);
+  if (typeof m.userData.act === 'function') m.userData.act();
+  return true;
+};
+
+/* ---------- aisles 30–49: both sides stocked, including low mode ---------- */
+(function stockMegaAislesBothSides() {
+  const dummy = new THREE.Object3D();
+  const pal = [0xe3203a, 0xf39200, 0xffd400, 0x2ab4ea, 0x18b85a, 0xffffff, 0x00005f, 0x7b3fa0, 0xc45c26, 0x1565c0];
+  const lv = LOW ? [0.18, 0.86, 1.56] : [0.16, 0.52, 0.88, 1.24, 1.60];
+  const Z0 = -34, Z1 = -16, zStep = LOW ? 1.15 : 0.85;
+  let zs = []; for (let z = Z0 + 0.55; z < Z1 - 0.35; z += zStep) zs.push(z);
+  const need = 10 * 2 * lv.length * zs.length;
+  const trays = new THREE.InstancedMesh(new THREE.BoxGeometry(0.52, 0.07, 0.26), new THREE.MeshLambertMaterial({ color: 0xc45c26 }), need);
+  const prod = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.13, 0.11), new THREE.MeshLambertMaterial({ color: 0xffffff }), need * 2);
+  let ti = 0, pi = 0;
+  for (let a = 0; a < 10; a++) {
+    const x = -98 + a * 3.5;
+    for (const side of [-1, 1]) for (const y of lv) for (const z of zs) {
+      dummy.position.set(x + side * 0.42, y + 0.04, z); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+      trays.setMatrixAt(ti++, dummy.matrix);
+      dummy.position.set(x + side * 0.42, y + 0.15, z); dummy.updateMatrix();
+      prod.setMatrixAt(pi, dummy.matrix);
+      tmpC.setHex(pal[(a * 3 + side + (z * 2 | 0) + (y * 4 | 0) + 20) % pal.length]);
+      prod.setColorAt(pi, tmpC); pi++;
+      /* a second pack slightly offset so the shelf looks full */
+      dummy.position.set(x + side * 0.42, y + 0.15, z + 0.14); dummy.updateMatrix();
+      if (pi < prod.count) { prod.setMatrixAt(pi, dummy.matrix); prod.setColorAt(pi, tmpC.setHex(pal[(a + pi) % pal.length])); pi++; }
+    }
+  }
+  trays.count = ti; scene.add(trays);
+  prod.count = pi; if (prod.instanceColor) prod.instanceColor.needsUpdate = true; scene.add(prod);
+})();
+
+/* ---------- save extensions + menu + how the HUD/chat/race tick ---------- */
+const _gameState791 = typeof gameState === 'function' ? gameState : null;
+gameState = function () {
+  const st = _gameState791 ? _gameState791() : { ver: 'v7.9.1' };
+  st.xp = X.xp; st.rank = X.rank; st.achievements = X.ach;
+  st.bestLap = RACE.best || X.bestLap || 0;
+  st.badge = X.equip.badge; st.lanyard = X.equip.lanyard; st.hatKind = X.equip.hatKind;
+  st.uniform = X.equip.uniform;
+  return st;
+};
+const _gameLoad791 = gameLoad;
+gameLoad = function () {
+  const r = _gameLoad791();
+  const st = LS('save') || {};
+  if (st.xp != null) X.xp = st.xp;
+  if (st.rank != null) X.rank = st.rank;
+  if (st.achievements) X.ach = st.achievements;
+  if (st.bestLap) { X.bestLap = st.bestLap; RACE.best = st.bestLap; }
+  if (st.badge) X.equip.badge = st.badge;
+  if (st.lanyard) X.equip.lanyard = st.lanyard;
+  if (st.hatKind) X.equip.hatKind = st.hatKind;
+  X.rank = rankOf(X.xp || 0);
+  applyUniform(); refreshRankHUD(); placeTrophies();
+  return r;
+};
+
+/* menu buttons */
+(function menu791() {
+  const host = $('#mPhoto') || $('#mSave') || $('#mReset');
+  if (!host || $('#mAch')) return;
+  const a = document.createElement('button'); a.id = 'mAch'; a.className = 'ghost'; a.textContent = '🏆 Achievements';
+  a.onclick = () => { closeModal(); openAchMenu(); };
+  const r = document.createElement('button'); r.id = 'mRank'; r.className = 'ghost'; r.textContent = '🏅 Rank & promotions';
+  r.onclick = () => { closeModal(); showRankCard(); };
+  host.parentNode.insertBefore(a, host);
+  host.parentNode.insertBefore(r, host);
+})();
+
+/* wash-hands: if player uses the existing sink, unlock when near after use — hook updateWalk pos */
+const _updateHUD791 = updateHUD;
+updateHUD = function () {
+  _updateHUD791();
+  refreshRankHUD();
+};
+
+{
+  const _um = updateMore;
+  updateMore = function (dt) {
+    _um(dt);
+    updateRace(dt);
+    /* till chat cadence */
+    if (S.mode !== 'walk' && !S.modal && current() && current().phase !== 'leaving' && current().phase !== 'walkIn') {
+      CHAT.t -= dt;
+      if (CHAT.t <= 0 && !CHAT.on) { CHAT.t = rand(10, 18); openTillChat(false); }
+    } else if (S.mode === 'walk' || !current()) hideChat();
+    /* wash hands achievement: player in staff room at the sink */
+    if (S.mode === 'walk' && Math.hypot(player.pos.x - 12.1, player.pos.z + 30.3) < 1.4) {
+      /* don’t auto-unlock just by standing; only if they already used it recently – skip */
+    }
+  };
+}
+
+ensureRankChip(); refreshRankHUD();
+X.rank = rankOf(X.xp || 0); refreshRankHUD();
+
+/* toolbox row */
+{
+  const _x = extraCtrlRows;
+  extraCtrlRows = row => _x(row) +
+    row('🏎️ Trolley race', `<button data-c="race">START</button>`) +
+    row('🏅 Rank', `<button data-c="rank">${rankName(X.rank || 0)}</button>`);
+  const tab = document.getElementById('tabCtrl');
+  if (tab) tab.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.c === 'race') { closeModal(); if (S.mode !== 'walk' && typeof setMode === 'function') setMode('walk'); startRace(); }
+    if (b.dataset.c === 'rank') { closeModal(); showRankCard(); }
+  });
+}
+
+Object.assign(window.__game, {
+  VERSION, RANKS, addXP, rankOf, rankName, unlockAch, ACHDEFS, openAchMenu, showRankCard,
+  openTillChat, replyChat, CHAT, startRace, endRace, RACE, openLockerUI, applyUniform,
+  inspectBtnCluster, tillDeskCluster, refreshRankHUD
+});
+
+addI({ pos: V(12.1, 1.0, -30.3), r: 1.4, prio: 0.5, label: () => 'Wash your hands 🧼', use: () => unlockAch('hands') });
+
+/* v7.9.1b: desk button rows only (same height), plus labels, 90% width */
+tillDeskCluster = function (m) {
+  const caps = [];
+  const seen = new Set();
+  function add(o) { if (!o || seen.has(o)) return; seen.add(o); caps.push(o); }
+  const pool = (TILLBTNS && TILLBTNS.hits) || [];
+  const wp = new THREE.Vector3(); m.updateMatrixWorld(true); m.getWorldPosition(wp);
+  for (const b of pool) {
+    const p = new THREE.Vector3(); b.updateMatrixWorld(true); b.getWorldPosition(p);
+    if (Math.abs(p.y - wp.y) < 0.10 && p.distanceTo(wp) < 0.75) {
+      add(b);
+      if (b.parent) {
+        b.parent.children.forEach(ch => {
+          if (ch === b || !ch.isMesh || !ch.geometry) return;
+          if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
+          const bb = ch.geometry.boundingBox;
+          if (!bb) return;
+          const sx = (bb.max.x - bb.min.x) * Math.abs(ch.scale.x || 1);
+          const sy = (bb.max.y - bb.min.y) * Math.abs(ch.scale.y || 1);
+          const sz = (bb.max.z - bb.min.z) * Math.abs(ch.scale.z || 1);
+          if (Math.max(sx, sy, sz) > 0.15) return; /* skip desk / screen */
+          const q = new THREE.Vector3(); ch.getWorldPosition(q);
+          if (q.distanceTo(p) < 0.12) add(ch);
+        });
+      }
+    }
+  }
+  return caps.length ? caps : [m];
+};
+
+/* face existing trolley-race banner toward the approach (south) */
+(function flipRaceBanner() {
+  scene.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.geometry.parameters) return;
+    const w = o.geometry.parameters.width, h = o.geometry.parameters.height;
+    if (w === 4.2 && Math.abs(h - 0.45) < 0.02) {
+      o.rotation.y = Math.PI;
+      if (o.material) o.material.side = THREE.DoubleSide;
+    }
+  });
+})();
