@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.5b · hero aisle packs · 28 Nov 2026';
+const VERSION = 'v8.5c · produce and entrance detail · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -15112,10 +15112,262 @@ Object.assign(window.__game || (window.__game = {}), {
   const _cullT = () => {
     if (!camera) return;
     const x = camera.position.x, z = camera.position.z;
-    const inMain = z > -30 && z < 6 && x > -16 && x < 16;
+    const inMain = z > -30 && z < 14 && x > -16 && x < 16;
     farPacks.forEach(o => { o.visible = !inMain; });
   };
   (function loopT() { _cullT(); requestAnimationFrame(loopT); })();
 
   console.log('[v8.5b2] thin open SRP trays ready', runs.length);
+})();
+// v8.5c — hero fruit & veg + entrance close-up detail (append-only)
+(function v85cProduceEntrance() {
+  const TMP = new THREE.Object3D();
+  const MAT = new THREE.Matrix4();
+  const POS = new THREE.Vector3();
+  const QUA = new THREE.Quaternion();
+  const SCL = new THREE.Vector3();
+
+  // hide pancake "heap" spheres and v8.4 flat crate-top / price-card planes
+  scene.traverse(o => {
+    if (!o.isInstancedMesh || !o.geometry) return;
+    const p = o.geometry.parameters || {};
+    if (o.geometry.type === 'SphereGeometry' && p.radius && Math.abs(p.radius - 0.26) < 0.02) {
+      // flattened fruit heaps on the produce run
+      let near = 0, n = Math.min(o.count || 0, 12);
+      for (let i = 0; i < n; i++) {
+        o.getMatrixAt(i, MAT); MAT.decompose(POS, QUA, SCL);
+        if (POS.x > -15 && POS.x < -9 && POS.z > -27 && POS.z < -7) near++;
+      }
+      if (near > n * 0.5) { o.visible = false; o.userData.hide85c = true; }
+    }
+    if (o.geometry.type === 'PlaneGeometry' && p.width && p.height) {
+      if ((Math.abs(p.width - 0.72) < 0.02 && Math.abs(p.height - 0.55) < 0.02) ||
+          (Math.abs(p.width - 0.46) < 0.02 && Math.abs(p.height - 0.22) < 0.02)) {
+        o.visible = false; o.userData.hide85c = true;
+      }
+    }
+  });
+
+  // --- stacked instanced fruit in the crate runs ---
+  const fruitPts = []; // {x,y,z, kind} kind 0 apple, 1 orange, 2 lime, 3 lemon
+  const bunchPts = [];
+  const saladPts = [];
+  const chalkPts = [];
+  const runs = [{ x: -13.3, sides: [1], w: 0.9 }, { x: -11.2, sides: [-1, 1], w: 1.3 }];
+  runs.forEach((r, ri) => {
+    for (const s of r.sides) for (let z = -25.4, ci = 0; z < -8.6; z += 0.62, ci++) {
+      for (let row = 0; row < (LOW ? 1 : 2); row++) {
+        const cx = r.x + s * (row === 0 ? r.w / 2 - 0.25 : (r.sides.length === 2 ? 0.0 : -0.2));
+        const cy = 0.78 + row * 0.22;
+        const kind = (ci + row + ri) % 4;
+        // 3x3 x 2 layers of individual fruit, slight jitter
+        for (let ly = 0; ly < 2; ly++) for (let ix = 0; ix < 3; ix++) for (let iz = 0; iz < 3; iz++) {
+          fruitPts.push({
+            x: cx + (ix - 1) * 0.11 + (Math.random() - 0.5) * 0.03,
+            y: cy + 0.10 + ly * 0.09 + Math.random() * 0.015,
+            z: z + (iz - 1) * 0.12 + (Math.random() - 0.5) * 0.03,
+            kind, rx: Math.random() * 0.6, rz: Math.random() * 0.6
+          });
+        }
+        if (kind === 0 && ci % 3 === 0 && row === 0) bunchPts.push({ x: cx, y: cy + 0.14, z: z, ry: s * 0.4 });
+        if (kind === 2 && ci % 4 === 1 && row === 0) saladPts.push({ x: cx, y: cy + 0.16, z: z, ry: s * Math.PI / 2 });
+        if (row === 0 && ci % 3 === 0) chalkPts.push({ x: cx + s * 0.28, y: cy + 0.22, z: z, ry: s * Math.PI / 2, kind });
+      }
+    }
+  });
+
+  const fruitCol = [0xc62828, 0xfb8c00, 0x7cb342, 0xfdd835];
+  const fruitIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.052, 8, 6), new THREE.MeshLambertMaterial(), fruitPts.length);
+  fruitPts.forEach((f, i) => {
+    TMP.position.set(f.x, f.y, f.z);
+    TMP.rotation.set(f.rx, 0, f.rz);
+    const sy = f.kind === 1 ? 0.9 : f.kind === 3 ? 1.15 : 1;
+    TMP.scale.set(f.kind === 3 ? 0.85 : 1, sy, f.kind === 3 ? 1.1 : 1);
+    TMP.updateMatrix(); fruitIM.setMatrixAt(i, TMP.matrix);
+    fruitIM.setColorAt(i, tmpC.setHex(fruitCol[f.kind]));
+  });
+  fruitIM.instanceMatrix.needsUpdate = true; fruitIM.instanceColor.needsUpdate = true;
+  fruitIM.frustumCulled = true; fruitIM.userData.prod85 = true; scene.add(fruitIM);
+
+  // banana bunches (one merged capsule cluster, instanced)
+  (function buildBunches() {
+    const yel = M(0xf4c430), stem = M(0x5d4037);
+    const pos = [], nor = [];
+    function addMesh(geo, matrix) {
+      const g = geo.index ? geo.toNonIndexed() : geo.clone();
+      g.applyMatrix4(matrix);
+      const p = g.attributes.position, n = g.attributes.normal;
+      for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); }
+    }
+    const cap = (typeof THREE.CapsuleGeometry === 'function')
+      ? new THREE.CapsuleGeometry(0.016, 0.13, 3, 6)
+      : new THREE.CylinderGeometry(0.016, 0.012, 0.15, 6);
+    for (let i = 0; i < 5; i++) {
+      const a = (i - 2) * 0.22;
+      const m = new THREE.Matrix4();
+      TMP.position.set(Math.sin(a) * 0.025, 0.01, 0);
+      TMP.rotation.set(0.55, 0, a);
+      TMP.scale.set(1, 1, 1);
+      TMP.updateMatrix();
+      addMesh(cap, TMP.matrix);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.computeVertexNormals(); geo.computeBoundingSphere();
+    // also a few bunches on the floor banana boxes
+    for (let k = 0; k < 4; k++) {
+      bunchPts.push({ x: -10.9 + (k % 2) * 0.6, y: 0.38, z: -7.4 - Math.floor(k / 2) * 0.5, ry: k * 0.5 });
+    }
+    const im = new THREE.InstancedMesh(geo, yel, bunchPts.length);
+    bunchPts.forEach((b, i) => {
+      TMP.position.set(b.x, b.y, b.z); TMP.rotation.set(-0.3, b.ry || 0, 0); TMP.scale.set(1.7, 1.7, 1.7);
+      TMP.updateMatrix(); im.setMatrixAt(i, TMP.matrix);
+    });
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = true;
+    im.userData.prod85 = true; scene.add(im);
+  })();
+
+  // bagged salads
+  const saladT = canvasTex(256, 320, (g, w, h) => {
+    g.fillStyle = '#dcecc8'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#7cb342';
+    for (let i = 0; i < 18; i++) {
+      g.beginPath(); g.ellipse(30 + Math.random() * (w - 60), 40 + Math.random() * (h - 120), 18 + Math.random() * 22, 8 + Math.random() * 12, Math.random(), 0, 7); g.fill();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(0, 0, w, 70);
+    g.fillStyle = '#1b5e20'; g.font = 'bold 28px Arial'; g.textAlign = 'center';
+    g.fillText('Garden Leaf', w / 2, 36);
+    g.font = 'bold 18px Arial'; g.fillText('Mixed Salad  200g', w / 2, 60);
+    g.fillStyle = '#00005f'; g.fillRect(0, h - 48, w, 48);
+    g.fillStyle = '#ffd400'; g.font = 'bold 28px Arial';
+    g.fillText('£1.19', w / 2, h - 16);
+    g.strokeStyle = 'rgba(0,0,0,0.2)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6);
+  });
+  const saladIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.18, 0.22), new THREE.MeshLambertMaterial({ map: saladT, side: THREE.DoubleSide }), Math.max(1, saladPts.length * 2));
+  let si = 0;
+  saladPts.forEach(s => {
+    for (const dx of [-0.08, 0.08]) {
+      TMP.position.set(s.x + dx, s.y, s.z);
+      TMP.rotation.set(0, s.ry, 0.08);
+      TMP.scale.set(1, 1, 1); TMP.updateMatrix();
+      saladIM.setMatrixAt(si++, TMP.matrix);
+    }
+  });
+  saladIM.count = si;
+  saladIM.instanceMatrix.needsUpdate = true; saladIM.computeBoundingSphere(); saladIM.frustumCulled = true;
+  saladIM.userData.prod85 = true; scene.add(saladIM);
+
+  // price chalkboards
+  const chalkKinds = [
+    ['Braeburn Apples', '£1.29', '500g  ·  £2.58/kg'],
+    ['Easy Peelers', '89p', '600g  ·  £1.48/kg'],
+    ['Garden Leaf Salad', '£1.19', '200g  bag'],
+    ['Ripe Bananas', '62p', 'loose  ·  89p/kg']
+  ];
+  function chalkTex(t) {
+    return canvasTex(256, 192, (g, w, h) => {
+      g.fillStyle = '#2b2a26'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#5d4037'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10); g.fillRect(0, 0, 8, h); g.fillRect(w - 8, 0, 8, h);
+      g.fillStyle = '#f5f0d8'; g.textAlign = 'center';
+      g.font = 'bold 26px Arial'; g.fillText(t[0], w / 2, 70);
+      g.font = 'bold 48px Arial'; g.fillText(t[1], w / 2, 124);
+      g.font = '16px Arial'; g.fillText(t[2], w / 2, 158);
+    });
+  }
+  const chalkTs = chalkKinds.map(chalkTex);
+  const chalkGeo = new THREE.PlaneGeometry(0.28, 0.20);
+  const chalkIMs = chalkTs.map((t, k) => {
+    const list = chalkPts.filter(p => p.kind === k);
+    const im = new THREE.InstancedMesh(chalkGeo, new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), Math.max(1, list.length));
+    list.forEach((p, i) => {
+      TMP.position.set(p.x, p.y, p.z); TMP.rotation.set(-0.12, 0, 0); TMP.scale.set(1.15, 1.15, 1);
+      TMP.updateMatrix(); im.setMatrixAt(i, TMP.matrix);
+    });
+    im.count = list.length;
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = true;
+    im.userData.prod85 = true; scene.add(im);
+    return im;
+  });
+
+  // --- entrance: doormat, basket stack, trolley chains, posters ---
+  const mats = new THREE.Group();
+  const matT = canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = '#4a4c4f'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 10) {
+      g.fillStyle = (y/10)%2 ? '#3a3c3f' : '#5a5c60';
+      g.fillRect(0, y, w, 6);
+    }
+    g.fillStyle = '#1a1a1a';
+    g.fillRect(w*0.18, h*0.32, w*0.64, h*0.36);
+    g.fillStyle = '#f2f2f2'; g.font = 'bold 52px Arial'; g.textAlign = 'center';
+    g.fillText('WELCOME', w / 2, h / 2 + 16);
+  });
+  const matM = new THREE.MeshLambertMaterial({ map: matT });
+  if (typeof DOOR !== 'undefined') {
+    const d2x = (typeof DOOR2 !== 'undefined' && DOOR2.x != null) ? DOOR2.x : -2.4;
+    const d2z = (typeof DOOR2 !== 'undefined' && DOOR2.z != null) ? DOOR2.z : 5;
+    [[DOOR.x, DOOR.z + 0.55], [d2x, d2z + 0.55]].forEach(([x, z]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.06, 1.2), matM);
+      m.position.set(x, 0.04, z); mats.add(m);
+    });
+  }
+  scene.add(mergeGroup(mats));
+
+  // hand-basket stack beside the front trolley row
+  const bsk = new THREE.Group();
+  const bskCol = M(0xc0c6cc);
+  for (let i = 0; i < 8; i++) {
+    const y = 0.06 + i * 0.09;
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.04, 0.28), bskCol);
+    rim.position.set(0, y + 0.08, 0); bsk.add(rim);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.24), M(0xd5dbe0));
+    wall.position.set(0, y + 0.04, 0); bsk.add(wall);
+    const hdl = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.008, 6, 12, Math.PI), M(0x9aa0a6));
+    hdl.rotation.x = Math.PI / 2; hdl.position.set(0, y + 0.14, 0); bsk.add(hdl);
+  }
+  bsk.position.set(-14.6, 0, 7.4);
+  scene.add(mergeGroup(bsk));
+  if (typeof addCol === 'function') addCol(-14.6, 7.4, 0.5, 0.4);
+
+  // coin-chain links between the front trolley row (z≈7.5)
+  if (world.trolleys && world.trolleys.length) {
+    const row = world.trolleys.filter(t => Math.abs(t.position.z - 7.5) < 0.4).sort((a, b) => a.position.x - b.position.x);
+    const links = [];
+    for (let i = 0; i < row.length - 1; i++) {
+      const a = row[i].position, b = row[i + 1].position;
+      const mid = (a.x + b.x) / 2, dx = b.x - a.x;
+      links.push({ x: mid, y: 0.42, z: a.z, len: Math.abs(dx) - 0.15 });
+    }
+    if (links.length) {
+      const ch = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), M(0x4a4f55), links.length);
+      links.forEach((l, i) => {
+        TMP.position.set(l.x, l.y, l.z);
+        TMP.rotation.set(0, 0, Math.PI / 2);
+        TMP.scale.set(1, l.len, 1);
+        TMP.updateMatrix(); ch.setMatrixAt(i, TMP.matrix);
+      });
+      ch.instanceMatrix.needsUpdate = true; ch.frustumCulled = true; scene.add(ch);
+    }
+  }
+
+  // glass posters (original copy, no official logos) facing the car park (+Z)
+  const poster = (title, sub, bg, w, h) => {
+    const t = canvasTex(512, 768, (g, W, H) => {
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#ffd400'; g.fillRect(0, 0, 18, H); g.fillRect(W - 18, 0, 18, H);
+      g.fillStyle = '#fff'; g.textAlign = 'center';
+      g.font = 'bold 64px Arial';
+      title.split('\n').forEach((l, i) => g.fillText(l, W / 2, 180 + i * 80));
+      g.font = 'bold 32px Arial'; g.fillText(sub, W / 2, H - 120);
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 }));
+    return m;
+  };
+  const p1 = poster('You can\ncount on\nour prices', 'Fresh this week', '#0b3d91', 1.15, 1.7);
+  p1.position.set(-6.2, 1.55, 5.08); scene.add(p1);
+  const p2 = poster('Low prices\nevery day', 'Manchester City Centre', '#00005f', 1.05, 1.5);
+  p2.position.set(1.0, 1.5, 5.08); scene.add(p2);
+
+  console.log('[v8.5c] produce + entrance ready');
 })();
