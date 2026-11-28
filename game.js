@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.4 · Manchester City Centre, live receipts, smoother Aldi look · 28 Nov 2026';
+const VERSION = 'v8.5a2 · till photo match · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -14131,3 +14131,621 @@ Object.assign(window.__game || (window.__game = {}), {
   spawnCustomer, addManualLine, current, sitTill, VERSION, renderer, scene, camera, layout
 });
 
+// v8.5a — hero till close-up detail (append-only, Till 3 first, instanced dressing on other lanes)
+(function v85aTills() {
+  const TMP = new THREE.Object3D();
+  const CHR = M(0x2a2d32);
+  const SLV = M(0xb8bec4);
+  const BLK = M(0x1a1c20);
+  const ORG = M(0xf39200);
+  const YEL = M(0xffd400);
+  const OTHER = [-5.2, -2.85, 2.45, 4.8, 7.15, 9.5, 11.85, 14.2, 16.55];
+  const MEGA = [];
+  for (let i = 0; i < 9; i++) MEGA.push(-124 + i * 3);
+  const ALL = OTHER.concat(MEGA);
+
+  // --- richer scrolling belt (keeps beltOffset animation) ---
+  (function upgradeBelt() {
+    const old = typeof beltTex !== 'undefined' ? beltTex : null;
+    const t = canvasTex(256, 1024, (g, w, h) => {
+      g.fillStyle = '#1c1e22'; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y++) {
+        const n = (Math.sin(y * 0.17) * 8 + Math.sin(y * 0.51) * 5 + 16) | 0;
+        g.fillStyle = `rgb(${28 + n},${30 + n},${34 + n})`;
+        g.fillRect(0, y, w, 1);
+      }
+      for (let y = 0; y < h; y += 18) {
+        g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(0, y, w, 3);
+        g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, y + 3, w, 2);
+      }
+      g.fillStyle = '#e6b000';
+      g.fillRect(0, 0, 14, h); g.fillRect(w - 14, 0, 14, h);
+      for (let y = 28; y < h; y += 90) {
+        g.fillStyle = '#111';
+        g.beginPath(); g.moveTo(w / 2 - 10, y); g.lineTo(w / 2 + 10, y); g.lineTo(w / 2, y + 16); g.closePath(); g.fill();
+      }
+      g.globalAlpha = 0.18;
+      for (let i = 0; i < 40; i++) {
+        g.fillStyle = i % 2 ? '#000' : '#fff';
+        g.beginPath(); g.ellipse(20 + Math.random() * (w - 40), Math.random() * h, 4 + Math.random() * 10, 1.5 + Math.random() * 3, Math.random(), 0, 7);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1, 1);
+    if (old && old.offset) t.offset = old.offset;
+    try { beltTex = t; } catch (e) {}
+    scene.traverse(o => {
+      const m = o.material;
+      if (!m) return;
+      if (m.map === old) m.map = t;
+      if (Array.isArray(m)) m.forEach(mm => { if (mm && mm.map === old) mm.map = t; });
+    });
+  })();
+
+  const hero = new THREE.Group();
+  hero.name = 'tillHero85';
+
+  // bevelled desk lip
+  const lipR = 0.012;
+  const deskLip = (x, y, z, len) => {
+    const c = cyl(lipR, lipR, len, SLV, 10, hero);
+    c.rotation.z = Math.PI / 2; c.position.set(x, y, z);
+  };
+  deskLip(0.05, DESK_Y + 0.04, -0.09, 1.76);
+  deskLip(0.05, DESK_Y + 0.04, -1.07, 1.76);
+  const lipZ = cyl(lipR, lipR, 0.98, SLV, 10, hero); lipZ.rotation.x = Math.PI / 2; lipZ.position.set(-0.84, DESK_Y + 0.04, -0.58);
+  const lipZ2 = cyl(lipR, lipR, 0.98, SLV, 10, hero); lipZ2.rotation.x = Math.PI / 2; lipZ2.position.set(0.94, DESK_Y + 0.04, -0.58);
+
+  // worn laminate scuff overlay
+  const deskWear = canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 80; i++) {
+      g.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.08})`;
+      g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 6 + Math.random() * 28, 1 + Math.random() * 3, Math.random() * 3, 0, 7); g.fill();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.07)';
+    for (let i = 0; i < 30; i++) g.fillRect(Math.random() * w, Math.random() * h, 40 + Math.random() * 80, 1);
+  });
+  const wear = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 0.92), new THREE.MeshLambertMaterial({ map: deskWear, transparent: true, opacity: 0.85, depthWrite: false }));
+  wear.rotation.x = -Math.PI / 2; wear.position.set(0.05, DESK_Y + 0.041, -0.58); hero.add(wear);
+
+  // belt rail rounding
+  for (const x of [BELT.x - BELT.w / 2, BELT.x + BELT.w / 2]) {
+    const rail = cyl(0.014, 0.014, BELT.zEnd - BELT.zStart, SLV, 8, hero);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.set(x, BELT.y + 0.03, (BELT.zStart + BELT.zEnd) / 2);
+  }
+
+  // divider-bar rack at the load end (bars themselves are instanced below)
+  const rackX = BELT.x, rackZ = BELT.zStart + 0.08;
+  box(0.50, 0.04, 0.10, BLK, rackX, BELT.y + 0.06, rackZ, hero);
+  box(0.02, 0.16, 0.10, BLK, rackX - 0.24, BELT.y + 0.12, rackZ, hero);
+  box(0.02, 0.16, 0.10, BLK, rackX + 0.24, BELT.y + 0.12, rackZ, hero);
+  // one labelled bar already on the belt — hero close-up
+  const divTex = canvasTex(256, 32, (gg, w, h) => {
+    gg.fillStyle = '#ffc20e'; gg.fillRect(0, 0, w, h);
+    gg.fillStyle = '#0b1f5c'; gg.font = 'bold 20px Arial'; gg.textAlign = 'center';
+    gg.fillText('NEXT CUSTOMER', w / 2, 23);
+  });
+  const divFace = new THREE.MeshLambertMaterial({ map: divTex });
+  const onBelt = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.04, 0.05), [YEL, YEL, YEL, YEL, divFace, divFace]);
+  onBelt.position.set(BELT.x, BELT.y + 0.035, -2.15); hero.add(onBelt);
+
+  // coin tray on the packing shelf (kept clear of the button console)
+  const trayG = new THREE.Group();
+  box(0.28, 0.025, 0.18, SLV, 0, 0, 0, trayG);
+  box(0.26, 0.02, 0.16, M(0x6a7076), 0, 0.016, 0, trayG);
+  const cupCols = [0xd4af37, 0xc0c0c0, 0xb87333, 0x8d6e3a];
+  for (let k = 0; k < 4; k++) {
+    const cup = cyl(0.026, 0.022, 0.016, M(cupCols[k]), 10, trayG);
+    cup.position.set(-0.09 + k * 0.06, 0.02, -0.03);
+  }
+  for (let i = 0; i < 6; i++) {
+    const coin = cyl(0.011, 0.011, 0.002, M(i % 2 ? 0xc9a227 : 0xb0b4b8), 10, trayG);
+    coin.position.set(-0.08 + (i % 3) * 0.05, 0.03, 0.04 + (i % 2) * 0.02);
+  }
+  trayG.position.set(0.62, 0.735, -1.05);
+  hero.add(trayG);
+
+  // bag hooks along both edges of the packing shelf
+  const hookGeo = new THREE.TorusGeometry(0.028, 0.005, 6, 12, Math.PI);
+  const hookZs = [-1.15, -1.55, -1.95, -2.35, -2.75];
+  for (const x of [0.30, 0.94]) {
+    for (const z of hookZs) {
+      const hook = new THREE.Mesh(hookGeo, SLV);
+      hook.rotation.z = Math.PI; hook.rotation.x = Math.PI / 2;
+      hook.position.set(x, 0.74, z); hero.add(hook);
+      box(0.03, 0.02, 0.03, BLK, x, 0.76, z, hero);
+    }
+  }
+
+  // cable runs
+  const cab = M(0x111111);
+  const cable = (ax, ay, az, bx, by, bz, r = 0.006) => {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const len = Math.hypot(dx, dy, dz);
+    const m = cyl(r, r, len, cab, 6, hero);
+    m.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
+  };
+  cable(-0.85, DESK_Y + 0.12, -0.38, -0.85, DESK_Y + 0.01, -0.55);
+  cable(-0.85, DESK_Y + 0.01, -0.55, 0.18, DESK_Y + 0.01, -0.92);
+  cable(0.20, DESK_Y + 0.09, -0.30, 0.20, DESK_Y + 0.01, -0.92);
+  cable(0.26, DESK_Y + 0.50, -0.56, 0.26, DESK_Y + 0.02, -0.92);
+  cable(0.66, DESK_Y + 0.14, -0.16, 0.50, DESK_Y + 0.01, -0.90);
+  const trunk = cyl(0.012, 0.012, 1.4, cab, 8, hero);
+  trunk.rotation.z = Math.PI / 2; trunk.position.set(0.05, DESK_Y + 0.01, -1.00);
+
+  // card reader: contactless on the TOP face so the live screen stays visible; hi-res keypad
+  if (termGroup) {
+    box(0.11, 0.195, 0.008, BLK, 0, 0, -0.022, termGroup);
+    const contact = canvasTex(256, 128, (g, w, h) => {
+      g.fillStyle = '#1a1c20'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#89c4ff'; g.lineWidth = 5;
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(w * 0.22, h * 0.55, 8 + i * 14, -1.2, 1.2); g.stroke(); }
+      g.fillStyle = '#89c4ff'; g.beginPath(); g.arc(w * 0.22, h * 0.55, 5, 0, 7); g.fill();
+      g.fillStyle = '#f39200'; g.font = 'bold 36px Arial'; g.textAlign = 'left';
+      g.fillText('TAP', w * 0.42, 52);
+      g.fillStyle = '#ccc'; g.font = '22px Arial'; g.fillText('ValuePay', w * 0.42, 88);
+    });
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.044), new THREE.MeshBasicMaterial({ map: contact }));
+    pad.rotation.x = -Math.PI / 2; pad.position.set(0, 0.087, 0); termGroup.add(pad);
+    const kp2 = canvasTex(256, 256, (g, w, h) => {
+      g.fillStyle = '#22252a'; g.fillRect(0, 0, w, h);
+      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK'];
+      for (let i = 0; i < 12; i++) {
+        const c = i % 3, r = (i / 3) | 0;
+        const x = 16 + c * 80, y = 10 + r * 60;
+        const col = keys[i] === 'OK' ? '#1b8a3a' : keys[i] === 'C' ? '#b42318' : '#3a3e44';
+        g.fillStyle = col;
+        const rr = 8, ww = 68, hh = 48;
+        g.beginPath();
+        g.moveTo(x + rr, y); g.lineTo(x + ww - rr, y); g.quadraticCurveTo(x + ww, y, x + ww, y + rr);
+        g.lineTo(x + ww, y + hh - rr); g.quadraticCurveTo(x + ww, y + hh, x + ww - rr, y + hh);
+        g.lineTo(x + rr, y + hh); g.quadraticCurveTo(x, y + hh, x, y + hh - rr);
+        g.lineTo(x, y + rr); g.quadraticCurveTo(x, y, x + rr, y); g.fill();
+        g.fillStyle = '#fff'; g.font = 'bold 26px Arial'; g.textAlign = 'center';
+        g.fillText(keys[i], x + 34, y + 32);
+      }
+    });
+    const oldKp = termGroup.children.find(o => o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.height === 0.055);
+    if (oldKp) termGroup.remove(oldKp);
+    const kpm = new THREE.Mesh(new THREE.PlaneGeometry(0.078, 0.078), new THREE.MeshBasicMaterial({ map: kp2 }));
+    kpm.position.set(0, -0.055, 0.019); termGroup.add(kpm);
+  }
+
+  // screen glare
+  const glareTex = canvasTex(128, 96, (g, w, h) => {
+    const gd = g.createLinearGradient(0, 0, w, h);
+    gd.addColorStop(0, 'rgba(255,255,255,0.45)');
+    gd.addColorStop(0.35, 'rgba(255,255,255,0.0)');
+    gd.addColorStop(0.7, 'rgba(180,210,255,0.12)');
+    gd.addColorStop(1, 'rgba(255,255,255,0.0)');
+    g.fillStyle = gd; g.fillRect(0, 0, w, h);
+  });
+  const glareMat = new THREE.MeshBasicMaterial({ map: glareTex, transparent: true, opacity: 0.65, depthWrite: false });
+  scene.traverse(o => {
+    if (o === world.tillScreen || (o.isMesh && o.material && o.material.map === screenTex && o.geometry && o.geometry.parameters && o.geometry.parameters.width > 0.2)) {
+      const gl = new THREE.Mesh(o.geometry.clone(), glareMat);
+      gl.position.copy(o.position); gl.position.z = (o.position.z || 0) + 0.0015;
+      o.parent && o.parent.add(gl);
+    }
+  });
+
+  // staff chair — extras merged to 1 draw call
+  if (cashierMesh) {
+    const extra = new THREE.Group();
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 16), CHR);
+    seat.position.set(0, 0.54, -0.02); extra.add(seat);
+    const backPad = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.05), CHR);
+    backPad.position.set(0, 0.95, 0.26); extra.add(backPad);
+    box(0.04, 0.18, 0.04, BLK, -0.22, 0.68, 0.02, extra);
+    box(0.04, 0.18, 0.04, BLK, 0.22, 0.68, 0.02, extra);
+    box(0.16, 0.025, 0.06, CHR, -0.26, 0.78, 0.0, extra);
+    box(0.16, 0.025, 0.06, CHR, 0.26, 0.78, 0.0, extra);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const arm = box(0.28, 0.03, 0.05, BLK, Math.cos(a) * 0.12, 0.06, Math.sin(a) * 0.12, extra);
+      arm.rotation.y = -a;
+      const wheel = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M(0x222222));
+      wheel.position.set(Math.cos(a) * 0.24, 0.03, Math.sin(a) * 0.24);
+      extra.add(wheel);
+    }
+    cashierMesh.add(mergeGroup(extra));
+  }
+
+  // lane-number pole: chrome base, rings, blade, number disc, open flag
+  const poleX = BELT.x, poleZ = -2.3;
+  const base = cyl(0.09, 0.11, 0.04, SLV, 16, hero); base.position.set(poleX, 0.02, poleZ);
+  const shaft = cyl(0.028, 0.028, 2.2, SLV, 12, hero); shaft.position.set(poleX, 1.12, poleZ);
+  const ring = cyl(0.04, 0.04, 0.03, ORG, 12, hero); ring.position.set(poleX, 2.05, poleZ);
+  const bladeTex = canvasTex(512, 160, (g, w, h) => {
+    g.fillStyle = '#00005f'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f39200'; g.fillRect(0, 0, 18, h); g.fillRect(w - 18, 0, 18, h);
+    g.fillStyle = '#fff'; g.font = 'bold 54px Arial'; g.textAlign = 'center';
+    g.fillText('TILL  3', w / 2, 70);
+    g.font = 'bold 28px Arial'; g.fillStyle = '#ffd400';
+    g.fillText('CASH  &  CARD', w / 2, 120);
+  });
+  const blade = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.18), new THREE.MeshBasicMaterial({ map: bladeTex, side: THREE.DoubleSide }));
+  blade.position.set(poleX, 1.85, poleZ + 0.04); hero.add(blade);
+  const discTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#f39200'; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 4, 0, 7); g.fill();
+    g.fillStyle = '#00005f'; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 18, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 150px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('3', w / 2, h / 2 + 8);
+  });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.14, 24), new THREE.MeshBasicMaterial({ map: discTex, side: THREE.DoubleSide }));
+  disc.position.set(poleX, 2.28, poleZ + 0.03); hero.add(disc);
+  const flagTex = canvasTex(256, 64, (g, w, h) => {
+    g.fillStyle = '#1b8a3a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 32px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('LANE OPEN', w / 2, h / 2);
+  });
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.10), new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide }));
+  flag.position.set(poleX, 1.62, poleZ + 0.04); hero.add(flag);
+
+  // a couple of hanging bags on the hooks (shared texture)
+  const bagTex = canvasTex(128, 160, (g, w, h) => {
+    g.fillStyle = '#e8eaee'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#c5c9d0'; g.lineWidth = 3; g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = '#00005f'; g.font = 'bold 22px Arial'; g.textAlign = 'center';
+    g.fillText('ShopProud', w / 2, 70);
+    g.fillStyle = '#f39200'; g.font = 'bold 16px Arial';
+    g.fillText('10p  carrier', w / 2, 96);
+    g.strokeStyle = '#bbb'; g.beginPath(); g.moveTo(w * 0.3, 20); g.lineTo(w * 0.3, 8); g.lineTo(w * 0.7, 8); g.lineTo(w * 0.7, 20); g.stroke();
+  });
+  const bagMat = new THREE.MeshLambertMaterial({ map: bagTex, side: THREE.DoubleSide });
+  for (const [x, z] of [[0.30, -1.55], [0.94, -1.95]]) {
+    const bag = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.16), bagMat);
+    bag.position.set(x, 0.62, z); hero.add(bag);
+  }
+
+  scene.add(mergeGroup(hero));
+
+  // --- instanced dressing on neighbouring + mega tills ---
+  const hookN = (ALL.length + 1) * 5; // include Till 3 rack bars separately
+  // Till 3 hooks already in hero (merged). Other tills:
+  const hookIM = new THREE.InstancedMesh(hookGeo, SLV, ALL.length * 5);
+  let hi = 0;
+  ALL.forEach(sx => {
+    for (const z of hookZs) {
+      TMP.position.set(sx + 0.30, 0.74, z);
+      TMP.quaternion.setFromEuler(new THREE.Euler(Math.PI / 2, 0, Math.PI));
+      TMP.scale.set(1, 1, 1); TMP.updateMatrix(); hookIM.setMatrixAt(hi++, TMP.matrix);
+    }
+  });
+  hookIM.instanceMatrix.needsUpdate = true; hookIM.computeBoundingSphere();
+  hookIM.frustumCulled = true; scene.add(hookIM);
+
+  // divider bars: Till 3 rack (6) + all other tills (6 each) + skip the labelled on-belt bar
+  const barGeo = new THREE.BoxGeometry(0.44, 0.035, 0.045);
+  const barIM = new THREE.InstancedMesh(barGeo, YEL, (ALL.length + 1) * 6);
+  let bi = 0;
+  const placeBars = (sx) => {
+    const zx = BELT.zStart + 0.08;
+    for (let i = 0; i < 6; i++) {
+      TMP.position.set(sx + BELT.x, BELT.y + 0.09 + i * 0.038, zx);
+      TMP.quaternion.identity(); TMP.scale.set(1, 1, 1); TMP.updateMatrix();
+      barIM.setMatrixAt(bi++, TMP.matrix);
+    }
+  };
+  placeBars(0); // Till 3 rack
+  ALL.forEach(x => placeBars(x));
+  barIM.instanceMatrix.needsUpdate = true; barIM.computeBoundingSphere();
+  barIM.frustumCulled = true; scene.add(barIM);
+
+  const termGeo = new THREE.BoxGeometry(0.09, 0.16, 0.04);
+  const termIM = new THREE.InstancedMesh(termGeo, BLK, ALL.length);
+  const termQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.35, -Math.PI / 2 + 0.55, 0, 'YXZ'));
+  ALL.forEach((sx, i) => {
+    TMP.position.set(sx - 0.85, DESK_Y + 0.2, -0.38);
+    TMP.quaternion.copy(termQ); TMP.scale.set(1, 1, 1); TMP.updateMatrix();
+    termIM.setMatrixAt(i, TMP.matrix);
+  });
+  termIM.instanceMatrix.needsUpdate = true; termIM.computeBoundingSphere();
+  termIM.frustumCulled = true; scene.add(termIM);
+
+  const trayIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.025, 0.18), SLV, ALL.length);
+  ALL.forEach((sx, i) => {
+    TMP.position.set(sx + 0.62, 0.735, -1.05);
+    TMP.quaternion.identity(); TMP.scale.set(1, 1, 1); TMP.updateMatrix();
+    trayIM.setMatrixAt(i, TMP.matrix);
+  });
+  trayIM.instanceMatrix.needsUpdate = true; trayIM.computeBoundingSphere();
+  trayIM.frustumCulled = true; scene.add(trayIM);
+
+  const baseIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.11, 0.04, 12), SLV, ALL.length);
+  ALL.forEach((sx, i) => {
+    TMP.position.set(sx + BELT.x, 0.02, -2.3);
+    TMP.quaternion.identity(); TMP.scale.set(1, 1, 1); TMP.updateMatrix();
+    baseIM.setMatrixAt(i, TMP.matrix);
+  });
+  baseIM.instanceMatrix.needsUpdate = true; baseIM.computeBoundingSphere();
+  baseIM.frustumCulled = true; scene.add(baseIM);
+
+  const _cull85 = () => {
+    if (!camera) return;
+    const x = camera.position.x, z = camera.position.z;
+    const nearMain = z > -12 && z < 8 && x > -20 && x < 25;
+    const nearMega = x < -40;
+    const vis = nearMain || nearMega;
+    hookIM.visible = barIM.visible = termIM.visible = trayIM.visible = baseIM.visible = vis;
+  };
+  (function loop85() { _cull85(); requestAnimationFrame(loop85); })();
+
+  console.log('[v8.5a] till hero detail ready');
+})();
+// v8.5a2 — rework Till 3 to match a real UK Aldi till photo (append-only)
+(function v85a2PhotoMatch() {
+  const GRP = new THREE.Group(); GRP.name = 'tillPhoto85a2';
+  const DG = M(0x2a2e33);         // dark grey base
+  const CHR = M(0xe6eaee);        // chrome trim
+  const GREY = M(0x8b9198);       // card terminal / poles
+  const BLK = M(0x1a1c20);
+  const PINK = 0xff4f8b;
+  const NAVY = '#00005f';
+
+  function roundedShape(w, d, r) {
+    const s = new THREE.Shape();
+    const hw = w / 2, hd = d / 2, rr = Math.min(r, hw - 0.01, hd - 0.01);
+    s.moveTo(-hw + rr, -hd);
+    s.lineTo(hw - rr, -hd);
+    s.quadraticCurveTo(hw, -hd, hw, -hd + rr);
+    s.lineTo(hw, hd - rr);
+    s.quadraticCurveTo(hw, hd, hw - rr, hd);
+    s.lineTo(-hw + rr, hd);
+    s.quadraticCurveTo(-hw, hd, -hw, hd - rr);
+    s.lineTo(-hw, -hd + rr);
+    s.quadraticCurveTo(-hw, -hd, -hw + rr, -hd);
+    return s;
+  }
+  function extrudeFlat(shape, thick, mat, x, y, z, parent) {
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: thick, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008,
+      bevelSegments: LOW ? 1 : 3, curveSegments: LOW ? 6 : 10
+    });
+    geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    (parent || GRP).add(m);
+    return m;
+  }
+  function chromeTrim(w, d, r, x, y, z, parent) {
+    const shape = roundedShape(w, d, r);
+    const pts = shape.getPoints(LOW ? 24 : 48).map(p => new THREE.Vector3(p.x, 0, p.y));
+    pts.push(pts[0].clone());
+    const curve = new THREE.CatmullRomCurve3(pts, true);
+    const tube = new THREE.TubeGeometry(curve, LOW ? 40 : 72, 0.016, LOW ? 5 : 8, true);
+    const m = new THREE.Mesh(tube, CHR);
+    m.position.set(x, y, z);
+    (parent || GRP).add(m);
+    return m;
+  }
+
+  // brushed stainless (horizontal grain + light scuffs) — not dimpled
+  const brushed = canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = '#c8ccd1'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) {
+      const n = (Math.sin(y * 0.31) * 6 + Math.sin(y * 1.7) * 3) | 0;
+      g.fillStyle = `rgb(${190 + n},${194 + n},${199 + n})`;
+      g.fillRect(0, y, w, 1);
+      if (y % 2 === 0) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(0, y, w, 1); }
+    }
+    g.globalAlpha = 0.12;
+    for (let i = 0; i < 24; i++) {
+      g.fillStyle = i % 2 ? '#000' : '#fff';
+      g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 20 + Math.random() * 50, 1 + Math.random() * 2, 0, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  });
+  brushed.wrapS = brushed.wrapT = THREE.RepeatWrapping; brushed.repeat.set(2.2, 1.4);
+  const steelM = new THREE.MeshLambertMaterial({ map: brushed, color: 0xdde0e4 });
+  steelM.color.setHex(0xdde0e4);
+
+  // --- desk: dark grey rounded plinth + brushed top + chrome rim ---
+  // desk footprint ~ 1.86 x 1.06 centred near (0.08, -0.55); keep belt clear (x ≲ -0.20)
+  extrudeFlat(roundedShape(1.86, 1.06, 0.22), 0.78, DG, 0.10, 0.0, -0.55, GRP);
+  extrudeFlat(roundedShape(1.90, 1.10, 0.24), 0.016, steelM, 0.10, DESK_Y + 0.028, -0.55, GRP);
+  chromeTrim(1.90, 1.10, 0.24, 0.10, DESK_Y + 0.044, -0.55, GRP);
+
+  // packing shelf: long rounded island
+  extrudeFlat(roundedShape(0.72, 2.72, 0.16), 0.70, DG, 0.64, 0.0, -2.05, GRP);
+  extrudeFlat(roundedShape(0.76, 2.76, 0.18), 0.016, steelM, 0.64, 0.718, -2.05, GRP);
+  chromeTrim(0.76, 2.76, 0.18, 0.64, 0.736, -2.05, GRP);
+
+  // --- cashier: sit LOW, face sideways to the belt (look toward -X), blue gilet ---
+  if (cashierMesh) {
+    cashierMesh.position.set(0.32, -0.02, 0.28);
+    cashierMesh.rotation.y = Math.PI / 2;
+    const body = cashierMesh.userData && cashierMesh.userData.body;
+    if (body) {
+      const gilet = M(0x163e8a);
+      box(0.45, 0.46, 0.29, gilet, 0, 0.86, -0.02, body);
+      box(0.018, 0.40, 0.30, M(0xf39200), 0, 0.88, -0.02, body); // zip
+      box(0.46, 0.04, 0.30, M(0xffd400), 0, 0.64, -0.02, body); // hem trim
+    }
+  }
+
+  // --- grey card terminal on a swivel pole, customer side of the desk ---
+  if (termGroup) {
+    const stand = new THREE.Group();
+    const base = cyl(0.055, 0.07, 0.025, GREY, 12, stand); base.position.y = 0.012;
+    const pole = cyl(0.014, 0.014, 0.28, GREY, 10, stand); pole.position.y = 0.16;
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), GREY); joint.position.y = 0.31; stand.add(joint);
+    const arm = cyl(0.011, 0.011, 0.14, GREY, 8, stand);
+    arm.rotation.z = Math.PI / 2; arm.position.set(-0.06, 0.31, 0);
+    stand.position.set(-0.82, DESK_Y + 0.04, -0.40);
+    // restyle housing grey (keep screens)
+    termGroup.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      if (o.material.map) return;
+      const c = o.material.color && o.material.color.getHex && o.material.color.getHex();
+      if (c === 0x22252a || c === 0x1a1c20 || c === 0x0d0e10 || c === 0x2b2e33) o.material = GREY;
+    });
+    scene.add(stand);
+    const worldP = new THREE.Vector3(); termGroup.getWorldPosition(worldP);
+    stand.add(termGroup);
+    termGroup.position.set(-0.14, 0.34, 0);
+    termGroup.rotation.set(-0.38, Math.PI / 2 + 0.15, 0, 'YXZ');
+    termGroup.updateMatrixWorld(true);
+    if (termGroup.userData) termGroup.userData.screenPos = termGroup.localToWorld(new THREE.Vector3(0, 0.03, 0.03));
+
+    // handheld scanner + holster on the same stand
+    const holster = new THREE.Group();
+    box(0.045, 0.08, 0.03, BLK, 0, 0, 0, holster);
+    box(0.05, 0.012, 0.04, BLK, 0, 0.04, 0, holster);
+    const gun = new THREE.Group();
+    box(0.04, 0.035, 0.11, M(0x2a2e33), 0, 0.02, 0.01, gun);
+    box(0.03, 0.09, 0.035, M(0x2a2e33), 0, -0.04, -0.02, gun); // handle
+    box(0.025, 0.012, 0.03, M(0x1ae0a0), 0, 0.03, 0.055, gun); // scan window
+    gun.position.set(0, -0.02, 0.01); holster.add(gun);
+    holster.position.set(0.05, 0.18, 0.04); stand.add(holster);
+  }
+
+  // --- black receipt printer already exists; add a clear black housing if needed ---
+  const prPos = (world.printerPos || new THREE.Vector3(0.19, DESK_Y + 0.09, -0.33)).clone();
+  // a slightly larger black shell sitting under/around the live printer so it reads as black in the photo
+  box(0.18, 0.04, 0.20, BLK, prPos.x, DESK_Y + 0.02, prPos.z, GRP);
+
+  // --- small flatbed scanner with coloured glass top, next to the belt scan window ---
+  const fb = new THREE.Group();
+  box(0.34, 0.04, 0.24, BLK, 0, 0, 0, fb);
+  box(0.32, 0.008, 0.22, M(0x2a2e33), 0, 0.022, 0, fb);
+  const glass = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.28, 0.18),
+    new THREE.MeshBasicMaterial({ color: 0x1ad9a0, transparent: true, opacity: 0.55, depthWrite: false })
+  );
+  glass.rotation.x = -Math.PI / 2; glass.position.y = 0.028; fb.add(glass);
+  // faint scan bar
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.012), new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true, opacity: 0.7, depthWrite: false }));
+  bar.rotation.x = -Math.PI / 2; bar.position.set(0, 0.029, 0); fb.add(bar);
+  fb.position.set(-0.12, DESK_Y + 0.045, -0.72);
+  GRP.add(fb);
+
+  // --- red charity collection pot ---
+  const pot = new THREE.Group();
+  const potBody = cyl(0.055, 0.048, 0.12, M(0xc8102e), 16, pot); potBody.position.y = 0.06;
+  const lid = cyl(0.057, 0.057, 0.012, M(0xa00d24), 16, pot); lid.position.y = 0.125;
+  box(0.05, 0.006, 0.008, M(0x222), 0, 0.133, 0, pot); // coin slot
+  const potTex = canvasTex(256, 160, (g, w, h) => {
+    g.fillStyle = '#c8102e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 28px Arial'; g.textAlign = 'center';
+    g.fillText('Please support', w / 2, 58);
+    g.font = 'bold 36px Arial'; g.fillText('City Heart Fund', w / 2, 108);
+  });
+  const potLab = new THREE.Mesh(new THREE.PlaneGeometry(0.10, 0.065), new THREE.MeshBasicMaterial({ map: potTex }));
+  potLab.position.set(0, 0.06, 0.056); pot.add(potLab);
+  const potLab2 = potLab.clone(); potLab2.position.z = -0.056; potLab2.rotation.y = Math.PI; pot.add(potLab2);
+  pot.position.set(-0.48, DESK_Y + 0.085, -0.16);
+  GRP.add(pot);
+
+  // --- tall blue 'Play at this till' scratchcard stand (no real lottery logo) ---
+  const lot = new THREE.Group();
+  box(0.42, 1.62, 0.28, M(0x0d3d8c), 0, 0.81, 0, lot);
+  box(0.44, 0.04, 0.30, M(0x0a2e6a), 0, 1.64, 0, lot);
+  box(0.40, 0.06, 0.26, M(0x0a2e6a), 0, 0.03, 0, lot);
+  const lotHead = canvasTex(512, 160, (g, w, h) => {
+    g.fillStyle = '#0d3d8c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffd400'; g.font = 'bold 44px Arial'; g.textAlign = 'center';
+    g.fillText('Play at this till', w / 2, 70);
+    g.fillStyle = '#fff'; g.font = 'bold 22px Arial';
+    g.fillText('Scratch cards  ·  Ask the cashier', w / 2, 118);
+  });
+  const lotH = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.13), new THREE.MeshBasicMaterial({ map: lotHead }));
+  lotH.position.set(0, 1.50, 0.145); lot.add(lotH);
+  const games = [
+    ['Lucky Lines', '#c8102e', '£5'],
+    ['Gold Splash', '#f39200', '£3'],
+    ['Star Roll', '#5b2a86', '£2'],
+    ['Blueberry Win', '#1f4fbf', '£1']
+  ];
+  games.forEach((g, i) => {
+    const t = canvasTex(256, 160, (ctx, w, h) => {
+      ctx.fillStyle = g[1]; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(10, 10, w - 20, h - 20);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 32px Arial'; ctx.textAlign = 'center';
+      ctx.fillText(g[0], w / 2, 70);
+      ctx.font = 'bold 28px Arial'; ctx.fillText(g[2], w / 2, 115);
+    });
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.11), new THREE.MeshBasicMaterial({ map: t }));
+    const col = i % 2, row = (i / 2) | 0;
+    card.position.set(-0.09 + col * 0.18, 1.22 - row * 0.28, 0.145);
+    lot.add(card);
+    box(0.18, 0.12, 0.02, M(0x0a2e6a), -0.09 + col * 0.18, 1.22 - row * 0.28, 0.13, lot);
+  });
+  // stand to the customer side of Till 3, clear of the sit-down approach and the belt
+  lot.position.set(-1.72, 0, 0.35);
+  lot.rotation.y = 0.35;
+  scene.add(mergeGroup(lot));
+  if (typeof addCol === 'function') addCol(-1.72, 0.35, 0.50, 0.40);
+
+  // --- pink/white numbered box hanging high on a grey pillar ---
+  // hide the older hanging makeSign panel + v8.5a disc/blade so this is the lane number
+  if (typeof mySign !== 'undefined' && mySign) {
+    if (mySign.panel) mySign.panel.visible = false;
+    if (mySign.glow) mySign.glow.visible = false;
+  }
+  scene.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.geometry.parameters) return;
+    const w = o.geometry.parameters.width, h = o.geometry.parameters.height, r = o.geometry.parameters.radius;
+    if ((w === 0.55 && Math.abs(h - 0.18) < 0.01) || (w === 0.42 && Math.abs(h - 0.10) < 0.01) || (r === 0.14)) {
+      if (o.position.y > 1.5 && o.position.y < 2.5 && Math.abs(o.position.x - BELT.x) < 0.2) o.visible = false;
+    }
+  });
+  const pillarX = BELT.x, pillarZ = -2.32;
+  const pillar = cyl(0.045, 0.045, 3.15, M(0x9aa0a6), 12, GRP); pillar.position.set(pillarX, 1.575, pillarZ);
+  const pbase = cyl(0.10, 0.12, 0.05, M(0x8a9096), 12, GRP); pbase.position.set(pillarX, 0.025, pillarZ);
+  // pink/white box
+  const boxG = new THREE.Group();
+  box(0.38, 0.38, 0.22, M(PINK), 0, 0, 0, boxG);
+  box(0.34, 0.34, 0.04, M(0xffffff), 0, 0, 0.11, boxG);
+  box(0.34, 0.34, 0.04, M(0xffffff), 0, 0, -0.11, boxG);
+  const numTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ff4f8b'; g.font = 'bold 200px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('3', w / 2, h / 2 + 8);
+  });
+  const numA = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), new THREE.MeshBasicMaterial({ map: numTex }));
+  numA.position.z = 0.132; boxG.add(numA);
+  const numB = numA.clone(); numB.position.z = -0.132; numB.rotation.y = Math.PI; boxG.add(numB);
+  // slim pink cap
+  box(0.40, 0.03, 0.24, M(PINK), 0, 0.205, 0, boxG);
+  boxG.position.set(pillarX, 2.95, pillarZ);
+  GRP.add(boxG);
+  // small green 'open' lamp under the box
+  const lamp = cyl(0.025, 0.025, 0.02, new THREE.MeshBasicMaterial({ color: 0x22c55e }), 8, GRP);
+  lamp.position.set(pillarX, 2.72, pillarZ);
+
+  // --- BAKERY and Morning Goods wall signs behind the till (visible looking down the belt) ---
+  const bak = textPanel(2.6, 0.62, 'BAKERY', { bg: NAVY, fg: '#ffffff', sub: 'Freshly baked in store', px: 0.7 }, 512);
+  bak.position.set(-2.2, 3.05, -6.15); scene.add(bak);
+  const bakB = bak.clone(); bakB.rotation.y = Math.PI; bakB.position.z = -6.19; scene.add(bakB);
+  const mg = textPanel(2.4, 0.50, 'Morning Goods', { bg: NAVY, fg: '#ffd400', sub: 'Croissants  ·  Pastries  ·  Bread', px: 0.65 }, 512);
+  mg.position.set(1.6, 2.95, -6.15); scene.add(mg);
+  const mgB = mg.clone(); mgB.rotation.y = Math.PI; mgB.position.z = -6.19; scene.add(mgB);
+  // side-facing sign on the in-store bakery wall, toward the till bank
+  if (typeof BK !== 'undefined' && BK) {
+    const side = textPanel(2.2, 0.40, 'BAKERY', { bg: '#1f5fbf', fg: '#ffd400', sub: 'Morning Goods', px: 0.7 }, 512);
+    side.position.set(BK.x + 1.45, 2.35, BK.z + 0.05);
+    side.rotation.y = Math.PI / 2; // face +X, toward the tills
+    scene.add(side);
+  }
+
+  scene.add(mergeGroup(GRP));
+
+  // show the cashier (blue gilet, low chair, sideways) whenever the player is walking
+  const _layoutA2 = layout;
+  layout = function () {
+    _layoutA2.apply(this, arguments);
+    if (S.mode === 'walk' && cashierMesh && cashierMesh.userData && cashierMesh.userData.body) {
+      cashierMesh.visible = true;
+      cashierMesh.userData.body.visible = true;
+    }
+  };
+  try { if (window.__game) window.__game.layout = layout; } catch (e) {}
+
+  console.log('[v8.5a2] till photo-match ready');
+})();
