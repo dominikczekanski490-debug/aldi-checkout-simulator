@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.5a2 · till photo match · 28 Nov 2026';
+const VERSION = 'v8.5b · hero aisle packs · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -14748,4 +14748,374 @@ Object.assign(window.__game || (window.__game = {}), {
   try { if (window.__game) window.__game.layout = layout; } catch (e) {}
 
   console.log('[v8.5a2] till photo-match ready');
+})();
+// v8.5b — hero aisle / product close-up detail (append-only)
+(function v85bAisles() {
+  const TMP = new THREE.Object3D();
+  const ZER = new THREE.Matrix4().makeScale(0, 0, 0);
+
+  // --- high-res own-label pack faces (tint-friendly + dedicated) ---
+  const PACK = [
+    { brand: 'Harvest Pantry', name: 'Baked Beans', size: '415g', price: '65p', unit: '15.7p/100g', band: '#7a1c1c', accent: '#c62828' },
+    { brand: 'Cornfield', name: 'Corn Flakes', size: '500g', price: '89p', unit: '17.8p/100g', band: '#0d47a1', accent: '#1565c0' },
+    { brand: 'Daily Mill', name: 'Fusilli Pasta', size: '1kg', price: '£1.15', unit: '£1.15/kg', band: '#e65100', accent: '#f39200' },
+    { brand: 'Tea-Time', name: 'Digestives', size: '400g', price: '99p', unit: '24.8p/100g', band: '#4e342e', accent: '#8d6e63' }
+  ];
+  function paintPack(g, w, h, k) {
+    const P = PACK[k];
+    // kraft/white body so instance colours can still tint wings; strong print for close-ups
+    g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, h);
+    // scuffs
+    g.globalAlpha = 0.08;
+    for (let i = 0; i < 18; i++) {
+      g.fillStyle = i % 2 ? '#000' : '#fff';
+      g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 8 + Math.random() * 30, 1 + Math.random() * 3, Math.random(), 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    // brand band
+    g.fillStyle = P.band; g.fillRect(0, 0, w, 58);
+    g.fillStyle = '#ffd400'; g.fillRect(0, 58, w, 6);
+    g.fillStyle = '#fff'; g.font = 'bold 28px Arial'; g.textAlign = 'center';
+    g.fillText(P.brand, w / 2, 38);
+    // product window
+    g.fillStyle = '#fff'; g.fillRect(14, 78, w - 28, 110);
+    g.strokeStyle = P.accent; g.lineWidth = 4; g.strokeRect(14, 78, w - 28, 110);
+    g.fillStyle = '#111'; g.font = 'bold 32px Arial';
+    g.fillText(P.name, w / 2, 124);
+    g.font = 'bold 22px Arial'; g.fillStyle = '#333';
+    g.fillText(P.size, w / 2, 158);
+    // nutrition panel
+    g.fillStyle = '#fafafa'; g.fillRect(14, 200, w - 28, 78);
+    g.strokeStyle = '#222'; g.lineWidth = 2; g.strokeRect(14, 200, w - 28, 78);
+    g.fillStyle = '#111'; g.textAlign = 'left'; g.font = 'bold 13px Arial';
+    g.fillText('NUTRITION  (per 100g)', 22, 216);
+    g.font = '12px Arial';
+    g.fillText('Energy  382kJ / 91kcal', 22, 232);
+    g.fillText('Fat  0.5g   Salt  0.6g', 22, 246);
+    g.fillText('Sugars  4.8g   Fibre  3.7g', 22, 260);
+    // barcode
+    g.fillStyle = '#111';
+    const bx = 22, by = 290, bh = 36;
+    for (let i = 0; i < 48; i++) {
+      const ww = (i % 5 === 0) ? 3 : 1 + (i * 7 + k * 3) % 3;
+      if (i % 3 !== 2) g.fillRect(bx + i * 4.4, by, ww, bh);
+    }
+    g.font = '11px Arial'; g.textAlign = 'center';
+    g.fillText('5 012345 67890' + k, w / 2, by + bh + 14);
+    // price flash
+    g.fillStyle = P.accent; g.fillRect(0, h - 48, w, 48);
+    g.fillStyle = '#fff'; g.font = 'bold 26px Arial';
+    g.fillText(P.price, w / 2, h - 26);
+    g.font = 'bold 13px Arial';
+    g.fillText(P.unit, w / 2, h - 8);
+    // edge wear
+    g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2);
+  }
+  const PACKS = PACK.map((_, k) => canvasTex(256, 384, (g, w, h) => paintPack(g, w, h, k)));
+
+  // swap maps on existing wing / flushStock pack meshes
+  const oldPacks = (typeof aisleInst !== 'undefined' && aisleInst.packs) ? aisleInst.packs.slice() : [];
+  scene.traverse(o => {
+    const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    mats.forEach(m => {
+      if (!m || !m.map) return;
+      const i = oldPacks.indexOf(m.map);
+      if (i >= 0) { m.map = PACKS[i]; m.needsUpdate = true; }
+    });
+  });
+  if (typeof aisleInst !== 'undefined') aisleInst.packs = PACKS;
+
+  // --- main-hall coloured boxes → textured pack instancers (keep bm for makeGap) ---
+  if (typeof aisleInst !== 'undefined' && aisleInst.bm && aisleInst.boxes) {
+    const bm = aisleInst.bm, boxes = aisleInst.boxes;
+    const groups = [[], [], [], []];
+    boxes.forEach((_, i) => groups[i % 4].push(i));
+    const idxTo = new Array(boxes.length);
+    const col = new THREE.Color();
+    const mat = new THREE.Matrix4();
+    const ims = groups.map((idxs, v) => {
+      const im = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshLambertMaterial({ map: PACKS[v] }),
+        idxs.length
+      );
+      idxs.forEach((bi, j) => {
+        bm.getMatrixAt(bi, mat);
+        im.setMatrixAt(j, mat);
+        if (bm.instanceColor) { bm.getColorAt(bi, col); im.setColorAt(j, col); }
+        idxTo[bi] = { im, j };
+      });
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.frustumCulled = true;
+      scene.add(im);
+      return im;
+    });
+    const _set = bm.setMatrixAt.bind(bm);
+    bm.setMatrixAt = function (i, m) {
+      _set(i, m);
+      const rec = idxTo[i];
+      if (rec) { rec.im.setMatrixAt(rec.j, m); rec.im.instanceMatrix.needsUpdate = true; }
+    };
+    bm.visible = false;
+    aisleInst.packIMs = ims;
+  }
+
+  // --- higher-res shelf-edge tickets with unit prices ---
+  const stripT = canvasTex(1024, 64, (g, w, h) => {
+    g.fillStyle = '#f39200'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffd400'; g.fillRect(0, h - 5, w, 5);
+    const tickets = [
+      ['Harvest Beans', '65p', '15.7p/100g'],
+      ['Cornfield Flakes', '89p', '17.8p/100g'],
+      ['Daily Mill Pasta', '£1.15', '£1.15/kg'],
+      ['Tea-Time Biscuits', '99p', '24.8p/100g'],
+      ['Cowbelle Milk 4pt', '£1.45', '63.6p/pint'],
+      ['Village White Loaf', '75p', '9.4p/100g']
+    ];
+    const tw = w / 6;
+    g.textAlign = 'center';
+    tickets.forEach((t, i) => {
+      const x = i * tw;
+      g.fillStyle = '#111'; g.fillRect(x, 0, 3, h);
+      g.fillStyle = '#00005f'; g.font = 'bold 13px Arial'; g.fillText(t[0], x + tw / 2, 16);
+      g.fillStyle = '#111'; g.font = 'bold 22px Arial'; g.fillText(t[1], x + tw / 2, 38);
+      g.font = 'bold 12px Arial'; g.fillText(t[2], x + tw / 2, 54);
+    });
+  });
+  stripT.wrapS = THREE.RepeatWrapping; stripT.wrapT = THREE.ClampToEdgeWrapping;
+  if (typeof LABT73 !== 'undefined') {
+    // keep LABT73 identity so later code can still find it, but swap image
+    const c = LABT73.userData && LABT73.userData.canvas;
+    if (c) {
+      // just assign new map on meshes that use it, and retarget LABT73 if possible
+    }
+  }
+  scene.traverse(o => {
+    if (!o.isInstancedMesh || !o.material || !o.material.map) return;
+    const map = o.material.map;
+    const cv = map.userData && map.userData.canvas;
+    if (!cv) return;
+    // price-strip canvases are short and wide (h 32, w 256) painted with prices
+    if (cv.height <= 40 && cv.width >= 200) {
+      o.material.map = stripT;
+      o.material.needsUpdate = true;
+      stripT.repeat.copy(map.repeat || new THREE.Vector2(1, 1));
+      stripT.wrapS = THREE.RepeatWrapping;
+    }
+  });
+
+  // --- cardboard SRP tray texture on the brown tray instancer ---
+  const trayT = canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = '#c4a574'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 3) {
+      g.fillStyle = y % 6 === 0 ? 'rgba(90,60,30,0.18)' : 'rgba(255,255,255,0.08)';
+      g.fillRect(0, y, w, 1);
+    }
+    g.fillStyle = '#6d4c41'; g.fillRect(0, 0, w, 8); g.fillRect(0, h - 8, w, 8);
+    g.fillStyle = '#3e2723'; g.font = 'bold 22px Arial'; g.textAlign = 'center';
+    g.fillText('Harvest Pantry', w / 2, 48);
+    g.font = '16px Arial'; g.fillText('SRP  ·  shelf tray', w / 2, 72);
+    g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
+    g.globalAlpha = 0.12;
+    for (let i = 0; i < 10; i++) {
+      g.fillStyle = '#000';
+      g.fillRect(Math.random() * w, Math.random() * h, 20 + Math.random() * 40, 2);
+    }
+    g.globalAlpha = 1;
+  });
+  scene.traverse(o => {
+    if (!o.isInstancedMesh || !o.material || o.material.map) return;
+    if (!o.material.color || !o.material.color.getHex) return;
+    if (o.material.color.getHex() === 0xa47a4a && o.geometry && o.geometry.type === 'BoxGeometry') {
+      o.material = new THREE.MeshLambertMaterial({ map: trayT, color: 0xffffff });
+    }
+  });
+
+  // --- promo wobblers (instanced, two designs) ---
+  function wobTex(title, sub, bg, fg) {
+    return canvasTex(256, 320, (g, w, h) => {
+      g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#ffd400'; g.fillRect(0, 0, w, 16); g.fillRect(0, h - 16, w, 16);
+      g.fillStyle = fg; g.textAlign = 'center';
+      g.font = 'bold 48px Arial';
+      const lines = title.split('\n');
+      lines.forEach((l, i) => g.fillText(l, w / 2, 110 + i * 56));
+      g.font = 'bold 22px Arial';
+      g.fillText(sub, w / 2, 250);
+    });
+  }
+  const wobA = wobTex('2 for\n£1.50', 'Harvest Pantry', '#00005f', '#fff');
+  const wobB = wobTex('New in', 'Specialbuy  ·  99p', '#c8102e', '#fff');
+  const wobN = 70;
+  function placeWob(im, startSkip) {
+    let n = 0;
+    const aisles = [-8, -4, 0, 4, 8];
+    const levels = [0.48, 0.86, 1.24];
+    for (const x of aisles) for (const side of [-1, 1]) for (const y of levels) {
+      for (let z = -24.2 + startSkip; z < -9.2; z += 2.6) {
+        if (n >= wobN) return n;
+        TMP.position.set(x + side * 0.70, y + 0.11, z);
+        TMP.rotation.set(-0.18, side * Math.PI / 2, 0);
+        TMP.scale.set(1, 1, 1);
+        TMP.updateMatrix();
+        im.setMatrixAt(n++, TMP.matrix);
+      }
+    }
+    return n;
+  }
+  const wobIM1 = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.14, 0.18), new THREE.MeshBasicMaterial({ map: wobA, side: THREE.DoubleSide }), wobN);
+  const wobIM2 = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.14, 0.18), new THREE.MeshBasicMaterial({ map: wobB, side: THREE.DoubleSide }), wobN);
+  wobIM1.count = placeWob(wobIM1, 0);
+  wobIM2.count = placeWob(wobIM2, 1.3);
+  [wobIM1, wobIM2].forEach(im => { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = true; scene.add(im); });
+  const _cullB = () => {
+    if (!camera) return;
+    const x = camera.position.x, z = camera.position.z;
+    const near = z > -30 && z < 4 && x > -20 && x < 20;
+    wobIM1.visible = wobIM2.visible = near;
+  };
+  (function loopB() { _cullB(); requestAnimationFrame(loopB); })();
+
+  // --- cheap keypad match: "Scan" label on the PrehKeyTec swipe slot ---
+  if (typeof KB !== 'undefined' && KB.group) {
+    const scan = textPanel(0.016, 0.046, 'Scan', { bg: '#1a1a1c', fg: '#d0d0d0', px: 0.9 }, 64);
+    scan.rotation.set(0, Math.PI / 2, 0);
+    const u = KB.u || 0.024, cols = 10, W = cols * u + 0.05;
+    scan.position.set(W / 2 - 0.01, 0.03, 0);
+    KB.group.add(scan);
+  }
+
+  console.log('[v8.5b] aisle packs ready');
+})();
+// v8.5b2 — replace solid poking trays with thin open SRP trays under the packs
+(function v85bTrays() {
+  const TMP = new THREE.Object3D();
+  const MAT = new THREE.Matrix4();
+  const POS = new THREE.Vector3();
+  const QUA = new THREE.Quaternion();
+  const SCL = new THREE.Vector3();
+
+  // hide the old solid 7cm tray boxes (they poke into the aisle and block close-ups)
+  scene.traverse(o => {
+    if (!o.isInstancedMesh || !o.geometry || o.geometry.type !== 'BoxGeometry') return;
+    const n = Math.min(o.count || 0, 40);
+    if (!n) return;
+    let hits = 0;
+    for (let i = 0; i < n; i++) {
+      o.getMatrixAt(i, MAT); MAT.decompose(POS, QUA, SCL);
+      if (Math.abs(SCL.y - 0.07) < 0.008) hits++;
+    }
+    if (hits > n * 0.6) { o.visible = false; o.userData.oldSrp = true; }
+  });
+
+  if (typeof aisleInst === 'undefined' || !aisleInst.boxes || !aisleInst.boxes.length) {
+    console.log('[v8.5b2] no aisle boxes to tray');
+    return;
+  }
+
+  // group product facings into SRP runs
+  const buckets = new Map();
+  aisleInst.boxes.forEach(b => {
+    const [x, cy, z, w, hh, dd, c, gx, side] = b;
+    const shelfY = cy - hh / 2 - 0.03;
+    const key = gx.toFixed(2) + '|' + side + '|' + shelfY.toFixed(3);
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push({ z, w, dd, gx, side, shelfY });
+  });
+  const runs = [];
+  buckets.forEach(list => {
+    list.sort((a, b) => a.z - b.z);
+    let cur = [list[0]];
+    for (let i = 1; i < list.length; i++) {
+      const prev = cur[cur.length - 1];
+      const prevEnd = prev.z + prev.w / 2;
+      if (list[i].z - list[i].w / 2 - prevEnd < 0.12) cur.push(list[i]);
+      else { runs.push(cur); cur = [list[i]]; }
+    }
+    runs.push(cur);
+  });
+
+  const kraft = canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = '#cbb089'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      g.fillStyle = y % 4 === 0 ? 'rgba(80,50,25,0.16)' : 'rgba(255,255,255,0.07)';
+      g.fillRect(0, y, w, 1);
+    }
+    g.fillStyle = '#6d4c41'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6);
+    g.fillStyle = '#5d4037'; g.font = 'bold 18px Arial'; g.textAlign = 'center';
+    g.fillText('Harvest Pantry', w / 2, 70);
+    g.strokeStyle = 'rgba(0,0,0,0.2)'; g.lineWidth = 3; g.strokeRect(4, 4, w - 8, h - 8);
+  });
+  const mat = new THREE.MeshLambertMaterial({ map: kraft, color: 0xffffff });
+
+  const baseIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, runs.length);
+  const lipIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, runs.length);
+  // thin side walls (open tray)
+  const sideIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, runs.length * 2);
+  let si = 0;
+  runs.forEach((run, i) => {
+    const gx = run[0].gx, side = run[0].side, shelfY = run[0].shelfY;
+    const z0 = run[0].z - run[0].w / 2;
+    const z1 = run[run.length - 1].z + run[run.length - 1].w / 2;
+    const len = Math.max(0.12, z1 - z0);
+    const midZ = (z0 + z1) / 2;
+    const maxD = run.reduce((m, r) => Math.max(m, r.dd), 0.18);
+    // flush with the shelf edge (~0.67 from gondola centre); do not poke past it
+    const edge = gx + side * 0.66;
+    const back = gx + side * (0.25 + maxD / 2 - maxD / 2); // back of packs ≈ gx+side*0.25
+    const inner = gx + side * 0.24;
+    const depth = Math.max(0.16, Math.abs(edge - inner) - 0.002);
+    const baseX = (edge + inner) / 2;
+    const baseY = shelfY + 0.005; // thin floor under the packs (~1cm)
+
+    TMP.position.set(baseX, baseY, midZ);
+    TMP.quaternion.identity();
+    TMP.scale.set(depth, 0.008, len);
+    TMP.updateMatrix();
+    baseIM.setMatrixAt(i, TMP.matrix);
+
+    // 3cm front lip, 1.2cm thick, flush with the shelf edge
+    const lipX = edge - side * 0.006;
+    TMP.position.set(lipX, shelfY + 0.015, midZ);
+    TMP.scale.set(0.012, 0.03, len);
+    TMP.updateMatrix();
+    lipIM.setMatrixAt(i, TMP.matrix);
+
+    // short side walls, same 3cm height, not taller than the lip
+    const half = len / 2 - 0.006;
+    for (const sz of [midZ - half, midZ + half]) {
+      TMP.position.set(baseX, shelfY + 0.015, sz);
+      TMP.scale.set(depth, 0.03, 0.008);
+      TMP.updateMatrix();
+      sideIM.setMatrixAt(si++, TMP.matrix);
+    }
+  });
+  sideIM.count = si;
+  [baseIM, lipIM, sideIM].forEach(im => {
+    im.instanceMatrix.needsUpdate = true;
+    im.computeBoundingSphere();
+    im.frustumCulled = true;
+    im.userData.srp85 = true;
+    scene.add(im);
+  });
+
+  // LOD: hide wing/extension pack instancers when walking the main hall (keeps calls near 1030)
+  const mainPacks = (aisleInst.packIMs || []);
+  const farPacks = [];
+  const packMaps = (aisleInst.packs || []);
+  scene.traverse(o => {
+    if (!o.isInstancedMesh || !o.material || !o.material.map) return;
+    if (packMaps.indexOf(o.material.map) < 0) return;
+    if (mainPacks.indexOf(o) < 0) farPacks.push(o);
+  });
+  const _cullT = () => {
+    if (!camera) return;
+    const x = camera.position.x, z = camera.position.z;
+    const inMain = z > -30 && z < 6 && x > -16 && x < 16;
+    farPacks.forEach(o => { o.visible = !inMain; });
+  };
+  (function loopT() { _cullT(); requestAnimationFrame(loopT); })();
+
+  console.log('[v8.5b2] thin open SRP trays ready', runs.length);
 })();
