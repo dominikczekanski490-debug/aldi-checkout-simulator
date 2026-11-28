@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.0 · drive the car, town shops, traffic lights · 28 Nov 2026';
+const VERSION = 'v8.1 · playground, pitch, station, emergency, night lights · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -12932,4 +12932,220 @@ try {
   if (window.__game) Object.assign(window.__game, {
     CAR, getInCar, getOutCar, openShop80, SHOPS80, VERSION, LIGHTS80, updateDrive
   });
+} catch (e) {}
+
+/* ===== v8.1 — town world: playground, pitch, station, emergency, night lamps ===== */
+
+const TOWN81 = { ev: [], train: null, glows: [], sirenT: 0 };
+
+function addGlowLamp(x, y, z, parent) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe7b0, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  m.position.set(x, y, z); (parent || scene).add(m);
+  TOWN81.glows.push(m);
+  return m;
+}
+
+(function playgroundAndPitch() {
+  const host = (PERF && PERF.groups && PERF.groups.town) || scene;
+  const g = new THREE.Group();
+  /* swings in Millfield Park */
+  const sx = 93, sz = 49;
+  box(3.6, 0.1, 0.1, M(0x555555), 0, 2.2, 0, g);
+  for (const x of [-1.5, 1.5]) box(0.08, 2.2, 0.08, M(0x555555), x, 1.1, 0, g);
+  for (const x of [-0.6, 0.6]) {
+    box(0.03, 1.1, 0.03, M(0x333333), x, 1.1, 0, g);
+    box(0.45, 0.06, 0.16, M(0x1d4e89), x, 0.55, 0, g);
+  }
+  /* slide */
+  box(0.5, 1.5, 0.5, M(0xeeeeee), 3.2, 0.75, 0, g);
+  const sl = box(0.5, 0.08, 2.2, M(0xc8102e), 3.2, 0.9, 1.1, g); sl.rotation.x = -0.7;
+  box(0.08, 0.9, 0.08, M(0xeeeeee), 3.0, 0.45, 1.9, g);
+  box(0.08, 0.9, 0.08, M(0xeeeeee), 3.4, 0.45, 1.9, g);
+  /* roundabout */
+  const rb = cyl(0.9, 0.9, 0.12, M(0xf39200), 10, g); rb.position.set(-3.1, 0.2, 1.2);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2;
+    box(0.08, 0.35, 0.5, M(0x0b1f5c), -3.1 + Math.cos(a) * 0.55, 0.42, 1.2 + Math.sin(a) * 0.55, g);
+  }
+  /* two children playing – only if not LOW too heavy, still add 2 */
+  for (let i = 0; i < 2; i++) {
+    const p = (typeof buildPerson === 'function') ? buildPerson() : box(0.3, 1.1, 0.3, M(0xffcc99), 0, 0.55, 0, g);
+    p.position.set(-1 + i * 2.2, 0, 1.6); p.rotation.y = i ? -0.6 : 0.4; g.add(p);
+  }
+  const sign = textPanel(3.4, 0.45, 'PLAYGROUND', { bg: '#2f6b32', fg: '#fff', px: 0.7 }, 256);
+  sign.position.set(0, 1.4, 3.2); g.add(sign);
+  g.position.set(sx, 0, sz);
+  host.add(g);
+  addI({ pos: V(sx, 1, sz), r: 3.2, prio: 1.4, label: () => '🎠 Millfield playground', use: () => say('🎠 Kids are on the swings and the slide – the park is a lovely place to wander.', 2800) });
+  if (typeof dest === 'function') dest('Playground', sx, sz + 2, 0, Math.PI, 'Outside');
+
+  /* football pitch south-east of the park */
+  const px = 128, pz = 36;
+  const pitch = new THREE.Group();
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(22, 14), new THREE.MeshLambertMaterial({ color: 0x3d8f3a }));
+  grass.rotation.x = -Math.PI / 2; grass.position.y = 0.025; pitch.add(grass);
+  const lineM = B(0xf5f5f0);
+  box(20.4, 0.03, 0.08, lineM, 0, 0.04, 6.5, pitch);
+  box(20.4, 0.03, 0.08, lineM, 0, 0.04, -6.5, pitch);
+  box(0.08, 0.03, 13, lineM, 10.2, 0.04, 0, pitch);
+  box(0.08, 0.03, 13, lineM, -10.2, 0.04, 0, pitch);
+  box(0.08, 0.03, 13, lineM, 0, 0.04, 0, pitch);
+  const circ = new THREE.Mesh(new THREE.RingGeometry(1.7, 1.85, 20), new THREE.MeshBasicMaterial({ color: 0xf5f5f0, side: THREE.DoubleSide }));
+  circ.rotation.x = -Math.PI / 2; circ.position.y = 0.04; pitch.add(circ);
+  function goal(x, ry) {
+    const gg = new THREE.Group();
+    box(0.08, 1.6, 0.08, M(0xeeeeee), 0, 0.8, 2.0, gg);
+    box(0.08, 1.6, 0.08, M(0xeeeeee), 0, 0.8, -2.0, gg);
+    box(0.08, 0.08, 4.08, M(0xeeeeee), 0, 1.6, 0, gg);
+    gg.position.x = x; gg.rotation.y = ry || 0; pitch.add(gg);
+  }
+  goal(-10.0, 0); goal(10.0, 0);
+  const ps = textPanel(4.2, 0.5, 'MILLFIELD PITCH', { bg: '#1b5e20', fg: '#fff', px: 0.65 }, 256);
+  ps.position.set(0, 1.5, 8.2); pitch.add(ps);
+  /* a ball + two kickabout people */
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), M(0xf5f5f0)); ball.position.set(1.2, 0.18, 0.4); pitch.add(ball);
+  TOWN81.ball = ball;
+  for (let i = 0; i < 2; i++) {
+    const p = (typeof buildPerson === 'function') ? buildPerson() : box(0.3, 1.1, 0.3, M(0x1565c0), 0, 0.55, 0, pitch);
+    p.position.set(-2 + i * 5, 0, i ? -1 : 1); pitch.add(p);
+  }
+  pitch.position.set(px, 0, pz);
+  host.add(pitch);
+  addI({ pos: V(px, 1, pz), r: 6, prio: 1.2, label: () => '⚽ Millfield Pitch', use: () => say('⚽ A friendly kick-about on the park pitch. The goals are up and the grass is tidy.', 2600) });
+  if (typeof dest === 'function') dest('Football pitch', px, pz + 6, 0, Math.PI, 'Outside');
+})();
+
+(function millfieldStation() {
+  const host = (PERF && PERF.groups && PERF.groups.town) || scene;
+  const g = new THREE.Group();
+  const sx = 78, sz = 30;
+  /* tracks – instanced sleepers */
+  const track = new THREE.Group();
+  box(80, 0.08, 0.2, M(0x444444), 20, 0.08, 0, track);
+  box(80, 0.08, 0.2, M(0x444444), 20, 0.08, 1.4, track);
+  const sl = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.08, 2.0), M(0x5c3a1e), 40);
+  const dum = new THREE.Object3D();
+  for (let i = 0; i < 40; i++) { dum.position.set(i * 2.0, 0.04, 0.7); dum.updateMatrix(); sl.setMatrixAt(i, dum.matrix); }
+  track.add(sl);
+  track.position.set(-20, 0, 0); g.add(track);
+  /* platform + hall */
+  box(24, 0.5, 3.2, M(0x9aa0a6), 0, 0.4, 3.2, g);
+  box(10, 3.2, 4.4, M(0xd8d2c8), -4, 2.1, 5.8, g);
+  box(10.3, 0.45, 4.6, M(0x0b1f5c), -4, 3.75, 5.8, g);
+  const sg = textPanel(7.2, 0.7, 'MILLFIELD STATION', { bg: '#0b1f5c', fg: '#ffd400', sub: 'Platform 1 · Town & Coast', subFg: '#fff', px: 0.55 }, 256);
+  sg.position.set(-4, 3.8, 8.2); g.add(sg);
+  box(2.4, 2.2, 0.08, M(0x89c4e8), -4, 1.6, 8.05, g);
+  addCol(sx - 4, sz + 5.8, 10.3, 4.6);
+  addCol(sx, sz + 3.2, 24, 2.4);
+  /* lamp glows on the platform */
+  addGlowLamp(-8, 3.3, 3.2, g); addGlowLamp(6, 3.3, 3.2, g);
+  g.position.set(sx, 0, sz);
+  host.add(g);
+  /* a little train that shuttles */
+  const tr = new THREE.Group();
+  box(3.4, 1.6, 1.6, M(0x1d4e89), 0, 1.15, 0.7, tr);
+  box(2.8, 0.9, 1.5, M(0x89c4e8), 0, 2.15, 0.7, tr);
+  box(3.2, 1.4, 1.55, M(0xeeeeee), -3.6, 1.05, 0.7, tr);
+  box(3.2, 1.4, 1.55, M(0xc8102e), -7.0, 1.05, 0.7, tr);
+  for (const x of [1.1, -1.1, -2.6, -4.6, -6.0, -8.0]) {
+    const w = cyl(0.28, 0.28, 0.18, M(0x111111), 8, tr); w.rotation.z = Math.PI / 2; w.position.set(x, 0.3, 0.05);
+    const w2 = w.clone(); w2.position.z = 1.35; tr.add(w2);
+  }
+  const nose = textPanel(1.4, 0.3, 'COASTER', { bg: '#1d4e89', fg: '#fff', px: 0.7 }, 128);
+  nose.position.set(1.75, 1.5, 0.7); nose.rotation.y = Math.PI / 2; tr.add(nose);
+  tr.position.set(sx + 8, 0, sz + 0.7);
+  host.add(tr);
+  TOWN81.train = { m: tr, x: sx + 8, t: 0, dir: 1, z: sz + 0.7 };
+  addI({ pos: V(sx - 4, 1, sz + 8), r: 2.6, prio: 1.6, label: () => '🚂 Millfield Station', use: () => say('🚂 Millfield Station – trains on the Town & Coast line rumble through. Watch from the platform!', 2800) });
+  if (typeof dest === 'function') dest('Millfield Station', sx, sz + 8, 0, Math.PI, 'Outside');
+})();
+
+(function emergencyCars() {
+  function lightBar(parent, col) {
+    const b = box(0.7, 0.12, 0.28, B(col), 0, 1.62, -0.15, parent);
+    return b;
+  }
+  const hostTown = (PERF && PERF.groups && PERF.groups.town) || scene;
+  /* police – reuse builder if present */
+  let police;
+  if (typeof buildPoliceCar === 'function') police = buildPoliceCar();
+  else { police = buildCar(0x1a237e); lightBar(police, 0x3b82f6); }
+  police.position.set(100, 0, 77.6); scene.add(police);
+  const amb = buildCar(0xf5f5f0);
+  box(1.82, 0.5, 1.6, M(0xf39200), 0, 1.15, 0.1, amb);
+  const abar = lightBar(amb, 0x22c55e);
+  amb.position.set(140, 0, 74.4); scene.add(amb);
+  if (hostTown && hostTown !== scene) { try { hostTown.attach(police); hostTown.attach(amb); } catch (e) {} }
+  TOWN81.ev.push({ m: police, x: 100, z: 77.6, v: 11, lane: 1, kind: 'police', bar: police }, { m: amb, x: 140, z: 74.4, v: -10, lane: -1, kind: 'ambulance', bar: abar });
+})();
+
+function updateTown81(dt) {
+  /* train shuttle */
+  const T = TOWN81.train;
+  if (T && T.m && !(PERF && PERF.groups && PERF.groups.town && !PERF.groups.town.visible)) {
+    T.t += dt;
+    T.x += T.dir * 9 * dt;
+    if (T.x > 150) T.dir = -1;
+    if (T.x < 50) T.dir = 1;
+    T.m.position.x = T.x; T.m.position.z = T.z;
+    T.m.rotation.y = T.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+  }
+  if (TOWN81.ball) TOWN81.ball.position.x = 1.2 + Math.sin(now() / 700) * 1.6;
+  /* emergency AI along the high street, flashing */
+  TOWN81.sirenT += dt;
+  const flash = Math.sin(now() / 80) > 0;
+  for (const c of TOWN81.ev) {
+    if (!c.m) continue;
+    if (PERF && PERF.groups && PERF.groups.town && !PERF.groups.town.visible && !(CAR && CAR.on && CAR.x > 50)) continue;
+    const hx = c.lane > 0 ? 1 : -1;
+    if (typeof lightStop === 'function' && lightStop(c.x, c.z, hx, 0)) { /* creep */ c.x += hx * 0.4 * dt; }
+    else c.x += hx * Math.abs(c.v) * dt;
+    if (c.lane > 0) { if (c.x > 190) c.x = 72; c.z = 77.6; c.m.rotation.y = Math.PI / 2; }
+    else { if (c.x < 72) c.x = 190; c.z = 74.4; c.m.rotation.y = -Math.PI / 2; }
+    c.m.position.x = c.x; c.m.position.z = c.z;
+    /* flash light bar if we can find a child basic-material box on top */
+    c.m.traverse(o => {
+      if (o.isMesh && o.material && o.material.isMeshBasicMaterial && o.position.y > 1.4 && o !== c.m) {
+        o.material.color.setHex(c.kind === 'ambulance' ? (flash ? 0x22c55e : 0xf8fafc) : (flash ? 0x3b82f6 : 0xef4444));
+      }
+    });
+  }
+  /* soft siren only when nearby */
+  if (S.mode === 'walk' && !LOW && TOWN81.ev.length) {
+    const px = (CAR && CAR.on) ? CAR.x : player.pos.x, pz = (CAR && CAR.on) ? CAR.z : player.pos.z;
+    for (const c of TOWN81.ev) {
+      const d = Math.hypot(c.x - px, c.z - pz);
+      if (d < 18 && TOWN81.sirenT > 1.6) { TOWN81.sirenT = 0; tone(c.kind === 'police' ? 880 : 620, 0.12, 'sine', 0.03 * clamp(1 - d / 18, 0, 1)); }
+    }
+  }
+}
+
+const _ut81 = typeof updateTown === 'function' ? updateTown : function () {};
+updateTown = function (dt) { _ut81(dt); updateTown81(dt); };
+
+/* night-time street lamp glows (no extra point lights) */
+(function moreStreetGlows() {
+  const spots = [];
+  for (let i = 0; i < (LOW ? 6 : 12); i++) spots.push([85 + i * 8, 5.2, i % 2 ? 81.2 : 70.8]);
+  for (let z = 24; z <= 72; z += 16) spots.push([28, 5.2, z]);
+  const host = scene;
+  for (const [x, y, z] of spots) addGlowLamp(x, y, z, host);
+})();
+
+const _applyEnv81 = typeof applyEnv === 'function' ? applyEnv : null;
+if (_applyEnv81) {
+  applyEnv = function () {
+    _applyEnv81();
+    let h = X.tod; if (X.timeMode === 'day') h = 13; if (X.timeMode === 'sunset') h = 17.9; if (X.timeMode === 'night') h = 22.5;
+    const n = (typeof dnState === 'function') ? dnState(h).n : 0;
+    for (const m of TOWN81.glows) {
+      if (!m.material) continue;
+      m.material.opacity = n * 0.9;
+      m.visible = n > 0.12;
+    }
+  };
+}
+
+try {
+  if (window.__game) Object.assign(window.__game, { TOWN81, VERSION, applyEnv });
 } catch (e) {}
