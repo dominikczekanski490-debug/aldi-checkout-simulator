@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v7.9.3 · till buttons press in place, smoother on phone · 28 Nov 2026';
+const VERSION = 'v8.0 · drive the car, town shops, traffic lights · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -12442,3 +12442,494 @@ try {
   }
 } catch (e) {}
 refreshCull(true);
+
+/* ===== v8.0 — drivable car, town shops, traffic lights ===== */
+
+const CAR = {
+  on: false, mesh: null, x: 28, z: 18, yaw: Math.PI, speed: 0,
+  accel: false, brake: false, rev: false, steer: 0,
+  hornT: 0, cam: new THREE.Vector3(), look: new THREE.Vector3()
+};
+
+(function injectCarUI() {
+  if ($('#css80')) return;
+  const s = document.createElement('style'); s.id = 'css80';
+  s.textContent = `
+  #hud.car #joy{opacity:.95}
+  #hud.car .runBtn,#hud.car .walkbtns,#hud.car .lookhint,#hud.car .flyBtns{display:none!important}
+  #carUI{display:none;position:absolute;right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 22px);z-index:40;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:auto}
+  #hud.car #carUI{display:flex}
+  #carUI button{min-width:96px;padding:11px 14px;border:0;border-radius:14px;font:inherit;font-weight:800;color:#fff;background:#0b1f5c;box-shadow:0 3px 0 #00000055}
+  #carUI button:active{transform:translateY(2px);box-shadow:none}
+  #carUI #bAccel{background:#15803d}
+  #carUI #bBrake{background:#b45309}
+  #carUI #bRev{background:#334155}
+  #carUI #bHorn{background:#0b1f5c}
+  #carUI #bGetOut{background:#c8102e}
+  #carSpeed{position:absolute;left:50%;top:74px;transform:translateX(-50%);z-index:40;display:none;background:rgba(11,31,92,.9);color:#fff;border-radius:12px;padding:6px 14px;font-weight:800;border-bottom:3px solid #f39200;white-space:nowrap;pointer-events:none}
+  #hud.car #carSpeed{display:block}
+  #bGetIn{display:none;position:absolute;left:50%;bottom:calc(var(--sb) + 150px);transform:translateX(-50%);z-index:41;padding:12px 18px;border:0;border-radius:16px;font:inherit;font-weight:800;background:#f39200;color:#00005f;box-shadow:0 4px 0 #9a5a00;pointer-events:auto}
+  #bGetIn.on{display:block}
+  `;
+  document.head.appendChild(s);
+  const ui = document.createElement('div'); ui.id = 'carUI';
+  ui.innerHTML = '<button id="bAccel" type="button">🏎️ Accel</button><button id="bBrake" type="button">🛑 Brake</button><button id="bRev" type="button">↩️ Reverse</button><button id="bHorn" type="button">📯 Horn</button><button id="bGetOut" type="button">🚪 Get out</button>';
+  const hud = $('#hud') || document.body;
+  hud.appendChild(ui);
+  const sp = document.createElement('div'); sp.id = 'carSpeed'; hud.appendChild(sp);
+  const gi = document.createElement('button'); gi.id = 'bGetIn'; gi.type = 'button'; gi.textContent = '🚗 Get in car';
+  hud.appendChild(gi);
+  function hold(id, key) {
+    const el = $(id); if (!el) return;
+    const down = e => { e.preventDefault(); CAR[key] = true; };
+    const up = () => { CAR[key] = false; };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+  }
+  hold('#bAccel', 'accel'); hold('#bBrake', 'brake'); hold('#bRev', 'rev');
+  $('#bHorn').addEventListener('pointerdown', e => { e.preventDefault(); carHorn(); });
+  $('#bGetOut').onclick = () => getOutCar();
+  $('#bGetIn').onclick = () => getInCar();
+})();
+
+function carHorn() {
+  if (CAR.hornT > 0) return;
+  CAR.hornT = 0.35;
+  tone(140, 0.28, 'square', 0.1);
+  tone(180, 0.22, 'square', 0.08, 0.05);
+  say('📯 Beep beep!', 800);
+}
+
+(function buildPlayerCarAndRoad() {
+  /* connector road: car-park aisle at x=28 up to the bus / high street at z=76 */
+  const roadM = M(0x4a4e55);
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 58), roadM);
+  strip.rotation.x = -Math.PI / 2; strip.position.set(28, 0.02, 47); scene.add(strip);
+  const dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.02, 2.0), B(0xf5f0d0), 16);
+  const dum = new THREE.Object3D();
+  for (let i = 0; i < 16; i++) { dum.position.set(28, 0.04, 22 + i * 3.4); dum.updateMatrix(); dashes.setMatrixAt(i, dum.matrix); }
+  scene.add(dashes);
+  /* staff bay mark */
+  const bay = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 6.2), new THREE.MeshBasicMaterial({ color: 0xf39200, transparent: true, opacity: 0.35, depthWrite: false }));
+  bay.rotation.x = -Math.PI / 2; bay.position.set(28, 0.03, 18); scene.add(bay);
+  const pl = textPanel(3.0, 0.4, 'YOUR CAR', { bg: '#00005f', fg: '#ffd400', px: 0.7 }, 256);
+  pl.rotation.x = -Math.PI / 2; pl.position.set(28, 0.05, 21.4); scene.add(pl);
+
+  const mesh = buildCar(0x00005f);
+  /* a little staff stripe so you can spot it */
+  box(1.82, 0.08, 0.18, M(0xf39200), 0, 0.95, 0.2, mesh);
+  const tag = textPanel(1.1, 0.22, 'STAFF', { bg: '#f39200', fg: '#00005f', px: 0.75 }, 128);
+  tag.position.set(0, 1.55, 0.9); mesh.add(tag);
+  mesh.position.set(CAR.x, 0, CAR.z);
+  mesh.rotation.y = CAR.yaw + Math.PI; /* model hood is +Z; yaw 0 drives -Z */
+  scene.add(mesh);
+  CAR.mesh = mesh;
+
+  addI({
+    posFn: () => V(CAR.x, 1, CAR.z),
+    r: 3.2, prio: 3,
+    label: () => CAR.on ? null : '🚗 Get in car',
+    use: () => getInCar()
+  });
+})();
+
+const SHOPS80 = [
+  { id: 'petrol', name: 'Pineview Petrol', item: 'A full tank + a pack of mints', price: 8, icon: '⛽',
+    blurb: 'Fill up and grab a mint from the kiosk. No real brand – just a friendly forecourt.',
+    x: 52, z: 66, w: 14, d: 12, col: 0x1b5e20, yaw: 0 },
+  { id: 'bakery', name: 'Crumb & Crust Bakery', item: 'A warm crusty loaf', price: 3, icon: '🥖',
+    blurb: 'Baked fresh behind the counter. It smells lovely in here.',
+    x: 172, z: 83.2, w: 8.2, d: 6.2, col: 0x8b5a2b, yaw: 0 },
+  { id: 'toys', name: 'Little Lantern Toys', item: 'A wooden toy car', price: 5, icon: '🧸',
+    blurb: 'Shelves of original toys – nothing branded, just fun little things.',
+    x: 148, z: 83.2, w: 8.2, d: 6.2, col: 0xc05621, yaw: 0 },
+  { id: 'chips', name: 'The Salty Plaice', item: 'Fish & chips in paper', price: 6, icon: '🍟',
+    blurb: 'Hot, crispy and wrapped in paper. Vinegar’s on the counter.',
+    x: 172, z: 68.8, w: 8.2, d: 6.2, col: 0x0b4f6c, yaw: Math.PI }
+];
+
+function openShop80(sh) {
+  if (S.modal) return;
+  showInfo(sh.icon + ' ' + sh.name,
+    `<p>${sh.blurb}</p><p style="font-size:18px;font-weight:800">${sh.icon} ${sh.item} — ${sh.price} coins</p><p class="fine">You have ${X.coins || 0} coins.</p><button type="button" id="buyShop80" class="big">Buy it</button>`,
+    'Maybe later');
+  const b = $('#buyShop80');
+  if (b) b.onclick = ev => {
+    ev.preventDefault();
+    if ((X.coins || 0) < sh.price) { sfx.buzz && sfx.buzz(); return say('Not enough coins yet – earn some on the till first.', 2200); }
+    X.coins -= sh.price;
+    if (typeof addCoins === 'function') { /* HUD */ const el = $('#sCoins'); if (el) el.textContent = X.coins; }
+    else { const el = $('#sCoins'); if (el) el.textContent = X.coins; }
+    try { saveProg(); } catch (e) {}
+    if (typeof closeModal === 'function') { S.paused = false; closeModal(); }
+    sfx.till && sfx.till();
+    say(`${sh.icon} You bought: ${sh.item}. Enjoy!`, 2600);
+  };
+}
+
+(function buildTownShops80() {
+  const host = (typeof PERF !== 'undefined' && PERF.groups && PERF.groups.town) ? PERF.groups.town : scene;
+  function building(sh, extra) {
+    const g = new THREE.Group();
+    box(sh.w, 3.4, sh.d, M(0xe8e4dc), 0, 1.7, 0, g);
+    box(sh.w + 0.3, 0.7, sh.d + 0.3, M(sh.col), 0, 3.55, 0, g);
+    const face = sh.z > 76 ? -1 : 1;
+    const sg = textPanel(Math.min(6.4, sh.w - 0.6), 0.6, sh.name, { bg: '#' + sh.col.toString(16).padStart(6, '0'), fg: '#fff', px: 0.55 }, 256);
+    sg.position.set(0, 3.55, face * (sh.d / 2 + 0.16)); if (face < 0) sg.rotation.y = Math.PI; if (sg.material) sg.material.side = THREE.DoubleSide; g.add(sg);
+    /* windows + door gap (no collider in the doorway) */
+    box(2.2, 1.6, 0.08, M(0x89c4e8), -1.6, 1.5, face * (sh.d / 2 + 0.05), g);
+    box(1.1, 2.2, 0.08, M(0x4a2c12), 1.2, 1.15, face * (sh.d / 2 + 0.05), g);
+    addCol(sh.x, sh.z, sh.w + 0.2, sh.d + 0.2);
+    /* carve the door by not blocking the front-centre – add two side walls instead of full box:
+       the full addCol is simple; a slightly shorter front is fine. Players use the popup. */
+    /* parking bays in front */
+    const pz = sh.z + face * (sh.d / 2 + 3.4);
+    for (let i = -1; i <= 1; i++) {
+      const bx = sh.x + i * 2.8;
+      const bay = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 4.6), new THREE.MeshBasicMaterial({ color: 0xf2f2f2, transparent: true, opacity: 0.18, depthWrite: false }));
+      bay.rotation.x = -Math.PI / 2; bay.position.set(bx, 0.03, pz); g.add(bay);
+    }
+    const park = textPanel(2.8, 0.28, 'P  PARK HERE', { bg: '#0b1f5c', fg: '#fff', px: 0.7 }, 128);
+    park.rotation.x = -Math.PI / 2; park.position.set(sh.x, 0.045, pz + face * 2.6); g.add(park);
+    /* simple interior: a counter */
+    box(2.4, 1.0, 0.7, M(0x6d4c2b), 0, 0.55, -face * 0.6, g);
+    g.position.set(sh.x, 0, sh.z);
+    host.add(g);
+    addI({ pos: V(sh.x + 1.2, 1, sh.z + face * (sh.d / 2 + 1.1)), r: 2.4, prio: 2.2,
+      label: () => sh.icon + ' ' + sh.name, use: () => openShop80(sh) });
+    if (typeof dest === 'function') dest(sh.name, sh.x, sh.z + face * (sh.d / 2 + 3), 0, face > 0 ? 0 : Math.PI, 'Outside');
+    if (extra) extra(g, face);
+  }
+
+  /* petrol station – canopy, pumps, kiosk */
+  {
+    const sh = SHOPS80[0];
+    const g = new THREE.Group();
+    /* kiosk */
+    box(6.4, 3.0, 5.0, M(0xf4f0e6), -3.4, 1.5, 1.0, g);
+    box(6.6, 0.55, 5.2, M(sh.col), -3.4, 3.2, 1.0, g);
+    const sg = textPanel(5.6, 0.7, 'PINEVIEW PETROL', { bg: '#1b5e20', fg: '#fff', sub: 'Fuel · Mints · Air', subFg: '#ffd400', px: 0.55 }, 256);
+    sg.position.set(-3.4, 3.25, 3.7); g.add(sg);
+    addCol(sh.x - 3.4, sh.z + 1.0, 6.6, 5.2);
+    /* canopy + pumps (instanced) */
+    box(12, 0.2, 8, M(0x1b5e20), 3.0, 3.6, -1.2, g);
+    for (const x of [0.6, 3.0, 5.4]) { box(0.2, 3.5, 0.2, M(0x555555), x, 1.75, -4.8, g); box(0.2, 3.5, 0.2, M(0x555555), x, 1.75, 2.4, g); }
+    const pumpG = new THREE.BoxGeometry(0.55, 1.4, 0.45);
+    const pumps = new THREE.InstancedMesh(pumpG, M(0x1b5e20), 3);
+    const dum = new THREE.Object3D();
+    [0.6, 3.0, 5.4].forEach((x, i) => { dum.position.set(x, 0.7, -1.2); dum.updateMatrix(); pumps.setMatrixAt(i, dum.matrix); });
+    g.add(pumps);
+    box(0.55, 0.2, 0.2, B(0xf59e0b), 0.6, 1.35, -1.2, g);
+    const fore = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), M(0x4a4e55));
+    fore.rotation.x = -Math.PI / 2; fore.position.set(2, 0.02, -0.5); g.add(fore);
+    g.position.set(sh.x, 0, sh.z);
+    scene.add(g);
+    addI({ pos: V(sh.x - 3.4, 1, sh.z + 4.0), r: 2.6, prio: 2.2, label: () => '⛽ Pineview Petrol', use: () => openShop80(sh) });
+    if (typeof dest === 'function') dest('Pineview Petrol', sh.x, sh.z + 5, 0, Math.PI, 'Outside');
+  }
+  building(SHOPS80[1]);
+  building(SHOPS80[2]);
+  building(SHOPS80[3]);
+})();
+
+/* working traffic lights + a bit more AI traffic */
+const LIGHTS80 = [
+  { x: 120, z: 76, t: 0, phase: 0, meshes: { ew: [], ns: [] } }, /* high street × spur */
+  { x: 28, z: 76, t: 3, phase: 1, meshes: { ew: [], ns: [] } }    /* car-park road × bus road */
+];
+(function buildLights80() {
+  function post(x, z, ry, bucket) {
+    const g = new THREE.Group();
+    box(0.12, 3.1, 0.12, M(0x333333), 0, 1.55, 0, g);
+    box(0.22, 0.72, 0.18, M(0x1a1a1a), 0, 3.2, 0.12, g);
+    const red = box(0.14, 0.14, 0.05, B(0x3f1010), 0, 3.42, 0.22, g);
+    const amb = box(0.14, 0.14, 0.05, B(0x3f2a00), 0, 3.2, 0.22, g);
+    const grn = box(0.14, 0.14, 0.05, B(0x0b3d16), 0, 2.98, 0.22, g);
+    g.position.set(x, 0, z); g.rotation.y = ry || 0; scene.add(g);
+    addCol(x, z, 0.3, 0.3);
+    bucket.push({ red, amb, grn });
+  }
+  /* junction 120,76 */
+  post(116.2, 80.2, 0, LIGHTS80[0].meshes.ew);
+  post(123.8, 71.8, Math.PI, LIGHTS80[0].meshes.ew);
+  post(116.2, 71.8, Math.PI / 2, LIGHTS80[0].meshes.ns);
+  post(123.8, 80.2, -Math.PI / 2, LIGHTS80[0].meshes.ns);
+  /* junction 28,76 */
+  post(24.2, 80.2, 0, LIGHTS80[1].meshes.ew);
+  post(31.8, 71.8, Math.PI, LIGHTS80[1].meshes.ew);
+  post(24.2, 71.8, Math.PI / 2, LIGHTS80[1].meshes.ns);
+  post(31.8, 80.2, -Math.PI / 2, LIGHTS80[1].meshes.ns);
+})();
+
+function lightColor(head, on, col) {
+  if (!head) return;
+  head.material = B(on ? col : (col === 0xef4444 ? 0x3f1010 : col === 0xf59e0b ? 0x3f2a00 : 0x0b3d16));
+}
+function lightState(L) {
+  /* 0: EW green 7s, 1: EW amber 2s, 2: NS green 7s, 3: NS amber 2s */
+  return L.phase;
+}
+function paintLights(L) {
+  const p = L.phase;
+  const ewG = p === 0, ewA = p === 1, ewR = p >= 2;
+  const nsG = p === 2, nsA = p === 3, nsR = p < 2;
+  for (const h of L.meshes.ew) {
+    lightColor(h.red, ewR, 0xef4444); lightColor(h.amb, ewA, 0xf59e0b); lightColor(h.grn, ewG, 0x22c55e);
+  }
+  for (const h of L.meshes.ns) {
+    lightColor(h.red, nsR, 0xef4444); lightColor(h.amb, nsA, 0xf59e0b); lightColor(h.grn, nsG, 0x22c55e);
+  }
+}
+function updateLights80(dt) {
+  for (const L of LIGHTS80) {
+    L.t += dt;
+    const dur = (L.phase % 2 === 0) ? 7 : 2;
+    if (L.t >= dur) { L.t = 0; L.phase = (L.phase + 1) % 4; paintLights(L); }
+  }
+}
+LIGHTS80.forEach(paintLights);
+
+function lightStop(x, z, vx, vz) {
+  /* true if a driver at x,z heading (vx,vz) should stop for a red/amber */
+  for (const L of LIGHTS80) {
+    const dx = L.x - x, dz = L.z - z, d = Math.hypot(dx, dz);
+    if (d > 10 || d < 1.2) continue;
+    const approaching = (dx * vx + dz * vz) > 0;
+    if (!approaching) continue;
+    const alongEW = Math.abs(vz) < Math.abs(vx) * 0.8 || Math.abs(z - L.z) < 3.2 && Math.abs(vz) < 2;
+    const ew = Math.abs(z - L.z) <= 4.2 && Math.abs(x - L.x) < 10;
+    const ns = Math.abs(x - L.x) <= 4.2 && Math.abs(z - L.z) < 10;
+    const p = L.phase;
+    if (ew && Math.abs(vx) >= Math.abs(vz)) {
+      if (p !== 0 && d < 7) return true;
+    }
+    if (ns && Math.abs(vz) >= Math.abs(vx)) {
+      if (p !== 2 && d < 7) return true;
+    }
+  }
+  return false;
+}
+
+(function extraTownTraffic() {
+  if (typeof TOWN === 'undefined') return;
+  const cols = [0x1d4e89, 0xc8102e, 0xeeeeee, 0x2f3338, 0xf39200, 0x2e7d32, 0x6a1b9a];
+  const n = LOW ? 2 : 4;
+  /* westbound return lane */
+  for (let i = 0; i < n; i++) {
+    const c = buildCar(pick(cols));
+    c.rotation.y = -Math.PI / 2;
+    const x = 180 - i * 24, z = 74.4;
+    c.position.set(x, 0, z); scene.add(c);
+    if (PERF && PERF.groups && PERF.groups.town) PERF.groups.town.attach(c);
+    TOWN.cars.push({ m: c, x, z, v: -(7 + Math.random() * 3), lane: -1, path: 'ew' });
+  }
+  /* a couple on the spur toward Town Aldi */
+  for (let i = 0; i < (LOW ? 1 : 2); i++) {
+    const c = buildCar(pick(cols));
+    const z = 54 + i * 10, x = 118.6;
+    c.position.set(x, 0, z); c.rotation.y = Math.PI; scene.add(c);
+    if (PERF && PERF.groups && PERF.groups.town) PERF.groups.town.attach(c);
+    TOWN.cars.push({ m: c, x, z, v: 6 + Math.random() * 2, lane: 2, path: 'ns' });
+  }
+})();
+
+const _updateTown80 = typeof updateTown === 'function' ? updateTown : function () {};
+updateTown = function (dt) {
+  updateLights80(dt);
+  if (PERF && PERF.groups && PERF.groups.town && !PERF.groups.town.visible && !(CAR.on && CAR.x > 50)) {
+    /* still tick lights when hidden? skip cars */
+    return;
+  }
+  if (typeof TOWN === 'undefined' || !TOWN.cars) return _updateTown80(dt);
+  for (const c of TOWN.cars) {
+    if (!c.m) continue;
+    let vx = 0, vz = 0;
+    if (c.path === 'ns') {
+      /* loop the spur: down to 48, up to 78 */
+      if (c.lane === 2) { vz = c.v; if (c.z > 78) { c.lane = -2; c.x = 121.4; c.v = -Math.abs(c.v); } }
+      else { vz = c.v; if (c.z < 48) { c.lane = 2; c.x = 118.6; c.v = Math.abs(c.v); } }
+      vx = 0;
+    } else {
+      vx = Math.abs(c.v) * (c.lane < 0 || c.v < 0 ? -1 : 1);
+      vz = 0;
+      if (c.lane < 0 || c.v < 0) {
+        if (c.x < 72) { c.x = 190; }
+        c.z = 74.4; c.m.rotation.y = -Math.PI / 2;
+      } else {
+        if (c.x > 190) { c.x = 72; }
+        c.z = 77.6; c.m.rotation.y = Math.PI / 2;
+      }
+    }
+    const sp = Math.abs(c.v);
+    const hx = vx === 0 ? 0 : (vx > 0 ? 1 : -1);
+    const hz = vz === 0 ? 0 : (vz > 0 ? 1 : -1);
+    if (lightStop(c.x, c.z, hx, hz)) continue;
+    /* keep clear of the player car */
+    if (CAR.mesh && Math.hypot(c.x - CAR.x, c.z - CAR.z) < 6 &&
+        ((c.x - CAR.x) * hx + (c.z - CAR.z) * hz) > 0) continue;
+    c.x += hx * sp * dt;
+    c.z += hz * sp * dt;
+    c.m.position.x = c.x; c.m.position.z = c.z;
+    if (c.path === 'ns') c.m.rotation.y = hz > 0 ? 0 : Math.PI;
+  }
+};
+
+function getInCar() {
+  if (CAR.on || !CAR.mesh) return;
+  if (S.mode !== 'walk' && typeof setMode === 'function') setMode('walk');
+  S.mode = 'walk';
+  if (Math.hypot(player.pos.x - CAR.x, player.pos.z - CAR.z) > 5.5) {
+    /* walk them in close first if they used a menu; otherwise allow from the button when near */
+  }
+  CAR.on = true; CAR.speed = 0;
+  $('#hud').classList.add('car');
+  const gi = $('#bGetIn'); if (gi) gi.classList.remove('on');
+  if (typeof cashierMesh !== 'undefined' && cashierMesh) cashierMesh.visible = false;
+  say('🚗 You’re in! Steer with the stick, then Accel, Brake or Reverse. Horn if you need it. Drive to town – the second Aldi is down the high street and the south spur.', 4200);
+  tone(220, 0.08, 'sine', 0.05);
+}
+
+function getOutCar() {
+  if (!CAR.on) return;
+  CAR.on = false; CAR.speed = 0; CAR.accel = CAR.brake = CAR.rev = false;
+  $('#hud').classList.remove('car');
+  /* stand beside the car */
+  const side = 2.1;
+  player.pos.x = CAR.x + Math.cos(CAR.yaw) * side;
+  player.pos.z = CAR.z - Math.sin(CAR.yaw) * side;
+  player.yaw = CAR.yaw;
+  if (typeof cashierMesh !== 'undefined' && cashierMesh && S.mode === 'walk') cashierMesh.visible = true;
+  say('🚗 You’re out. The car will stay here – hop back in whenever you like.', 2400);
+  try { if (typeof gameSave === 'function') gameSave(true); } catch (e) {}
+}
+
+function collideCar(p, r) {
+  r = r || 1.6;
+  const cols = (typeof colliders !== 'undefined') ? colliders : [];
+  for (const c of cols) {
+    if (c.active && !c.active()) continue;
+    if (c.lvl !== undefined && c.lvl !== 0) continue;
+    const nx = clamp(p.x, c.x0, c.x1), nz = clamp(p.z, c.z0, c.z1);
+    const dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
+    if (d2 < r * r) {
+      if (d2 > 1e-6) { const d = Math.sqrt(d2); p.x = nx + dx / d * r; p.z = nz + dz / d * r; }
+      else {
+        const opts = [[c.x0 - r - p.x, 0], [c.x1 + r - p.x, 0], [0, c.z0 - r - p.z], [0, c.z1 + r - p.z]];
+        opts.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1])); p.x += opts[0][0]; p.z += opts[0][1];
+      }
+    }
+  }
+  p.x = clamp(p.x, -205, 205); p.z = clamp(p.z, -66, 100);
+}
+
+function updateDrive(dt) {
+  const k = player.keys || {};
+  if (k.KeyH) carHorn();
+  if (k.KeyF || k.Escape) { getOutCar(); return; }
+  let steer = player.joy.x || 0;
+  if (k.KeyA || k.ArrowLeft) steer -= 1;
+  if (k.KeyD || k.ArrowRight) steer += 1;
+  steer = clamp(steer, -1, 1);
+  let accel = CAR.accel || k.KeyW || k.ArrowUp;
+  let brake = CAR.brake || k.Space || k.KeyS || k.ArrowDown;
+  let rev = CAR.rev || (k.KeyS && CAR.speed <= 0.4);
+  if (k.KeyS && CAR.speed > 0.4) { brake = true; rev = false; }
+
+  if (accel && !rev) CAR.speed += 10 * dt;
+  if (rev) CAR.speed -= 7 * dt;
+  if (brake && CAR.speed > 0.15) CAR.speed = Math.max(0, CAR.speed - 16 * dt);
+  if (!accel && !rev && !brake) CAR.speed *= Math.pow(0.22, dt);
+  CAR.speed = clamp(CAR.speed, -6, 18);
+
+  const grip = clamp(Math.abs(CAR.speed) / 5, 0.25, 1);
+  CAR.yaw -= steer * 1.35 * grip * dt * (CAR.speed >= 0 ? 1 : -1);
+
+  const fwdX = -Math.sin(CAR.yaw), fwdZ = -Math.cos(CAR.yaw);
+  CAR.x += fwdX * CAR.speed * dt;
+  CAR.z += fwdZ * CAR.speed * dt;
+  const p = { x: CAR.x, z: CAR.z };
+  collideCar(p, 1.7);
+  CAR.x = p.x; CAR.z = p.z;
+
+  CAR.mesh.position.set(CAR.x, 0, CAR.z);
+  CAR.mesh.rotation.y = CAR.yaw + Math.PI;
+  player.pos.x = CAR.x; player.pos.z = CAR.z; player.yaw = CAR.yaw;
+
+  /* third-person chase camera */
+  const back = 8.2, height = 3.6;
+  const want = CAR.cam; want.set(CAR.x - fwdX * back, height, CAR.z - fwdZ * back);
+  camera.position.lerp(want, 1 - Math.pow(0.08, dt));
+  CAR.look.set(CAR.x + fwdX * 4, 1.0, CAR.z + fwdZ * 4);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(CAR.look);
+  camera.rotation.order = 'YXZ';
+
+  if (CAR.hornT > 0) CAR.hornT -= dt;
+  const el = $('#carSpeed');
+  if (el) el.textContent = '🚗 ' + Math.abs(CAR.speed * 2.237).toFixed(0) + ' mph' + (CAR.speed < -0.3 ? '  R' : '');
+
+  /* near a shop? hint */
+  /* get-in button stays hidden while driving */
+}
+
+const _uw80 = updateWalk;
+updateWalk = function (dt) {
+  if (CAR.on) { if (X && X.drone) return _uw80(dt); updateDrive(dt); return; }
+  /* show Get in when close */
+  const gi = $('#bGetIn');
+  if (gi && S.mode === 'walk') {
+    const d = Math.hypot(player.pos.x - CAR.x, player.pos.z - CAR.z);
+    gi.classList.toggle('on', d < 4.2 && d > 0.2);
+  }
+  return _uw80(dt);
+};
+
+const _setMode80 = setMode;
+setMode = function (m) {
+  if (CAR.on && m !== 'walk') getOutCar();
+  _setMode80(m);
+  if (m === 'walk' && CAR.on) $('#hud').classList.add('car');
+};
+
+if (typeof emptyCarPark === 'function') {
+  const _ecp = emptyCarPark;
+  emptyCarPark = function () {
+    _ecp();
+    if (CAR.mesh) CAR.mesh.visible = true;
+  };
+}
+
+const _gameState80 = typeof gameState === 'function' ? gameState : null;
+gameState = function () {
+  const st = _gameState80 ? _gameState80() : {};
+  st.car = { x: CAR.x, z: CAR.z, yaw: CAR.yaw };
+  return st;
+};
+const _gameLoad80 = typeof gameLoad === 'function' ? gameLoad : null;
+gameLoad = function () {
+  const r = _gameLoad80 ? _gameLoad80() : null;
+  const st = (typeof LS === 'function' && LS('save')) || {};
+  if (st.car && CAR.mesh) {
+    CAR.x = st.car.x; CAR.z = st.car.z; CAR.yaw = st.car.yaw || 0; CAR.speed = 0;
+    CAR.mesh.position.set(CAR.x, 0, CAR.z);
+    CAR.mesh.rotation.y = CAR.yaw + Math.PI;
+  }
+  return r;
+};
+/* apply saved car if a save already exists this session */
+try {
+  const st = (typeof LS === 'function' && LS('save')) || {};
+  if (st.car && CAR.mesh && typeof st.car.x === 'number') {
+    CAR.x = st.car.x; CAR.z = st.car.z; CAR.yaw = st.car.yaw || CAR.yaw;
+    CAR.mesh.position.set(CAR.x, 0, CAR.z);
+    CAR.mesh.rotation.y = CAR.yaw + Math.PI;
+  }
+} catch (e) {}
+
+try {
+  if (window.__game) Object.assign(window.__game, {
+    CAR, getInCar, getOutCar, openShop80, SHOPS80, VERSION, LIGHTS80, updateDrive
+  });
+} catch (e) {}
