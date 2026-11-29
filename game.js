@@ -3448,7 +3448,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.8c · belts on every lane · 29 Nov 2026';
+const VERSION = 'v8.9 · clear sky, shelf tasks, till upgrades · 29 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -16448,12 +16448,20 @@ Object.assign(window.__game || (window.__game = {}), {
     R.push({ x, y, w, h, act: 's86:' + act });
   }
 
+  const TICK = ['⭐ SPECIALBUYS this Thursday: Ski jackets £19.99', '🥛 Fresh milk 4 pints £1.45', '🍞 Bakery: 6 rolls for 59p', '🎄 Christmas treats now in aisle 9', '🛍 Bag for life 65p – help the planet', '💳 Contactless up to £100'];
+  function drawTicker(g, t) {
+    if (!settings.sharp) T.animUntil = Math.max(T.animUntil, t + 150);
+    g.fillStyle = '#0b2a6b'; g.fillRect(0, 464, 640, 16); g.save(); g.beginPath(); g.rect(0, 464, 640, 16); g.clip();
+    const txt = TICK.join('      •      '), off = (t / 28) % (g.measureText(txt).width + 640 || 1000);
+    g.fillStyle = '#ffd23a'; g.font = 'bold 11px Arial'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    const w = g.measureText(txt).width + 80; g.fillText(txt, 640 - (t / 25) % (w + 640), 472); g.restore();
+  }
   function drawTabs(g, R, active) {
     [['Sales', 8, 56, 'sales'], ['Overview', 68, 64, 'overview'], ['Procedures', 136, 92, 'proc'], ['More ▸', 232, 76, 'more']].forEach(([lab, x, w, a]) => {
       const on = a === active;
-      rr(g, x, 436, w, 30, 6, on ? '#ffffff' : '#bcc5ce');
-      g.fillStyle = on ? '#24303b' : '#4a5663'; g.font = (on ? 'bold ' : '') + '12px Arial'; g.textAlign = 'center'; g.fillText(lab, x + w / 2, 452);
-      R.push({ x, y: 436, w, h: 30, act: 's86:' + a });
+      rr(g, x, 430, w, 32, 6, on ? '#ffffff' : '#bcc5ce');
+      g.fillStyle = on ? '#24303b' : '#4a5663'; g.font = (on ? 'bold ' : '') + '12px Arial'; g.textAlign = 'center'; g.fillText(lab, x + w / 2, 447);
+      R.push({ x, y: 427, w, h: 37, act: 's86:' + a });
     });
   }
   const PLUG = [['Braeburn\nApples', 129], ['Ripe\nBananas', 62], ['Easy\nPeelers', 89], ['Loose\nTomatoes', 79], ['Carrots\n1kg', 45], ['Brown\nOnions', 69], ['Baking\nPotatoes', 95], ['Cucumber', 59], ['Iceberg\nLettuce', 79]];
@@ -16503,6 +16511,13 @@ Object.assign(window.__game || (window.__game = {}), {
     R.push({ x: 208, y: 2, w: 56, h: 40, act: 's86:qms' });
     // manager + combo
     if (X.keyIn) { rr(g, 282, 9, 62, 24, 12, '#2fae5b'); g.fillStyle = '#fff'; g.font = 'bold 11px Arial'; g.fillText('🔑 MGR', 313, 21); }
+    { // v8.9 header: clock + date, customer no, device status lights
+      const d = new Date(), hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+      g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = 'bold 15px Arial'; g.fillText(`${hh}:${mm}`, 352, 15);
+      g.fillStyle = '#aab6c2'; g.font = '9px Arial'; g.fillText(d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }), 352, 29);
+      if (cu) { g.fillStyle = '#9fd0ff'; g.font = 'bold 10px Arial'; g.fillText('Cust #' + cu.id, 410, 15); }
+      [['PRN', '#35e07a'], ['SCN', '#35e07a'], ['CARD', cu && cu.phase === 'paying' ? '#ffd23a' : '#35e07a']].forEach(([l, col], i) => { g.fillStyle = col; g.beginPath(); g.arc(412 + i * 38, 33, 3, 0, 7); g.fill(); g.fillStyle = '#c7d0da'; g.font = '8px Arial'; g.fillText(l, 417 + i * 38, 34); });
+    }
     g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = 'bold 30px Arial';
     g.fillText(money(Math.round(T.shown)), 630, 23);
     // ---- left: item list
@@ -16510,6 +16525,8 @@ Object.assign(window.__game || (window.__game = {}), {
     g.fillStyle = '#e1e5e9'; g.fillRect(8, 50, 300, 22);
     g.fillStyle = '#66717c'; g.font = 'bold 11px Arial'; g.textAlign = 'left';
     g.fillText(cu ? `${custCount(cu)} item${custCount(cu) === 1 ? '' : 's'}${rows.length > 5 ? ' · ' + rows.length + ' lines' : ''}` : 'Sales', 16, 61);
+    { const sv = cu ? cu.lines.reduce((a, l) => a + (l.price < 0 ? -l.price : 0), 0) : 0;
+      if (sv > 0) { g.textAlign = 'center'; g.fillStyle = '#1a8f3c'; g.font = 'bold 11px Arial'; g.fillText('You saved ' + money(sv), 170, 61); g.fillStyle = '#66717c'; g.font = 'bold 11px Arial'; } }
     g.textAlign = 'center'; g.fillText('£', 278, 61);
     g.strokeStyle = '#c3cad1'; g.lineWidth = 1;
     g.beginPath(); g.moveTo(256, 50); g.lineTo(256, 252); g.stroke();
@@ -16523,6 +16540,13 @@ Object.assign(window.__game || (window.__game = {}), {
       const pulse = 0.5 + 0.5 * Math.sin(t / 220);
       g.strokeStyle = `rgba(255,225,77,${0.25 + pulse * 0.5})`; g.lineWidth = 3; g.strokeRect(14, 78, 288, 172);
       T.animUntil = Math.max(T.animUntil, t + 120);
+    } else if (!rows.length && T.sum && t - T.sum.at < 6000) {
+      const s = T.sum; rr(g, 8, 72, 300, 184, 0, '#0f3d1f'); g.textAlign = 'center'; g.fillStyle = '#7dffa8'; g.font = 'bold 18px Arial'; g.fillText('THANK YOU!  ✔', 158, 94);
+      g.fillStyle = '#fff'; g.font = 'bold 36px Arial'; g.fillText(money(s.t), 158, 134);
+      g.font = '13px Arial'; g.fillStyle = '#cdeed8'; g.fillText(`${s.n} item${s.n === 1 ? '' : 's'} · paid by ${s.pay === 'card' ? 'CARD 💳' : 'CASH 💷'}`, 158, 164);
+      if (s.saved > 0) { g.fillStyle = '#ffe14d'; g.font = 'bold 14px Arial'; g.fillText('You saved ' + money(s.saved) + ' today', 158, 188); }
+      g.fillStyle = '#9fd0b0'; g.font = '11px Arial'; g.fillText('🧾 Receipt printing…  Next customer please', 158, 226);
+      T.animUntil = Math.max(T.animUntil, t + 200);
     } else if (!rows.length) {
       g.fillStyle = '#4b5764'; g.textAlign = 'center'; g.font = 'bold 15px Arial';
       g.fillText(S.open ? (cu ? 'Scan the first item' : 'Waiting for customers…') : (X.signedOn ? 'Lane closed' : 'Scan staff barcode to sign on'), 158, 146);
@@ -16540,9 +16564,10 @@ Object.assign(window.__game || (window.__game = {}), {
         g.strokeStyle = '#d3d8dd'; g.beginPath(); g.moveTo(8, y + 37); g.lineTo(308, y + 37); g.stroke();
         g.save(); g.translate(sl, 0);
         g.textAlign = 'left'; g.fillStyle = r.neg ? '#c62828' : '#1b2631';
-        fitText(g, r.base, 236, 13, 'bold'); g.fillText(r.base, 16, y + 13);
+        { let h = 0; for (const ch of r.base) h = (h * 31 + ch.charCodeAt(0)) >>> 0; rr(g, 12, y + 7, 20, 22, 4, `hsl(${h % 360},65%,${r.neg ? 70 : 55}%)`); g.fillStyle = '#fff'; g.font = 'bold 12px Arial'; g.textAlign = 'center'; g.fillText(r.neg ? '%' : ((r.base.replace(/^\d+ x /, '').match(/[A-Za-z0-9]/) || ['?'])[0]).toUpperCase(), 22, y + 19); g.textAlign = 'left'; }
+        g.fillStyle = r.neg ? '#c62828' : '#1b2631'; fitText(g, r.base, 208, 13, 'bold'); g.fillText(r.base, 38, y + 13);
         g.fillStyle = r.neg ? '#c62828' : '#5a6672'; g.font = '11px Arial';
-        g.fillText(r.neg ? 'discount' : `${r.n} x ${money(r.unit)}`, 28, y + 28);
+        g.fillText(r.neg ? 'discount' : `${r.n} x ${money(r.unit)}`, 38, y + 28);
         g.textAlign = 'right'; g.fillStyle = r.neg ? '#c62828' : '#111'; g.font = 'bold 14px Arial';
         g.fillText((r.total / 100).toFixed(2), 301, y + 20);
         g.restore();
@@ -16568,7 +16593,9 @@ Object.assign(window.__game || (window.__game = {}), {
     sbtn(g, R, bx[0], by[2], bw, bh, 'Manual\nDeposit', 'pink', 'dep');
     sbtn(g, R, bx[2], by[2], bw, bh, 'Receipt\nCopy', 'white', 'rc');
     sbtn(g, R, bx[3], by[2], bw, bh, 'Discount\n60%', X.keyIn ? 'white' : 'grey', 'd60', 11);
+    if (T.alert && t - T.alert.at < 3200) { const a = T.alert, pu = 0.5 + 0.5 * Math.sin(t / 120); rr(g, 14, 90, 288, 56, 8, a.col); g.lineWidth = 3; g.strokeStyle = `rgba(255,255,255,${0.5 + pu * 0.5})`; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 17px Arial'; g.fillText(a.txt, 158, 110); g.font = '11px Arial'; g.fillText(a.sub, 158, 132); T.animUntil = Math.max(T.animUntil, t + 200); }
     drawTabs(g, R, 'sales');
+    drawTicker(g, t);
     // ---- right: scan input
     rr(g, 316, 50, 238, 26, 4, '#ffffff'); g.lineWidth = 1; g.strokeStyle = '#8f9aa5'; g.stroke();
     const buf = X.kbBuf, fresh = X.kbMsg && t - (X.kbMsgT || 0) < 3200;
@@ -17520,4 +17547,200 @@ Object.assign(window.__game || (window.__game = {}), {
   }
   inst87(new THREE.BoxGeometry(1, 1, 1), lit);
   inst87(new THREE.BoxGeometry(1, 1, 1), bas, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+})();
+
+/* ===================================================================== */
+/* v8.9 — clean sky/fog, mega-store glass-door chillers + brighter hall, till alerts + sale summary,
+          shelf tasks (restock / check / reduce), shoppers pick up items, NPC cashier beeps, mega close-out */
+/* ===================================================================== */
+(function v89() {
+  /* ---- 1. clean sky + fog (no grey murk) ---- */
+  const _applyEnv = applyEnv;
+  applyEnv = function () {
+    _applyEnv();
+    let h = X.tod; if (X.timeMode === 'day') h = 13; if (X.timeMode === 'sunset') h = 17.9; if (X.timeMode === 'night') h = 22.5;
+    const { n, s } = dnState(h), W = WX.cur, grey = Math.max(W.rain, W.snow * 0.7);
+    const sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+    const n2 = sm(0.12, 0.85, n), c = new THREE.Color(), k = new THREE.Color();
+    c.setRGB(1, 1, 1).lerp(k.setRGB(1.0, 0.7, 0.55), Math.min(1, s * 0.9)).lerp(k.setRGB(0.55, 0.55, 0.95), Math.min(1, n2 * 2)).lerp(k.setRGB(0.20, 0.30, 0.70), Math.max(0, n2 * 2 - 1));   // sky dome tint
+    if (grey > 0) c.lerp(k.setRGB(0.82 - n2 * 0.5, 0.86 - n2 * 0.5, 0.9 - n2 * 0.3), Math.min(0.5, grey * 0.55));
+    if (world.sky) world.sky.material.color.copy(c);
+    c.setHex(0xcfe6f7).lerp(k.setHex(0xf6b58a), Math.min(1, s * 0.85)).lerp(k.setHex(0x5f62b8), Math.min(1, n2 * 2)).lerp(k.setHex(0x16307a), Math.max(0, n2 * 2 - 1));               // horizon / fog / background
+    if (grey > 0) c.lerp(k.setRGB(0.78 - n2 * 0.6, 0.82 - n2 * 0.6, 0.86 - n2 * 0.5), Math.min(0.5, grey * 0.55));
+    scene.fog && scene.fog.color.copy(c); scene.background && scene.background.copy(c);
+  };
+  /* push the fog out (v8.4 culling sets near = 0.45·far which hazed the whole view) and keep the mega hall bright */
+  (function loop() {
+    requestAnimationFrame(loop);
+    if (scene.fog) scene.fog.near = Math.max(scene.fog.near, scene.fog.far * 0.85);
+    if (S.started && player && player.pos && player.pos.x < -36 && !X.closed && hemi) hemi.intensity = Math.max(hemi.intensity, 2.1);
+  })();
+
+  Object.assign(window.__game, { setWeather, WX });
+  /* ---- 2. mega store: glass-door chillers + freezers on the Dairy & Eggs / Frozen aisles ---- */
+  (function megaDoors() {
+    const Z0 = -34, Z1 = -16, DW = 0.9, glass = [], frame = [], hand = [], light = [];
+    for (const [i, frozen] of [[10, 0], [11, 1]]) {
+      const x = -98 + i * 3.5;
+      for (const side of [-1, 1]) {
+        const fx = x + side * 0.8;
+        for (let z = Z0 + 0.5; z + DW <= Z1 + 0.01; z += DW) {
+          const zc = z + DW / 2;
+          glass.push([fx, 1.0, zc, DW - 0.04, 1.9, 0.02, frozen ? 0xb9dcff : 0xd4ecff, side * Math.PI / 2]);
+          frame.push([fx, 0.04, zc, 0.05, 0.08, DW, 0xdfe5ea, 0], [fx, 1.98, zc, 0.05, 0.06, DW, 0xdfe5ea, 0], [fx, 1.0, z, 0.05, 1.96, 0.04, 0xdfe5ea, 0]);
+          hand.push([fx + side * 0.04, 1.0, zc - DW / 2 + 0.1, 0.03, 0.55, 0.03, 0x8d949c, 0]);
+        }
+        light.push([fx + side * 0.03, 2.03, (Z0 + Z1) / 2, 0.04, 0.05, Z1 - Z0 - 0.6, frozen ? 0xbfe6ff : 0xffffff, 0]);
+      }
+    }
+    // box depth is along x so rotate glass to face the aisle: instances use ry, geometry thin in z → rotate by π/2 puts the thin axis on x
+    const gm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+    inst87(new THREE.BoxGeometry(1, 1, 1), glass, gm);
+    inst87(new THREE.BoxGeometry(1, 1, 1), frame);
+    inst87(new THREE.BoxGeometry(1, 1, 1), hand);
+    inst87(new THREE.BoxGeometry(1, 1, 1), light, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    // frame boxes: rotate so they run across the aisle face (their long edge is z already) – fine as authored
+  })();
+
+  /* ---- 3. till alerts + end-of-sale summary ---- */
+  const TT = window.__game.T86;
+  const _fs = finishScan;
+  finishScan = function (it, name, price) {
+    const base = name;
+    if (R89.names.has(base)) { price = Math.round(price * 0.7); name = base + ' · REDUCED'; }
+    const r = _fs(it, name, price);
+    try {
+      if (/wine|beer|cider|vodka|gin|prosecco|whisky|lager|ale\b/i.test(base)) TT.alert = { at: now(), txt: '🔞 AGE CHECK NEEDED', sub: 'Ask for ID – Challenge 25', col: '#c27a00' };
+      else if (R89.names.has(base)) TT.alert = { at: now(), txt: '🏷 REDUCED PRICE', sub: 'Yellow sticker −30% applied', col: '#b3a000' };
+      else if (it && it.def && it.def.loose) TT.alert = { at: now(), txt: '⚖ WEIGH ITEM', sub: 'Place on the scale', col: '#1f6fc0' };
+      else if (price >= 1200) TT.alert = { at: now(), txt: '💷 HIGH VALUE ITEM', sub: 'Price OK – ' + money(price), col: '#7a3fb0' };
+    } catch (e) {}
+    return r;
+  };
+  const _cs = completeSale;
+  completeSale = function (c) {
+    try { TT.sum = { t: c.total$, n: custCount(c), pay: c.pay, saved: c.lines.reduce((a, l) => a + (l.price < 0 ? -l.price : 0), 0), at: now() }; } catch (e) {}
+    return _cs(c);
+  };
+
+  /* ---- 4. shelf tasks: restock / check / reduce ---- */
+  const R89 = window.R89 = { names: new Set(), stick: null, nSt: 0 };
+  const POOL = PRODUCTS.filter(p => !p.loose);
+  const defAt = i => POOL[(i * 2654435761 >>> 0) % POOL.length];
+  const daysLeft = i => (((i * 7 + (X.day || 1) * 3) % 11) - 3);        // −3 … +7 days; ≈27% out of date
+  const stick = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.17, 0.1), new THREE.MeshBasicMaterial({ map: canvasTex(128, 64, (c, w, h) => { c.fillStyle = '#ffe600'; c.fillRect(0, 0, w, h); c.fillStyle = '#d40000'; c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('−30%', w / 2, h / 2); }) }), 80);
+  stick.count = 0; stick.frustumCulled = false; scene.add(stick); R89.stick = stick;
+  const bar = document.createElement('div'); bar.id = 'shelfBar89';
+  bar.innerHTML = '<button data-a="restock">🧱<b>RESTOCK</b></button><button data-a="check">🔎<b>CHECK</b></button><button data-a="reduce">🏷<b>REDUCE</b></button>';
+  const st = document.createElement('style');
+  st.textContent = '#shelfBar89{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb,0px) + 150px);z-index:34;display:none;gap:10px}#shelfBar89 button{min-width:92px;height:64px;border:0;border-radius:16px;background:#0b2a6b;color:#fff;font-size:24px;box-shadow:0 3px 10px #0007;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}#shelfBar89 button b{font-size:12px}#shelfBar89 button[data-a=reduce]{background:#c8a800;color:#222}#shelfBar89 button.dim{opacity:.45}#chk89{position:fixed;left:50%;top:22%;transform:translateX(-50%);width:min(88vw,360px);background:#fff;border-radius:16px;padding:14px;z-index:60;box-shadow:0 8px 30px #0009;display:none;font:15px Arial;color:#111}#chk89 h3{margin:0 0 6px}#chk89 .r{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #eee}#chk89 button{margin-top:10px;width:100%;height:54px;border:0;border-radius:12px;font-size:17px;font-weight:bold;color:#fff;background:#0b2a6b}#chk89 button.red{background:#c8102e}#chk89 button.yel{background:#c8a800;color:#222}';
+  document.head.appendChild(st); document.body.appendChild(bar);
+  const panel = document.createElement('div'); panel.id = 'chk89'; document.body.appendChild(panel);
+  let near = -1, nearD = 1e9;
+  const boxes = () => aisleInst.boxes || [];
+  function nearestShelf() {
+    const px = player.pos.x, pz = player.pos.z; let bi = -1, bd = 3.2;
+    const bx = boxes(); for (let i = 0; i < bx.length; i += 2) { const b = bx[i], dx = b[7] + b[8] * 0.72 - px, dz = b[2] - pz, d = Math.hypot(dx, dz); if (d < bd) { bd = d; bi = i; } }
+    if (bi >= 0) { const b0 = bx[bi]; for (let i = Math.max(0, bi - 6); i < Math.min(bx.length, bi + 7); i++) { const b = bx[i]; if (b[8] === b0[8] && Math.abs(b[7] - b0[7]) < 0.01 && Math.hypot(b[7] + b[8] * 0.72 - px, b[2] - pz) < bd) { bd = Math.hypot(b[7] + b[8] * 0.72 - px, b[2] - pz); bi = i; } } }
+    near = bi; nearD = bd;
+  }
+  const gapNear = () => { let bg = null, bd = 3.6; for (const g of gaps) { if (g.filled) continue; const d = Math.hypot(g.pos.x - player.pos.x, g.pos.z - player.pos.z); if (d < bd) { bd = d; bg = g; } } return bg; };
+  function fillGap(g) {
+    const bm = aisleInst.bm; bm.setMatrixAt(g.idx, g.m); bm.instanceMatrix.needsUpdate = true; g.filled = true;
+    if (inv.stock > 0) inv.stock--; inv.restocked++; task('restock'); addCoins(1); sfx.coin(); vib(15); updateInvHUD();
+    const left = gaps.filter(x => !x.filled).length; say(left ? `🧱 Shelf restocked ✔  (${left} gaps left)` : '🌟 All shelves full – great job!');
+  }
+  function showCheck(i) {
+    const d = defAt(i), dl = daysLeft(i), b = boxes()[i];
+    let tot = 0, ok = 0; for (const q of boxes()) if (q[8] === b[8] && Math.abs(q[7] - b[7]) < 0.01 && Math.abs(q[2] - b[2]) < 1.6) { tot++; }
+    for (const g of gaps) if (!g.filled && Math.abs(g.pos.z - b[2]) < 1.6 && Math.abs(g.pos.x - (b[7] + b[8] * 0.72)) < 0.3) ok++;
+    const stock = Math.max(0, Math.round(100 * (tot - ok) / Math.max(1, tot)));
+    const date = new Date(Date.now() + dl * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const red = R89.names.has(d.name);
+    panel.innerHTML = `<h3>${d.name}</h3><div class="r"><span>Price</span><b>${money(d.p)}${red ? ' → ' + money(Math.round(d.p * 0.7)) : ''}</b></div><div class="r"><span>Best before</span><b style="color:${dl < 0 ? '#c8102e' : dl <= 1 ? '#c27a00' : '#1a8f3c'}">${date} ${dl < 0 ? '(OUT OF DATE!)' : dl <= 1 ? '(near date)' : ''}</b></div><div class="r"><span>Stock level</span><b>${stock}%</b></div>`;
+    const add = (cls, txt, fn) => { const bt = document.createElement('button'); bt.className = cls; bt.textContent = txt; bt.onclick = () => { fn(); panel.style.display = 'none'; }; panel.appendChild(bt); };
+    if (dl < 0) add('red', '🗑 REMOVE OUT-OF-DATE ITEM', () => { makeGap(i); addCoins(2); say('🗑 Removed – good catch! +2🪙'); });
+    else if (dl <= 2 && !red) add('yel', '🏷 REDUCE −30%', () => reduce(i));
+    add('', 'OK', () => {});
+    panel.style.display = 'block'; sfx.ok();
+  }
+  function reduce(i) {
+    const d = defAt(i), dl = daysLeft(i), b = boxes()[i];
+    if (dl < 0) return say('That one is out of date – remove it instead 🗑');
+    if (dl > 2) return say(`Best before is ${dl} days away – too fresh to reduce`);
+    if (R89.names.has(d.name)) return say('Already reduced 🏷');
+    R89.names.add(d.name);
+    if (stick.count < 80) { const o = new THREE.Object3D(); o.position.set(b[7] + b[8] * 0.76, b[1], b[2]); o.rotation.y = b[8] > 0 ? Math.PI / 2 : -Math.PI / 2; o.updateMatrix(); stick.setMatrixAt(stick.count++, o.matrix); stick.instanceMatrix.needsUpdate = true; }
+    addCoins(2); sfx.till(); vib(20); say(`🏷 ${d.name} reduced ${money(d.p)} → ${money(Math.round(d.p * 0.7))} (scans cheaper at the till)`, 3200);
+  }
+  bar.addEventListener('click', e => {
+    const bt = e.target.closest('button'); if (!bt) return; const a = bt.dataset.a; ac();
+    if (a === 'restock') { const g = gapNear(); if (g) fillGap(g); else say('No empty shelf gap close by – walk along the aisle'); }
+    else if (near < 0) say('Stand next to a shelf first');
+    else if (a === 'check') showCheck(near); else reduce(near);
+  });
+  setInterval(() => {
+    const on = S.started && S.mode === 'walk' && !S.modal && !S.paused;
+    if (on) nearestShelf(); else near = -1;
+    const g = on && gapNear(), show = on && (near >= 0 || g);
+    bar.style.display = show ? 'flex' : 'none';
+    bar.children[0].classList.toggle('dim', !g);
+    if (!show) panel.style.display = 'none';
+  }, 350);
+  window.__game.shelf89 = { fillGap, gapNear, showCheck, reduce, nearestShelf: () => { nearestShelf(); return near; }, R89 };
+
+  /* ---- 5. shoppers pick items off the shelves (cap the gaps so aisles never empty) ---- */
+  const _us = updateShoppers;
+  updateShoppers = function (dt) {
+    _us(dt);
+    X.pk89 = (X.pk89 || 0) - dt; if (X.pk89 > 0 || X.closed || !aisleInst.bm) return;
+    X.pk89 = LOW ? rand(3, 6) : rand(1.2, 3);
+    if (gaps.filter(g => !g.filled).length >= 36) return;
+    const sh = shoppers.filter(s => s.pause > 0 && s.mesh.visible && s.mesh.position.z < -8.5 && s.mesh.position.z > -26 && Math.abs(s.mesh.position.x - player.pos.x) < 32);
+    if (!sh.length) return;
+    const s = pick(sh), p = s.mesh.position, side = Math.random() < 0.5 ? -1 : 1;
+    const idx = nearestBoxIdx(p.x, rand(0.3, 1.6), p.z + rand(-0.5, 0.5), side);
+    if (idx >= 0) makeGap(idx, true);
+  };
+
+  /* ---- 6. other lanes' cashiers scan with positional beeps ---- */
+  const nxt = new Map();
+  setInterval(() => {
+    if (!S.started || X.closed || !signs) return;
+    const t = now(), cam = camera.position;
+    for (const sg of signs) {
+      if (sg.x === undefined || !sg.open) continue;
+      if (!nxt.has(sg)) nxt.set(sg, t + rand(200, 1800));
+      if (t < nxt.get(sg)) continue;
+      nxt.set(sg, t + rand(550, 2400) * (Math.random() < 0.2 ? 2.2 : 1));
+      const d = Math.hypot(cam.x - sg.x, cam.z + 1.0);
+      if (d > 26) continue;
+      const vol = 0.045 * Math.pow(Math.max(0, 1 - d / 26), 2) * (settings.vol ?? 0.8);
+      if (vol < 0.0015) continue;
+      const f = 2200 + (sg.n * 83) % 380;
+      tone(f, 0.09, 'square', vol);
+    }
+  }, 120);
+})();
+
+/* v8.9: closing also empties the MEGA STORE (walkers head for the nearest mega exit and despawn) */
+(function v89MegaClose() {
+  let was = false, out = [], lastT = performance.now();
+  const exits = [-64, -134, -8.8];
+  window.__game.dbg89 = () => ({ mega: (MEGA.walkers || []).filter(w => w.m.parent).length, megaAll: (MEGA.walkers || []).length });
+  (function loop() {
+    requestAnimationFrame(loop);
+    const nowT = performance.now(), dt = Math.min(0.1, (nowT - lastT) / 1000); lastT = nowT;
+    if (!S.started) return;
+    const c = !!X.closed;
+    if (c && !was) for (const w of MEGA.walkers || []) { w._sp = w._sp || w.sp; w.sp = 0; const p = w.m.position, ex = exits.reduce((a, b) => Math.abs(b - p.x) < Math.abs(a - p.x) ? b : a); out.push({ w, path: [V(p.x, 0, 2.5), V(ex, 0, 2.5), V(ex, 0, 9.5)] }); }
+    if (!c && was) { for (const o of out) { o.w.sp = o.w._sp; if (!o.w.m.parent) scene.add(o.w.m); o.w.m.visible = true; o.w.m.position.set(rand(-130, -45), o.w.m.position.y, rand(-30, -8)); } out = []; }
+    was = c; if (!c) return;
+    for (const o of out) {
+      const m = o.w.m, tg = o.path[0]; if (!tg) { if (m.parent) m.parent.remove(m); continue; }
+      const dx = tg.x - m.position.x, dz = tg.z - m.position.z, d = Math.hypot(dx, dz), sp = 4 * dt;
+      if (d < sp) { m.position.x = tg.x; m.position.z = tg.z; o.path.shift(); } else { m.position.x += dx / d * sp; m.position.z += dz / d * sp; m.rotation.y = Math.atan2(dx, dz); }
+      try { animLimbs(m, true); } catch (e) {}
+    }
+  })();
 })();
