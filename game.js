@@ -802,10 +802,10 @@ function canScan(it) {
   return true;
 }
 function doScan(it) {
-  if (!tillSignedOn()) { sfx.buzz(); say(tillBlockMsg()); returnToBelt(it); return; }
+  if (!tillSignedOn()) { sfx.scanErr(); say(tillBlockMsg()); returnToBelt(it); return; }
   const ok = canScan(it);
   if (ok !== true) {
-    sfx.buzz(); vib(80);
+    sfx.scanErr(); vib(80);
     say(ok === 'next' ? 'Finish this customer first – press TOTAL!' : "That's the divider!");
     returnToBelt(it); return;
   }
@@ -2658,7 +2658,7 @@ function kpPress(k) {
       const id = PLU[code];
       if (!code) { kpShow('ENTER A CODE FIRST'); break; }
       if (!id && +code >= 100 && PRODUCTS[+code - 100]) { const d = PRODUCTS[+code - 100]; addManualLine(d.name, d.p); break; }
-      if (!id) { sfx.buzz(); kpShow(`UNKNOWN CODE ${code}`); break; }
+      if (!id) { sfx.scanErr(); kpShow(`UNKNOWN CODE ${code}`); break; }
       const d = LOOSE.find(p => p.id === id); const kg = Math.round(rand(d.kg[0], d.kg[1]) * 1000) / 1000;
       addManualLine(`${d.name} ${kg.toFixed(3)}kg (PLU ${code})`, Math.max(1, Math.round(kg * d.perKg)));
       break;
@@ -16457,10 +16457,10 @@ Object.assign(window.__game || (window.__game = {}), {
     const w = g.measureText(txt).width + 80; g.fillText(txt, 640 - (t / 25) % (w + 640), 472); g.restore();
   }
   function drawTabs(g, R, active) {
-    [['Sales', 8, 56, 'sales'], ['Overview', 68, 64, 'overview'], ['Procedures', 136, 92, 'proc'], ['More ▸', 232, 76, 'more']].forEach(([lab, x, w, a]) => {
+    [['Sales', 8, 52, 'sales'], ['Overview', 64, 60, 'overview'], ['Procedures', 128, 76, 'proc'], ['More ▸', 208, 50, 'more'], ['Info', 262, 46, 'info']].forEach(([lab, x, w, a]) => {
       const on = a === active;
       rr(g, x, 430, w, 32, 6, on ? '#ffffff' : '#bcc5ce');
-      g.fillStyle = on ? '#24303b' : '#4a5663'; g.font = (on ? 'bold ' : '') + '12px Arial'; g.textAlign = 'center'; g.fillText(lab, x + w / 2, 447);
+      g.fillStyle = on ? '#24303b' : '#4a5663'; g.font = (on ? 'bold ' : '') + '11px Arial'; g.textAlign = 'center'; g.fillText(lab, x + w / 2, 447);
       R.push({ x, y: 427, w, h: 37, act: 's86:' + a });
     });
   }
@@ -16476,10 +16476,183 @@ Object.assign(window.__game || (window.__game = {}), {
     g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.fillText('More functions', 150, 22);
     g.textAlign = 'right'; g.font = 'bold 30px Arial'; g.fillText(money(Math.round(T.shown)), 630, 23);
     g.textAlign = 'left'; g.fillStyle = '#39434d'; g.font = 'bold 12px Arial'; g.fillText('FRUIT & VEG (PLU)', 10, 58); g.fillText('FUNCTIONS', 318, 58);
-    PLUG.forEach(([l, p], i) => { const x = 8 + (i % 3) * 100, y = 68 + Math.floor(i / 3) * 90; sbtn(g, R, x, y, 94, 84, l, 'green', 'plu:' + l.replace('\n', ' ') + ':' + p, 14); });
+    PLUG.forEach(([l, p], i) => { const x = 8 + (i % 3) * 100, y = 68 + Math.floor(i / 3) * 90; sbtn(g, R, x, y, 94, 84, l, 'green', 'plu:' + l.replace('\n', ' ') + ':' + p, 14); g.fillStyle = 'rgba(255,255,255,0.95)'; g.font = 'bold 10px Arial'; g.textAlign = 'left'; g.fillText(PLUCODES[i], x + 6, y + 10); });
     FUNCS.forEach(([l, st, a], i) => { const x = 316 + (i % 3) * 108, y = 68 + Math.floor(i / 3) * 90; sbtn(g, R, x, y, 100, 84, l, st, a, 14); });
     drawTabs(g, R, 'more');
     g.restore(); screenTex.needsUpdate = true;
+  }
+
+  /* ---------------- v9.0 till screen extras ---------------- */
+  const ean13 = s => { let h = 7; for (const ch of String(s)) h = (h * 131 + ch.charCodeAt(0)) >>> 0; const d = '50' + String(h).padStart(10, '0').slice(-10); return d + ((10 - [...d].reduce((a, c, i) => a + (+c) * (i % 2 ? 3 : 1), 0) % 10) % 10); };
+  function lastItem(cu) { if (!cu) return null; for (let i = cu.lines.length - 1; i >= 0; i--) { const l = cu.lines[i]; if (!l.voided && !l.void && l.price >= 0) return l; } return null; }
+  function swatchCol(l) { const d = l && l.it && l.it.def; if (d && d.lc) return d.lc[0]; if (d && typeof d.c === 'number') return '#' + d.c.toString(16).padStart(6, '0'); return '#8aa0b5'; }
+  const baseName = n => String(n).replace(/^\d+ x /, '').replace(/ · REDUCED$/, '').replace(/ \(weighed\)$/, '');
+  function weightOf(l) { let h = 3; for (const ch of l.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 0.3 + (h % 1100) / 1000; }
+  function barcode(g, x, y, w, h, code) { g.fillStyle = '#fff'; g.fillRect(x, y, w, h); g.fillStyle = '#111'; let px = x + 3; for (let i = 0; i < code.length && px < x + w - 4; i++) { const d = +code[i]; g.fillRect(px, y + 2, 1 + (d % 3), h - 4); px += 3 + (d % 2); g.fillRect(px, y + 2, 1, h - 4); px += 2; } }
+  function drawLastCard(g, y, h, cu) {
+    const l = lastItem(cu); rr(g, 8, y, 300, h, 5, '#e8eef5');
+    if (!l) { g.fillStyle = '#7b8793'; g.font = '11px Arial'; g.textAlign = 'left'; g.fillText('Last scanned item shows here', 16, y + h / 2); return; }
+    rr(g, 13, y + 4, h - 8, h - 8, 5, swatchCol(l)); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; g.stroke();
+    g.textAlign = 'left'; g.fillStyle = '#1b2631'; fitText(g, baseName(l.name), 170, 12, 'bold'); g.fillText(baseName(l.name), h + 10, y + 12);
+    const loose = l.it && l.it.def && l.it.def.loose;
+    g.fillStyle = '#5a6672'; g.font = '9px Arial'; g.fillText(`${ean13(baseName(l.name))} · ${loose ? weightOf(l).toFixed(3) + ' kg' : '1 unit'}`, h + 10, y + 26);
+    g.textAlign = 'right'; g.fillStyle = '#0b5cab'; g.font = 'bold 17px Arial'; g.fillText(money(l.price), 302, y + h / 2);
+  }
+  function drawPayIcons(g, cu, t) {
+    const sel = cu.pay === 'card' ? 1 : 2, labs = [['💳', 'CARD'], ['📱', 'CONTACTLESS'], ['💷', 'CASH']];
+    const cx = [26, 100, 214], wd = [66, 108, 66];
+    labs.forEach(([ic, l], i) => {
+      const on = i === sel || (sel === 1 && i === 0 && false);
+      rr(g, cx[i], 230, wd[i], 22, 11, on ? '#ffe14d' : 'rgba(255,255,255,0.13)');
+      g.fillStyle = on ? '#1a2a44' : '#9fc4ff'; g.font = 'bold 10px Arial'; g.textAlign = 'center'; g.fillText(ic + ' ' + l, cx[i] + wd[i] / 2, 241);
+    });
+  }
+  function drawSum(g, t) {
+    const s = T.sum, age = t - s.at; rr(g, 8, 72, 300, 184, 0, '#0f3d1f');
+    g.save(); g.beginPath(); g.rect(8, 72, 300, 184); g.clip();
+    const ry = 78 - (1 - ease(age / 700)) * 190;
+    rr(g, 16, ry, 138, 190, 3, '#fffef8'); g.fillStyle = '#222'; g.textAlign = 'center'; g.font = 'bold 8px Arial'; g.fillText('MANCHESTER CITY CENTRE', 85, ry + 11);
+    g.font = '7px monospace'; g.fillStyle = '#666'; g.fillText('Lane ' + TILL_NO + ' · ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), 85, ry + 21);
+    g.textAlign = 'left'; g.fillStyle = '#222'; g.font = '8px monospace';
+    (s.lines || []).slice(0, 7).forEach((l, i) => { g.textAlign = 'left'; g.fillText(baseName(l.n).slice(0, 17), 22, ry + 34 + i * 11); g.textAlign = 'right'; g.fillText(((l.p < 0 ? '-' : '') + (Math.abs(l.p) / 100).toFixed(2)), 148, ry + 34 + i * 11); });
+    g.strokeStyle = '#999'; g.setLineDash([2, 2]); g.beginPath(); g.moveTo(22, ry + 116); g.lineTo(148, ry + 116); g.stroke(); g.setLineDash([]);
+    g.textAlign = 'left'; g.font = 'bold 10px monospace'; g.fillText('TOTAL', 22, ry + 128); g.textAlign = 'right'; g.fillText(money(s.t), 148, ry + 128);
+    g.font = '8px monospace'; g.textAlign = 'left'; g.fillStyle = '#555'; g.fillText(s.pay === 'card' ? 'CONTACTLESS ****4821' : 'CASH', 22, ry + 141); g.fillText('PRICE PROMISE ✔', 22, ry + 152);
+    barcode(g, 24, ry + 160, 122, 20, ean13('R' + s.at));
+    g.restore();
+    g.textAlign = 'center'; g.fillStyle = '#7dffa8'; g.font = 'bold 17px Arial'; g.fillText('THANK YOU!', 232, 100);
+    g.fillStyle = '#fff'; g.font = 'bold 30px Arial'; g.fillText(money(s.t), 232, 138);
+    g.font = '12px Arial'; g.fillStyle = '#cdeed8'; g.fillText(`${s.n} item${s.n === 1 ? '' : 's'}`, 232, 166); g.fillText(s.pay === 'card' ? 'paid by CARD 💳' : 'paid by CASH 💷', 232, 183);
+    if (s.saved > 0) { g.fillStyle = '#ffe14d'; g.font = 'bold 12px Arial'; g.fillText('Saved ' + money(s.saved), 232, 205); }
+    g.fillStyle = '#9fd0b0'; g.font = '10px Arial'; g.fillText('🧾 Receipt printing…', 232, 232); g.fillText('Next customer please', 232, 245);
+  }
+  function panelBox(g, x, y, w, h, title) { rr(g, x, y, w, h, 6, '#f2f4f6'); g.fillStyle = '#e1e5e9'; g.fillRect(x, y, w, 18); g.textAlign = 'left'; g.fillStyle = '#4b5764'; g.font = 'bold 10px Arial'; g.fillText(title, x + 8, y + 9); }
+  function drawInfo() {
+    const c = SC, g = screenTex.userData.g, u = c.width / 640, R = UI.regions = [], t = now(), cu = current();
+    g.save(); g.scale(u, u); g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillStyle = '#ccd3da'; g.fillRect(0, 0, 640, 480);
+    const tg = g.createLinearGradient(0, 0, 0, 44); tg.addColorStop(0, '#46515e'); tg.addColorStop(1, '#232b34'); g.fillStyle = tg; g.fillRect(0, 0, 640, 44);
+    g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.fillText(`Lane ${TILL_NO} · Till info`, 12, 22);
+    g.textAlign = 'right'; g.font = 'bold 28px Arial'; g.fillText(money(Math.round(T.shown)), 630, 23);
+    sbtn(g, R, 330, 6, 120, 32, '❓ Codes & Help', 'yellow', 'help', 12);
+    // last scanned
+    const l = lastItem(cu); panelBox(g, 8, 50, 300, 112, 'LAST SCANNED ITEM');
+    if (l) {
+      rr(g, 16, 76, 70, 70, 8, swatchCol(l)); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(22, 82, 58, 10);
+      g.textAlign = 'left'; g.fillStyle = '#1b2631'; fitText(g, baseName(l.name), 200, 14, 'bold'); g.fillText(baseName(l.name), 96, 84);
+      g.fillStyle = '#0b5cab'; g.font = 'bold 26px Arial'; g.fillText(money(l.price), 96, 112);
+      const loose = l.it && l.it.def && l.it.def.loose;
+      g.fillStyle = '#5a6672'; g.font = '11px Arial'; g.fillText(loose ? `Weight ${weightOf(l).toFixed(3)} kg` : 'Qty 1 · unit price ' + money(l.price), 96, 133);
+      barcode(g, 96, 140, 120, 16, ean13(baseName(l.name))); g.fillStyle = '#39434d'; g.font = '9px monospace'; g.fillText(ean13(baseName(l.name)), 222, 148);
+    } else { g.textAlign = 'center'; g.fillStyle = '#7b8793'; g.font = '13px Arial'; g.fillText('Scan an item to see it here', 158, 112); }
+    // stats
+    panelBox(g, 8, 168, 300, 84, 'LANE STATS');
+    const spm = (S.stats.scans || []).filter(x => x > t - 60000).length, bags = cu ? cu.lines.filter(x => /bag/i.test(x.name) && x.price > 0 && !x.voided).reduce((a, x) => a + (/^(\d+) x /.test(x.name) ? +/^(\d+) x /.exec(x.name)[1] : 1), 0) : 0;
+    const q = Math.max(0, S.customers.length - (cu ? 1 : 0));
+    [['SCANS / MIN', spm, '#1a8f3c'], ['QUEUE', q, q >= 3 ? '#c62828' : '#0b5cab'], ['BAGS', bags, '#8a5a00']].forEach(([lab, v, col], i) => {
+      const x = 16 + i * 96; rr(g, x, 194, 88, 52, 6, '#fff'); g.strokeStyle = '#d3d8dd'; g.lineWidth = 1; g.stroke();
+      g.textAlign = 'center'; g.fillStyle = col; g.font = 'bold 26px Arial'; g.fillText(String(v), x + 44, 214); g.fillStyle = '#66717c'; g.font = 'bold 9px Arial'; g.fillText(lab, x + 44, 237);
+    });
+    // customer display
+    panelBox(g, 316, 50, 316, 112, 'CUSTOMER DISPLAY');
+    const items = cu ? custCount(cu) : 0;
+    const msg = !cu ? 'Welcome – please wait' : cu.phase === 'paying' ? 'Please tap or insert your card' : (!bags && items > 0 ? 'Do you need any bags?' : items ? 'Thank you – nearly done!' : 'Hello! Please load the belt');
+    rr(g, 324, 74, 300, 84, 6, '#0b2a6b'); g.textAlign = 'center'; g.fillStyle = '#ffe14d'; g.font = 'bold 17px Arial'; g.fillText(msg, 474, 100);
+    g.fillStyle = '#fff'; g.font = 'bold 12px Arial'; g.fillText('PRICE PROMISE', 474, 124); g.fillStyle = '#b7d0ff'; g.font = '10px Arial'; g.fillText('Found it cheaper? We’ll match it. No card needed.', 474, 142);
+    // scale
+    panelBox(g, 316, 168, 154, 84, 'WEIGH SCALE');
+    const loose = l && l.it && l.it.def && l.it.def.loose, kg = loose ? weightOf(l) : 0;
+    rr(g, 324, 192, 138, 52, 5, '#10170f'); g.textAlign = 'right'; g.fillStyle = loose ? '#7dff6a' : '#2c5a2a'; g.font = 'bold 28px monospace'; g.fillText(kg.toFixed(3), 428, 214); g.font = 'bold 12px Arial'; g.fillText('kg', 455, 216);
+    g.textAlign = 'left'; g.fillStyle = loose ? '#b8f5aa' : '#35553a'; g.font = '9px Arial'; g.fillText(loose ? 'STABLE · ' + money(Math.round(l.price / kg)) + '/kg' : 'PLACE LOOSE ITEM', 330, 236);
+    // next customer
+    panelBox(g, 478, 168, 154, 84, 'NEXT CUSTOMER');
+    const nx = S.customers.find(x => x !== cu);
+    if (nx) {
+      rr(g, 486, 192, 138, 52, 5, '#fff'); g.fillStyle = '#4b5764'; g.beginPath(); g.arc(504, 210, 7, 0, 7); g.fill(); g.fillRect(496, 219, 16, 15);
+      g.textAlign = 'left'; g.fillStyle = '#1b2631'; g.font = 'bold 12px Arial'; g.fillText('Cust #' + nx.id, 522, 203); g.font = '10px Arial'; g.fillStyle = '#5a6672'; g.fillText('~' + (nx.toLoad.length + nx.lines.length) + ' items', 522, 218); g.fillText(nx.pay === 'card' ? '💳 card' : '💷 cash', 522, 232);
+    } else { g.textAlign = 'center'; g.fillStyle = '#7b8793'; g.font = '11px Arial'; g.fillText('No one waiting', 555, 218); }
+    // payment methods strip
+    panelBox(g, 8, 258, 624, 164, 'PAYMENT METHODS');
+    [['💳', 'Chip & PIN', 'Insert card', '#cfe5ff', 'f:card'], ['📱', 'Contactless', 'Tap card / phone', '#d6f5d6', 'f:card'], ['💷', 'Cash', 'Take notes, give change', '#fff0c2', 'f:cash']].forEach(([ic, a, b, col, act], i) => {
+      const x = 16 + i * 204; sbtn(g, R, x, 284, 196, 130, '', 'white', act, 12);
+      rr(g, x + 6, 290, 184, 118, 6, col); g.textAlign = 'center'; g.fillStyle = '#1b2631'; g.font = '40px Arial'; g.fillText(ic, x + 98, 330); g.font = 'bold 16px Arial'; g.fillText(a, x + 98, 372); g.font = '11px Arial'; g.fillStyle = '#4b5764'; g.fillText(b, x + 98, 392);
+    });
+    drawTabs(g, R, 'info'); drawTicker(g, t);
+    g.restore(); screenTex.needsUpdate = true;
+  }
+
+  /* ---------------- v9.0 codes / help / login ---------------- */
+  const PLUCODES = ['4015', '4011', '4688', '4664', '4562', '4093', '4072', '4593', '4640'];
+  const CODEINFO = [['4011', '🍌 Bananas', 89], ['4015', '🍎 Red Apples', 199], ['4093', '🧅 Brown Onions', 79], ['4562', '🥕 Carrots', 59], ['4072', '🥔 Baking Potatoes', 89], ['4053', '🍋 Lemons', 249]];
+  function liveMatch(buf) {
+    if (!buf) return null;
+    const id = PLU[buf]; if (id) { const d = LOOSE.find(p => p.id === id); return '= ' + d.name.replace(' Loose', '') + '  ' + money(d.perKg) + '/kg'; }
+    if (+buf >= 100 && PRODUCTS[+buf - 100]) { const d = PRODUCTS[+buf - 100]; return '= ' + d.name + '  ' + money(d.p); }
+    return buf.length >= 3 ? '= no item with that code' : null;
+  }
+  function wrapText(g, text, x, y, maxW, lh) { const w = text.split(' '); let line = '', yy = y; for (const t of w) { const tt = line ? line + ' ' + t : t; if (g.measureText(tt).width > maxW && line) { g.fillText(line, x, yy); line = t; yy += lh; } else line = tt; } if (line) g.fillText(line, x, yy); return yy + lh; }
+  function drawHelp() {
+    const c = SC, g = screenTex.userData.g, u = c.width / 640, R = UI.regions = [], t = now();
+    g.save(); g.scale(u, u); g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillStyle = '#ccd3da'; g.fillRect(0, 0, 640, 480);
+    const tg = g.createLinearGradient(0, 0, 0, 44); tg.addColorStop(0, '#46515e'); tg.addColorStop(1, '#232b34'); g.fillStyle = tg; g.fillRect(0, 0, 640, 44);
+    g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.fillText('❓ Codes & Help – what do the buttons mean?', 12, 22);
+    panelBox(g, 8, 50, 300, 372, 'FRUIT & VEG CODES (PLU)');
+    g.fillStyle = '#4b5764'; g.font = '10px Arial'; g.fillText('Type the code, then tap PLU – the till weighs it for you!', 16, 77);
+    CODEINFO.forEach(([code, name, p], i) => {
+      const y = 88 + i * 29; rr(g, 14, y, 288, 26, 5, i % 2 ? '#eceff2' : '#fff');
+      rr(g, 18, y + 3, 50, 20, 5, '#0b5cab'); g.fillStyle = '#fff'; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.fillText(code, 43, y + 13);
+      g.textAlign = 'left'; g.fillStyle = '#1b2631'; g.font = 'bold 12px Arial'; g.fillText(name, 76, y + 13);
+      g.textAlign = 'right'; g.fillStyle = '#1a8f3c'; g.font = 'bold 12px Arial'; g.fillText(money(p) + ' /kg', 296, y + 13);
+    });
+    g.textAlign = 'left'; g.fillStyle = '#4b5764'; g.font = 'bold 10px Arial'; g.fillText('MORE GRID BUTTONS (tap them on the More ▸ screen)', 16, 279);
+    g.font = '10px Arial'; let yy = 297;
+    [['4688', 'Easy Peelers'], ['4664', 'Loose Tomatoes'], ['4593', 'Cucumber'], ['4640', 'Iceberg Lettuce']].forEach(([cd, nm], i) => { g.fillStyle = '#0b5cab'; g.font = 'bold 11px Arial'; g.fillText(cd, 20 + (i % 2) * 144, yy + Math.floor(i / 2) * 18); g.fillStyle = '#1b2631'; g.font = '11px Arial'; g.fillText(nm, 52 + (i % 2) * 144, yy + Math.floor(i / 2) * 18); });
+    g.fillStyle = '#4b5764'; g.font = 'bold 10px Arial'; g.fillText('PRODUCT NUMBERS (EAN)', 16, 346); g.font = '10px Arial'; wrapText(g, 'Every box in the shop has a barcode number. Type a number from 100 up, then tap EAN to add that product – like scanning it!', 16, 362, 280, 13);
+    panelBox(g, 316, 50, 316, 372, 'WHAT THE BUTTONS DO');
+    const L = [['EAN', 'Type a product number, then tap EAN to add it. Try 100!'], ['PLU', 'Type a fruit & veg code (like 4011) then tap PLU.'], ['Quantity', 'Type a number, tap Quantity, then scan: adds that many.'], ['Subtotal', 'Shows what the customer owes, then it’s time to pay.'], ['Void', 'Oops! Takes away the last thing you scanned.'], ['Receipt Void', 'Cancels the whole shop – everything goes away.'], ['C  and  ←', 'C clears all you typed. ← rubs out one number.'], ['More ▸', 'Card & cash, price check, age check, open drawer.']];
+    let y2 = 74; L.forEach(([k, d]) => { g.fillStyle = '#0b5cab'; g.font = 'bold 12px Arial'; g.textAlign = 'left'; g.fillText(k, 324, y2); g.fillStyle = '#1b2631'; g.font = '10.5px Arial'; y2 = wrapText(g, d, 324, y2 + 14, 300, 12) + 8; });
+    drawTabs(g, R, 'help'); drawTicker(g, t);
+    g.restore(); screenTex.needsUpdate = true;
+  }
+  const LG = T.login = { pin: '', msg: '', busy: 0 };
+  function drawLogin() {
+    const c = SC, g = screenTex.userData.g, u = c.width / 640, R = UI.regions = [], t = now();
+    g.save(); g.scale(u, u); g.textBaseline = 'middle'; g.textAlign = 'left';
+    const bg = g.createLinearGradient(0, 0, 640, 480); bg.addColorStop(0, '#0b2a6b'); bg.addColorStop(1, '#1d56b8'); g.fillStyle = bg; g.fillRect(0, 0, 640, 480);
+    [['#ffc20e', 0], ['#ff7a00', 1], ['#e53935', 2], ['#2b7fd4', 3]].forEach(([cl, i]) => { g.fillStyle = cl; g.fillRect(0, i * 4, 640, 4); });
+    // brand block
+    rr(g, 28, 40, 74, 74, 14, '#ffffff'); [['#ffc20e', 0], ['#ff7a00', 1], ['#e53935', 2], ['#2b7fd4', 3]].forEach(([cl, i]) => { g.fillStyle = cl; g.fillRect(36, 48 + i * 15, 58, 12); });
+    g.fillStyle = '#fff'; g.font = 'bold 26px Arial'; g.fillText('Till ' + TILL_NO, 118, 62); g.fillStyle = '#b7d0ff'; g.font = 'bold 13px Arial'; g.fillText('STAFF SIGN-ON', 118, 86); g.font = '11px Arial'; g.fillText('Manchester City Centre', 118, 104);
+    const d = new Date(); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.fillText(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), 28, 160); g.fillStyle = '#b7d0ff'; g.font = '12px Arial'; g.fillText(d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), 28, 188);
+    rr(g, 28, 214, 276, 74, 10, 'rgba(255,255,255,0.14)'); g.fillStyle = '#9fc4ff'; g.font = 'bold 10px Arial'; g.fillText('STAFF NUMBER', 40, 230); g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.fillText('1042 · Dominik', 40, 254); g.fillStyle = '#ffe14d'; g.font = '11px Arial'; g.fillText('Hint: any 4-digit PIN works – try 1234', 40, 276);
+    g.fillStyle = '#b7d0ff'; g.font = '11px Arial'; wrapText(g, X.closed ? '🌙 The shop is closed. Open it from 🧰 Controls first.' : 'Enter your PIN to open this till. Stuck on the codes? Sign on, then tap the ❓ at the top.', 28, 316, 270, 14);
+    sbtn(g, R, 28, 372, 276, 44, '🪪  Scan staff badge instead', 'white', 'lg:badge', 13);
+    // keypad
+    rr(g, 326, 28, 296, 420, 14, 'rgba(8,20,52,0.55)');
+    g.fillStyle = '#9fc4ff'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.fillText('ENTER PIN', 474, 46);
+    for (let i = 0; i < 4; i++) { const x = 414 + i * 32; g.fillStyle = i < LG.pin.length ? '#ffe14d' : 'rgba(255,255,255,0.22)'; g.beginPath(); g.arc(x, 72, 9, 0, 7); g.fill(); }
+    g.fillStyle = LG.busy ? '#7dffa8' : '#ffb4b4'; g.font = 'bold 11px Arial'; g.fillText(LG.busy ? 'Checking…' : LG.msg || ' ', 474, 98);
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK'].forEach((k, i) => { const x = 338 + (i % 3) * 94, y = 112 + Math.floor(i / 3) * 80; sbtn(g, R, x, y, 86, 72, k, k === 'C' ? 'red' : k === 'OK' ? 'green' : 'blue', 'lg:' + k, 26); });
+    if (LG.busy) T.animUntil = Math.max(T.animUntil, t + 150);
+    g.restore(); screenTex.needsUpdate = true;
+  }
+  function drawWelcome() {
+    const c = SC, g = screenTex.userData.g, u = c.width / 640, t = now(), R = UI.regions = [];
+    g.save(); g.scale(u, u); g.textBaseline = 'middle'; g.textAlign = 'center';
+    const bg = g.createLinearGradient(0, 0, 0, 480); bg.addColorStop(0, '#0f6b34'); bg.addColorStop(1, '#0a3d20'); g.fillStyle = bg; g.fillRect(0, 0, 640, 480);
+    g.fillStyle = '#7dffa8'; g.font = 'bold 70px Arial'; g.fillText('✔', 320, 150); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.fillText('Signed on as Dominik', 320, 240); g.fillStyle = '#cdeed8'; g.font = '16px Arial'; g.fillText('Till ' + TILL_NO + ' is open – first customer please!', 320, 286);
+    g.restore(); screenTex.needsUpdate = true; T.animUntil = Math.max(T.animUntil, t + 150);
+  }
+  function loginTap(k) {
+    if (LG.busy) return; LG.msg = '';
+    if (k === 'C') { LG.pin = ''; return; }
+    if (k === 'badge') { staffCardScan(false); if (X.signedOn) { T.welcome = now(); T.view = 'sales'; } return; }
+    if (k === 'OK') { if (LG.pin.length < 4) { LG.msg = 'PIN needs 4 numbers'; sfx.scanErr(); return; } }
+    else if (/^\d$/.test(k)) { if (LG.pin.length < 4) LG.pin += k; if (LG.pin.length < 4) return; }
+    LG.busy = now(); T.animUntil = now() + 900;
+    setTimeout(() => { LG.busy = 0; LG.pin = ''; if (X.closed) { LG.msg = 'Shop is closed'; sfx.scanErr(); drawScreen(); return; } staffCardScan(false); if (X.signedOn) { T.welcome = now(); T.view = 'sales'; sfx.ok(); } drawScreen(); }, 700);
   }
   function drawSales() {
     const c = SC, g = screenTex.userData.g, u = c.width / 640, R = UI.regions = [], t = now();
@@ -16508,9 +16681,11 @@ Object.assign(window.__game || (window.__game = {}), {
     g.beginPath(); g.moveTo(236, 6); g.lineTo(236, 30); g.stroke();
     g.fillRect(226, 9, 18, 5); g.fillRect(228, 17, 16, 5);
     g.fillText('QMS', 236, 37);
-    R.push({ x: 208, y: 2, w: 56, h: 40, act: 's86:qms' });
+    R.push({ x: 208, y: 2, w: 46, h: 40, act: 's86:qms' });
+    g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(280, 15, 10, 0, 7); g.fill(); g.fillStyle = '#232b34'; g.font = 'bold 14px Arial'; g.textAlign = 'center'; g.fillText('?', 280, 16); g.fillStyle = '#c7d0da'; g.font = '9px Arial'; g.fillText('Help', 280, 37);
+    R.push({ x: 254, y: 0, w: 48, h: 44, act: 's86:help' });
     // manager + combo
-    if (X.keyIn) { rr(g, 282, 9, 62, 24, 12, '#2fae5b'); g.fillStyle = '#fff'; g.font = 'bold 11px Arial'; g.fillText('🔑 MGR', 313, 21); }
+    if (X.keyIn) { rr(g, 300, 9, 48, 24, 12, '#2fae5b'); g.fillStyle = '#fff'; g.font = 'bold 10px Arial'; g.textAlign = 'center'; g.fillText('🔑 MGR', 324, 21); }
     { // v8.9 header: clock + date, customer no, device status lights
       const d = new Date(), hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
       g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = 'bold 15px Arial'; g.fillText(`${hh}:${mm}`, 352, 15);
@@ -16524,7 +16699,7 @@ Object.assign(window.__game || (window.__game = {}), {
     rr(g, 8, 50, 300, 206, 6, '#f2f4f6');
     g.fillStyle = '#e1e5e9'; g.fillRect(8, 50, 300, 22);
     g.fillStyle = '#66717c'; g.font = 'bold 11px Arial'; g.textAlign = 'left';
-    g.fillText(cu ? `${custCount(cu)} item${custCount(cu) === 1 ? '' : 's'}${rows.length > 5 ? ' · ' + rows.length + ' lines' : ''}` : 'Sales', 16, 61);
+    g.fillText(cu ? `${custCount(cu)} item${custCount(cu) === 1 ? '' : 's'}${rows.length > 4 ? ' · ' + rows.length + ' lines' : ''}` : 'Sales', 16, 61);
     { const sv = cu ? cu.lines.reduce((a, l) => a + (l.price < 0 ? -l.price : 0), 0) : 0;
       if (sv > 0) { g.textAlign = 'center'; g.fillStyle = '#1a8f3c'; g.font = 'bold 11px Arial'; g.fillText('You saved ' + money(sv), 170, 61); g.fillStyle = '#66717c'; g.font = 'bold 11px Arial'; } }
     g.textAlign = 'center'; g.fillText('£', 278, 61);
@@ -16536,16 +16711,12 @@ Object.assign(window.__game || (window.__game = {}), {
       g.fillStyle = '#ffe14d'; g.font = 'bold 54px Arial'; g.fillText(money(cu.total$), 158, 152);
       g.fillStyle = '#fff'; g.font = 'bold 13px Arial';
       g.fillText(cu.pay === 'card' ? 'Customer: tap or insert card…' : 'Cash – take payment, give change', 158, 196);
-      g.fillStyle = '#9fc4ff'; g.font = '12px Arial'; g.fillText(`${custCount(cu)} items`, 158, 222);
+      g.fillStyle = '#9fc4ff'; g.font = '12px Arial'; g.fillText(`${custCount(cu)} items`, 158, 218); drawPayIcons(g, cu, t);
       const pulse = 0.5 + 0.5 * Math.sin(t / 220);
       g.strokeStyle = `rgba(255,225,77,${0.25 + pulse * 0.5})`; g.lineWidth = 3; g.strokeRect(14, 78, 288, 172);
       T.animUntil = Math.max(T.animUntil, t + 120);
     } else if (!rows.length && T.sum && t - T.sum.at < 6000) {
-      const s = T.sum; rr(g, 8, 72, 300, 184, 0, '#0f3d1f'); g.textAlign = 'center'; g.fillStyle = '#7dffa8'; g.font = 'bold 18px Arial'; g.fillText('THANK YOU!  ✔', 158, 94);
-      g.fillStyle = '#fff'; g.font = 'bold 36px Arial'; g.fillText(money(s.t), 158, 134);
-      g.font = '13px Arial'; g.fillStyle = '#cdeed8'; g.fillText(`${s.n} item${s.n === 1 ? '' : 's'} · paid by ${s.pay === 'card' ? 'CARD 💳' : 'CASH 💷'}`, 158, 164);
-      if (s.saved > 0) { g.fillStyle = '#ffe14d'; g.font = 'bold 14px Arial'; g.fillText('You saved ' + money(s.saved) + ' today', 158, 188); }
-      g.fillStyle = '#9fd0b0'; g.font = '11px Arial'; g.fillText('🧾 Receipt printing…  Next customer please', 158, 226);
+      drawSum(g, t);
       T.animUntil = Math.max(T.animUntil, t + 200);
     } else if (!rows.length) {
       g.fillStyle = '#4b5764'; g.textAlign = 'center'; g.font = 'bold 15px Arial';
@@ -16554,8 +16725,8 @@ Object.assign(window.__game || (window.__game = {}), {
       if (S.open && cu) g.fillText('or type a code (100+) and press EAN', 158, 168);
       if (S.lastSale) g.fillText('Last sale ' + money(S.lastSale), 158, 190);
     } else {
-      g.save(); g.beginPath(); g.rect(8, 72, 300, 184); g.clip();
-      const vis = rows.slice(-5), base = rows.length - vis.length;
+      g.save(); g.beginPath(); g.rect(8, 72, 300, 148); g.clip();
+      const vis = rows.slice(-4), base = rows.length - vis.length;
       vis.forEach((r, i) => {
         const last = base + i === rows.length - 1, age = t - T.addAt;
         const sl = last && T.addNew && age < 300 ? (1 - ease(age / 300)) * 290 : 0;
@@ -16573,7 +16744,7 @@ Object.assign(window.__game || (window.__game = {}), {
         g.restore();
         if (last && age < 1000) { g.globalAlpha = 0.6 * (1 - age / 1000); g.fillStyle = '#ffe66d'; g.fillRect(8, y, 300, 37); g.globalAlpha = 1; }
       });
-      g.restore();
+      g.restore(); drawLastCard(g, 222, 34, cu);
     }
     if (!X.signedOn || !S.open) {
       rr(g, 8, 72, 300, 184, 0, 'rgba(16,42,85,0.96)'); g.textAlign = 'center'; g.fillStyle = '#9fc4ff'; g.font = 'bold 14px Arial'; g.fillText('LANE 3 IS CLOSED', 158, 100);
@@ -16602,6 +16773,7 @@ Object.assign(window.__game || (window.__game = {}), {
     g.textAlign = 'left';
     if (buf) {
       g.fillStyle = '#111'; g.font = 'bold 16px Arial'; g.fillText(buf + (t % 900 < 450 ? '│' : ''), 324, 64);
+      { const lm = liveMatch(buf); if (lm) { const bw = g.measureText(buf).width; g.fillStyle = lm.indexOf('no item') > 0 ? '#c62828' : '#0b5cab'; fitText(g, lm, 232 - bw - 14, 11, 'bold'); g.textAlign = 'right'; g.fillText(lm, 548, 64); g.textAlign = 'left'; } }
       T.animUntil = Math.max(T.animUntil, t + 120);
     } else if (fresh) {
       g.fillStyle = '#0b5cab'; fitText(g, String(X.kbMsg).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim(), 222, 12, 'bold'); g.fillText(String(X.kbMsg).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim(), 324, 64);
@@ -16639,7 +16811,8 @@ Object.assign(window.__game || (window.__game = {}), {
   }
   const _drawTillUI86 = drawTillUI;
   drawTillUI = function () {
-    if (T.view === 'sales') drawSales(); else if (T.view === 'more') drawMore(); else { _drawTillUI86(); drawBackBar(); }
+    const tv = T.view === 'sales' || T.view === 'more' || T.view === 'info' || T.view === 'help';
+    if (tv && (!X.signedOn || !S.open)) drawLogin(); else if (tv && T.welcome && now() - T.welcome < 1500) drawWelcome(); else if (T.view === 'sales') drawSales(); else if (T.view === 'more') drawMore(); else if (T.view === 'info') drawInfo(); else if (T.view === 'help') drawHelp(); else { _drawTillUI86(); drawBackBar(); }
     paintPanel();
   };
 
@@ -16647,6 +16820,7 @@ Object.assign(window.__game || (window.__game = {}), {
   function act86(a) {
     const cu = current();
     let m;
+    if ((m = /^lg:(.+)$/.exec(a))) return loginTap(m[1]);
     if ((m = /^d(\d)$/.exec(a))) return kpPress(m[1]);
     if ((m = /^plu:(.+):(\d+)$/.exec(a))) { if (!cu || cu.phase === 'paying') { sfx.buzz(); return kpShow('NO SALE IN PROGRESS'); } if (addManualLine(m[1] + ' (loose)', +m[2])) { sfx.ok(); return kpShow(m[1].toUpperCase() + ' ' + money(+m[2])); } return; }
     switch (a) {
@@ -16703,6 +16877,8 @@ Object.assign(window.__game || (window.__game = {}), {
         sfx.coin(); drawScreen(); updateHUD(); return kpShow(`DISCOUNT ${p}% ${money(d)}`);
       }
       case 'more': T.view = 'more'; UI.enq = false; return;
+      case 'info': T.view = 'info'; UI.enq = false; return;
+      case 'help': T.view = 'help'; UI.enq = false; return;
       case 'f:card': return kbAction('card');
       case 'f:cash': return kbAction('cash');
       case 'f:cashback': return kbAction('cashback');
@@ -16738,7 +16914,7 @@ Object.assign(window.__game || (window.__game = {}), {
   tillUITap = function (uv) {
     const x = uv.x * 640, y = (1 - uv.y) * 480;
     const r = UI.regions.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
-    if (!r || !/^s86:/.test(r.act)) return (T.view === 'sales' || T.view === 'more') ? false : _tillUITap86(uv);
+    if (!r || !/^s86:/.test(r.act)) return (T.view === 'sales' || T.view === 'more' || T.view === 'info' || T.view === 'help') ? false : _tillUITap86(uv);
     const a = r.act.slice(4);
     kbClick(); vib(8);
     T.press = { act: r.act.slice(4), at: now() }; T.animUntil = now() + 220;
@@ -17073,7 +17249,7 @@ Object.assign(window.__game || (window.__game = {}), {
       need = true;
     }
     if (pn < T.animUntil || (T.view === 'sales' && X.kbBuf)) need = true;
-    if (need && (T.view === 'sales' || T.view === 'more')) drawScreen();
+    if (need && (T.view === 'sales' || T.view === 'more' || T.view === 'info' || T.view === 'help')) drawScreen();
   })();
 
   // fix: Town-centre printers have kind 'till' but no .sg, which threw inside updatePrinters every few seconds
@@ -17619,7 +17795,7 @@ Object.assign(window.__game || (window.__game = {}), {
   };
   const _cs = completeSale;
   completeSale = function (c) {
-    try { TT.sum = { t: c.total$, n: custCount(c), pay: c.pay, saved: c.lines.reduce((a, l) => a + (l.price < 0 ? -l.price : 0), 0), at: now() }; } catch (e) {}
+    try { TT.sum = { lines: c.lines.filter(l => !l.voided).slice(0, 7).map(l => ({ n: l.name, p: l.price })), t: c.total$, n: custCount(c), pay: c.pay, saved: c.lines.reduce((a, l) => a + (l.price < 0 ? -l.price : 0), 0), at: now() }; } catch (e) {}
     return _cs(c);
   };
 
@@ -17706,7 +17882,7 @@ Object.assign(window.__game || (window.__game = {}), {
   /* ---- 6. other lanes' cashiers scan with positional beeps ---- */
   const nxt = new Map();
   setInterval(() => {
-    if (!S.started || X.closed || !signs) return;
+    if (window.__v90 || !S.started || X.closed || !signs) return;
     const t = now(), cam = camera.position;
     for (const sg of signs) {
       if (sg.x === undefined || !sg.open) continue;
@@ -17743,4 +17919,189 @@ Object.assign(window.__game || (window.__game = {}), {
       try { animLimbs(m, true); } catch (e) {}
     }
   })();
+})();
+
+
+/* ===================================================================== */
+/* v9.0 — nicer scanner beep (Web Audio, iOS unlock), error double-beep,
+          colleague cashiers who really scan: pick up, swipe, beep, bag; customers pay by card and leave with bags */
+/* ===================================================================== */
+(function v90() {
+  window.__v90 = true;
+  const TT = window.__game.T86;
+  /* ---- audio ---- */
+  const unlock = () => {
+    try { const a = ac(); if (!a) return; if (a.state !== 'running') a.resume(); const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); if (a.state === 'running') ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(ev => document.removeEventListener(ev, unlock, true)); } catch (e) {}
+  };
+  ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, { passive: true, capture: true }));
+  function scanBeep(vol, f = 2700, delay = 0, dur = 0.1, pan = 0) {
+    const a = ac(); if (!a || vol < 0.0008) return;
+    const t0 = a.currentTime + delay, out = a.createGain(), lp = a.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 6500; out.gain.setValueAtTime(0.0001, t0); out.gain.linearRampToValueAtTime(vol, t0 + 0.004); out.gain.setValueAtTime(vol, t0 + dur * 0.45); out.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    const o1 = a.createOscillator(), o2 = a.createOscillator(), g2 = a.createGain(); o1.type = o2.type = 'sine'; o1.frequency.value = f; o2.frequency.value = f * 2; g2.gain.value = 0.16;
+    o1.connect(out); o2.connect(g2).connect(out); out.connect(lp);
+    let dest = lp; if (pan && a.createStereoPanner) { try { const p = a.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); lp.connect(p).connect(a.destination); dest = null; } catch (e) {} }
+    if (dest) lp.connect(a.destination);
+    o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.03); o2.stop(t0 + dur + 0.03);
+  }
+  const vv = () => settings.vol ?? 0.8;
+  sfx.beep = function () {
+    const t = now(); TT.streak = t - TT.lastBeepAt < 2200 ? TT.streak + 1 : 1; TT.lastBeepAt = t;
+    scanBeep(0.0008 + 0.2 * vv(), 2700, 0, 0.11); TT.animUntil = Math.max(TT.animUntil, t + 900);
+  };
+  sfx.scanErr = function () {
+    try { if (typeof SHIFT !== 'undefined' && SHIFT.on) SHIFT.st.mistakes++; } catch (e) {}
+    const v = 0.0008 + 0.17 * vv(); scanBeep(v, 1250, 0, 0.09); scanBeep(v, 1250, 0.14, 0.09); scanBeep(v * 0.9, 900, 0.28, 0.16);
+  };
+  window.__game.scanBeep = scanBeep;
+
+  /* ---- colleague cashiers on the other open lanes ---- */
+  const LANEX = [-5.2, -2.85, 2.45, 4.8, 7.15, 9.5, 11.85, 14.2, 16.55];
+  const SKIN = 0xf1c7a3, HAIR = 0x4a2f1b;
+  const bodyParts = lx => {
+    const cx = lx - 0.21, cz = 0.3, p = [];
+    p.push([cx, 0.5, cz, .48, .07, .46, 0x1a1a1a], [cx, 0.85, cz + 0.24, .46, .55, .06, 0x1a1a1a], [cx, 0.26, cz, .06, .42, .06, 0x555555], [cx, 0.05, cz, .42, .04, .42, 0x333333],
+      [cx, 0.84, cz - 0.02, .42, .55, .26, 0x1f3f9a], [cx, 1.02, cz - 0.02, .43, .05, .27, 0xff7a00], [cx, 0.98, cz - 0.02, .43, .03, .27, 0xffc20e], [cx, 1.12, cz - 0.02, .16, .06, .27, 0x0b1f5c],
+      [cx, 0.58, cz - 0.2, .34, .13, .42, 0x22262e], [cx - 0.1, 0.3, cz - 0.4, .12, .45, .12, 0x22262e], [cx + 0.1, 0.3, cz - 0.4, .12, .45, .12, 0x22262e],
+      [lx - 0.74, 0.87, -0.5, .1, .13, .17, 0x222222]);
+    return p;
+  };
+  const geo1 = new THREE.BoxGeometry(1, 1, 1), geoA = new THREE.BoxGeometry(1, 1, 1); geoA.translate(0, 0, 0.5);
+  const NL = LANEX.length, PB = 12, o = new THREE.Object3D(), col = new THREE.Color();
+  const bodyM = new THREE.InstancedMesh(geo1, new THREE.MeshLambertMaterial({ color: 0xffffff }), NL * PB + NL);   // + screens
+  const headM = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), NL * 2);
+  const armM = new THREE.InstancedMesh(geoA, new THREE.MeshLambertMaterial({ color: 0xffffff }), NL * 3);   // 2 sleeves + hand
+  const MAXI = 150;
+  const itemM = new THREE.InstancedMesh(geo1, new THREE.MeshLambertMaterial({ color: 0xffffff }), MAXI);
+  for (const m of [bodyM, headM, armM, itemM]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+  const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (let i = 0; i < MAXI; i++) { itemM.setMatrixAt(i, zeroM); itemM.setColorAt(i, col.setHex(0xffffff)); }
+  for (let i = 0; i < NL * 3; i++) { armM.setMatrixAt(i, zeroM); armM.setColorAt(i, col.setHex(i % 3 === 2 ? SKIN : 0x1f3f9a)); }
+  const PAL = [0xe53935, 0xfdd835, 0x43a047, 0x1e88e5, 0xfb8c00, 0x8e24aa, 0xf5f5f5, 0x6d4c41, 0xec407a, 0x26a69a];
+  const lanes = [];
+  const setBody = (L, vis) => {
+    const parts = bodyParts(L.lx);
+    parts.forEach((a, k) => { o.position.set(a[0], a[1], a[2]); o.rotation.set(0, 0, 0); o.scale.set(vis ? a[3] : 0, a[4], a[5]); o.updateMatrix(); bodyM.setMatrixAt(L.i * PB + k, o.matrix); bodyM.setColorAt(L.i * PB + k, col.setHex(a[6])); });
+    // terminal screen (index NL*PB + i)
+    o.position.set(L.lx - 0.74, 0.945, -0.5); o.scale.set(vis ? 0.07 : 0, 0.012, 0.12); o.updateMatrix(); bodyM.setMatrixAt(NL * PB + L.i, o.matrix); bodyM.setColorAt(NL * PB + L.i, col.setHex(0x35e07a));
+    const cx = L.lx - 0.21;
+    o.position.set(cx, 1.28, 0.28); o.scale.setScalar(vis ? 0.12 : 0); o.updateMatrix(); headM.setMatrixAt(L.i * 2, o.matrix); headM.setColorAt(L.i * 2, col.setHex(SKIN));
+    o.position.set(cx, 1.32, 0.29); o.scale.set(vis ? 0.126 : 0, 0.1, 0.126); o.updateMatrix(); headM.setMatrixAt(L.i * 2 + 1, o.matrix); headM.setColorAt(L.i * 2 + 1, col.setHex(HAIR));
+    bodyM.instanceMatrix.needsUpdate = headM.instanceMatrix.needsUpdate = true; bodyM.instanceColor.needsUpdate = headM.instanceColor.needsUpdate = true;
+    L.vis = vis; if (!vis) for (let k = 0; k < 3; k++) armM.setMatrixAt(L.i * 3 + k, zeroM);
+  };
+  const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z), lerp3 = (a, b, k) => V3(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
+  function setArm(L, S, H) {
+    const E = lerp3(S, H, 0.5); E.y += 0.13; E.x -= 0.08;
+    const seg = (idx, A, B) => { o.position.copy(A); o.lookAt(B); o.scale.set(0.085, 0.085, A.distanceTo(B)); o.updateMatrix(); armM.setMatrixAt(idx, o.matrix); };
+    seg(L.i * 3, S, E); // upper
+    // forearm in slot 1 and hand in slot 2
+    seg(L.i * 3 + 1, E, H);
+    o.position.copy(H); o.rotation.set(0, 0, 0); o.scale.set(0.075, 0.07, 0.09); o.position.z -= 0.04; o.updateMatrix(); armM.setMatrixAt(L.i * 3 + 2, o.matrix);
+  }
+  const queuesBySign = new Map();
+  function initLanes() {
+    LANEX.forEach((lx, i) => {
+      const sg = signs.find(s => s.x === lx); if (!sg) return;
+      const L = { i, lx, bx: lx - 0.46, sg, vis: null, items: [], bagged: [], cs: 'idle', cT: 0, held: null, stage: 'off', order: [], pace: 0.85 + Math.random() * 0.5, scanned: 0, total: 0, spawned: 0, nextSp: 0, until: 0, bagsOn: [] };
+      lanes.push(L); setBody(L, false);
+    });
+    for (let k = 0; k < NL * 3; k++) armM.setMatrixAt(k, zeroM);
+  }
+  let free = []; for (let i = MAXI - 1; i >= 0; i--) free.push(i);
+  const BEL = { z0: -3.1, zStop: -1.12, v: 0.65 };
+  function hideItem(it) { if (it.slot >= 0) { itemM.setMatrixAt(it.slot, zeroM); free.push(it.slot); it.slot = -1; } }
+  function newItem(L) {
+    if (!free.length) return null; const slot = free.pop();
+    const sx = 0.09 + Math.random() * 0.11, sy = 0.07 + Math.random() * 0.17, sz = 0.07 + Math.random() * 0.09, c = PAL[Math.floor(Math.random() * PAL.length)];
+    const it = { slot, sx, sy, sz, c, p: V3(L.bx + (Math.random() - 0.5) * 0.18, 0.806 + sy / 2, BEL.z0), st: 'belt', ry: Math.random() * 3 };
+    itemM.setColorAt(slot, col.setHex(c)); itemM.instanceColor.needsUpdate = true; L.items.push(it); return it;
+  }
+  function putItem(it) { o.position.copy(it.p); o.rotation.set(0, it.ry, 0); o.scale.set(it.sx, it.sy, it.sz); o.updateMatrix(); itemM.setMatrixAt(it.slot, o.matrix); }
+  function resetLane(L) {
+    for (const it of L.items) hideItem(it); for (const it of L.bagged) hideItem(it); for (const b of L.bagsOn) hideItem(b);
+    L.items = []; L.bagged = []; L.bagsOn = []; L.cs = 'idle'; L.held = null; L.stage = 'off'; L.scanned = 0; L.total = 0; L.spawned = 0;
+    for (const q of L.order) { q.mesh.position.copy(q.home); q.mesh.visible = L.sg.open; }
+    if (L.leaver) { L.leaver.mesh.position.copy(L.leaver.home); L.leaver.mesh.visible = L.sg.open; L.leaver = null; }
+    L.leaving = false; L.tapped = false; L.order = []; L.homes = null;
+    if (L.vis) setBody(L, false);
+  }
+  function activate(L) {
+    const qs = queuers.filter(q => q.sg === L.sg); if (!qs.length) return false;
+    L.order = qs.slice(); L.homes = qs.map(q => q.home.clone()); L.order.forEach((q, k) => q.mesh.position.copy(L.homes[k]));
+    L.stage = 'wait'; L.pace = 0.85 + Math.random() * 0.5; setBody(L, true); return true;
+  }
+  function step(q, tx, tz, sp, dt) {
+    const m = q.mesh, dx = tx - m.position.x, dz = tz - m.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.06) { try { animLimbs(m, false); } catch (e) {} return true; }
+    const s = Math.min(d, sp * dt); m.position.x += dx / d * s; m.position.z += dz / d * s; m.rotation.y = Math.atan2(dx, dz); try { animLimbs(m, true); } catch (e) {} return false;
+  }
+  const slotPos = L => { const n = L.bagged.length; return V3(L.bx + ((n % 3) - 1) * 0.16, 0.82 + Math.floor(n / 6) * 0.11, -0.04 + ((Math.floor(n / 3) % 2) - 0.5) * 0.22); };
+  const camV = new THREE.Vector3();
+  function audible(L, base) {
+    const cam = camera.position, d = Math.hypot(cam.x - L.bx, cam.z + 0.8); if (d > 26) return;
+    const v = base * Math.pow(1 - d / 26, 2) * vv(); if (v < 0.0008) return;
+    camera.updateMatrixWorld(); const e = camera.matrixWorld.elements, pan = ((L.bx - cam.x) * e[0] + (-0.8 - cam.z) * e[2]) / 7;
+    return [v, pan];
+  }
+  const nbeep = (L, f, dur = 0.1, base = 0.075, delay = 0) => { const r = audible(L, base); if (r) scanBeep(r[0], f, delay, dur, r[1]); };
+  let lastT = performance.now(), was = false;
+  function update(fdt) {
+    if (!S.started || !lanes.length) { return; }
+    const nowT = performance.now(), dt = fdt || Math.min(0.1, (nowT - lastT) / 1000); lastT = nowT; if (dt <= 0) return;
+    const off = X.closed || X.evac;
+    for (const L of lanes) {
+      const open = !!L.sg.open && !off && !queuers.some(q => q.sg === L.sg && q.walk);
+      if (!open) { if (L.stage !== 'off' || L.vis) resetLane(L); continue; }
+      if (L.stage === 'off' && !activate(L)) continue;
+      // customers: all queue members seek their slot (the leaver is handled separately)
+      L.order.forEach((q, k) => { if (q === L.cust && L.stage !== 'wait' && L.stage !== 'unload') return; if (step(q, L.homes[k].x, L.homes[k].z, 1.3, dt) && k === 0 && L.stage === 'wait') { L.cust = q; L.stage = 'unload'; L.total = 4 + Math.floor(Math.random() * 5); L.spawned = 0; L.scanned = 0; L.nextSp = 0.4; q.mesh.rotation.y = Math.PI / 2; } });
+      if (L.stage === 'unload') { L.cust.mesh.rotation.y = Math.PI / 2; L.nextSp -= dt; if (L.spawned < L.total && L.nextSp <= 0) { if (newItem(L)) L.spawned++; L.nextSp = 0.35 + Math.random() * 0.45; const Lb = L.cust.mesh.userData.limbs; if (Lb) { Lb.A1.rotation.x = -1.0; } } }
+      // belt: items advance and queue up at the end
+      let lim = BEL.zStop; const onBelt = L.items.filter(i => i.st === 'belt').sort((a, b) => b.p.z - a.p.z);
+      for (const it of onBelt) { it.p.z = Math.min(lim - it.sz / 2, it.p.z + BEL.v * dt); if (it.p.z > lim - it.sz / 2 - 0.001) it.p.z = lim - it.sz / 2; lim = it.p.z - it.sz / 2 - 0.02; }
+      // cashier
+      const S0 = V3(L.lx - 0.21 - 0.2, 1.05, 0.12), rest = V3(L.lx - 0.45, 0.86, -0.18);
+      let hand = rest.clone();
+      L.cT += dt;
+      const k = L.pace;
+      if (L.cs === 'idle') {
+        const front = onBelt[0]; if (front && front.p.z > BEL.zStop - front.sz - 0.06 && L.stage !== 'pay') { L.held = front; front.st = 'reach'; L.cs = 'reach'; L.cT = 0; L.dur = 0.32 * k * (0.9 + Math.random() * 0.3); L.from = rest.clone(); }
+      }
+      if (L.cs === 'idle') hand = rest.clone(); 
+      else if (L.cs === 'reach') { const tgt = V3(L.held.p.x, L.held.p.y + 0.05, L.held.p.z + 0.04), f = ease(L.cT / L.dur); hand = lerp3(L.from, tgt, f); if (L.cT >= L.dur) { L.cs = 'swipe'; L.cT = 0; L.dur = 0.42 * k * (0.9 + Math.random() * 0.3); L.beeped = false; L.held.st = 'hand'; L.from = tgt; } }
+      else if (L.cs === 'swipe') {
+        const f = ease(L.cT / L.dur), tgt = V3(L.bx, 0.98, -0.84); hand = lerp3(L.from, tgt, f); hand.y += 0.07 * Math.sin(Math.PI * f); hand.x += 0.12 * Math.sin(Math.PI * f * 2);
+        if (!L.beeped && f > 0.5) { L.beeped = true; nbeep(L, 2500 + (L.sg.n * 83) % 350); }
+        if (L.cT >= L.dur) { L.cs = 'bag'; L.cT = 0; L.dur = 0.38 * k * (0.9 + Math.random() * 0.3); L.from = hand.clone(); L.slot = slotPos(L); L.slot.y += L.held.sy / 2; }
+      }
+      else if (L.cs === 'bag') { const f = ease(L.cT / L.dur); hand = lerp3(L.from, V3(L.slot.x, L.slot.y + 0.1, L.slot.z), f); if (L.cT >= L.dur) { const it = L.held; it.p.copy(L.slot); it.st = 'bag'; L.items.splice(L.items.indexOf(it), 1); L.bagged.push(it); L.held = null; L.scanned++; L.cs = 'back'; L.cT = 0; L.dur = 0.22 * k; L.from = hand.clone(); } }
+      else if (L.cs === 'back') { hand = lerp3(L.from, rest, ease(L.cT / L.dur)); if (L.cT >= L.dur) { L.cs = 'idle'; } }
+      if (L.held && (L.cs === 'swipe' || L.cs === 'bag')) { L.held.p.set(hand.x, hand.y - 0.05, hand.z); }
+      setArm(L, S0, hand);
+      for (const it of L.items) putItem(it); for (const it of L.bagged) putItem(it);
+      // customer flow after all items are scanned
+      if (L.stage === 'unload' && L.spawned >= L.total && L.scanned >= L.total && L.cs === 'idle') { L.stage = 'pay'; L.until = 0; }
+      if (L.stage === 'pay') {
+        const q = L.cust, arrived = step(q, L.lx - 1.0, -0.45, 1.3, dt); q.mesh.rotation.y = arrived ? Math.PI / 2 : q.mesh.rotation.y;
+        if (arrived) { L.until += dt; if (L.until > 0.8 && !L.tapped) { L.tapped = true; nbeep(L, 1760, 0.07, 0.06); nbeep(L, 2349, 0.12, 0.06, 0.09); bodyM.setColorAt(NL * PB + L.i, col.setHex(0xffffff)); bodyM.instanceColor.needsUpdate = true; }
+          if (L.until > 1.3 && L.tapped) { L.tapped = false; L.stage = 'leave'; bodyM.setColorAt(NL * PB + L.i, col.setHex(0x35e07a)); bodyM.instanceColor.needsUpdate = true;
+            for (const it of L.bagged) hideItem(it); L.bagged = []; L.bagsOn = []; for (let b = 0; b < 2; b++) { if (!free.length) break; const slot = free.pop(); itemM.setColorAt(slot, col.setHex(b ? 0x1f5fbf : 0xf5f5f5)); L.bagsOn.push({ slot, sx: 0.2, sy: 0.3, sz: 0.1, p: V3(0, 0, 0), ry: 0 }); } itemM.instanceColor.needsUpdate = true;
+            L.leaver = L.order.shift(); L.cust = null; L.path = [V3(L.lx - 1.0, 0, 1.8), V3(-8.7, 0, 1.8), V3(-8.7, 0, 7), V3(-8.7, 0, 9.5)]; L.stage = 'wait'; L.leaving = true; } }
+      }
+      if (L.leaving && L.leaver) {
+        const q = L.leaver, tg = L.path[0];
+        if (!tg) { q.mesh.visible = false; for (const b of L.bagsOn) hideItem(b); L.bagsOn = []; L.leaving = false; L.respawn = 5 + Math.random() * 6; }
+        else { if (step(q, tg.x, tg.z, 1.5, dt)) L.path.shift(); q.mesh.visible = true; L.bagsOn.forEach((b, j) => { b.p.set(q.mesh.position.x + (j ? -0.28 : 0.28), 0.4, q.mesh.position.z + 0.05); b.ry = q.mesh.rotation.y; putItem(b); }); }
+      } else if (L.leaver) {
+        L.respawn -= dt; L.leaver.mesh.visible = false;
+        if (L.respawn <= 0) { const q = L.leaver; L.leaver = null; L.order.push(q); const hp = L.homes[Math.min(L.order.length - 1, L.homes.length - 1)]; q.mesh.position.copy(hp); q.mesh.visible = true; }
+      }
+    }
+    itemM.instanceMatrix.needsUpdate = armM.instanceMatrix.needsUpdate = true;
+  }
+  const _rr = renderer.render.bind(renderer);
+  renderer.render = function (s, c) { try { if (!lanes.length) initLanes(); update(); } catch (e) { if (!window.__v90err) { window.__v90err = e; console.warn('[v9.0]', e); } } return _rr(s, c); };
+  window.__game.v90 = { lanes, tick: n => { if (!lanes.length) initLanes(); for (let i = 0; i < n; i++) update(0.05); }, state: () => lanes.map(L => ({ n: L.sg.n, open: L.sg.open, stage: L.stage, cs: L.cs, scanned: L.scanned, total: L.total, belt: L.items.length, bagged: L.bagged.length, order: L.order.length, leaving: !!L.leaving })), itemM, armM, bodyM };
 })();
