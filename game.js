@@ -3448,7 +3448,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.8 · Sharp graphics toggle · 29 Nov 2026';
+const VERSION = 'v8.8b · closing-time clear-out · 29 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -3504,7 +3504,7 @@ function updateMisc(dt) {
   UI.t -= dt; if (UI.t <= 0) { UI.t = LOW ? 1.2 : 0.5; if (S.mode === 'till' && X.ready2) drawScreen(); }
   if (X.evac && world.strobes) world.strobes.material.color.setHex(Math.floor(now() / 180) % 2 ? 0xff1744 : 0x550000);
   // evacuating / closing shoppers disappear once outside
-  for (const s of shoppers) if (s.evac && s.mesh.position.z > 8 && !(X.assembly && s.mesh.position.z < X.assembly.z + 8)) s.mesh.visible = true;
+  for (const s of shoppers) if (s.evac && s.mesh.position.z > 8 && !(X.assembly && s.mesh.position.z < X.assembly.z + 8)) s.mesh.visible = false;
   if (world.lanyard) world.lanyard.visible = S.mode === 'walk' && !X.drone;
 }
 // iPhone sound: unlock on every gesture, play through the silent switch, resume after interruptions
@@ -17437,29 +17437,65 @@ Object.assign(window.__game || (window.__game = {}), {
   if (cd) { cd.scale.setScalar(0.55); cd.position.set(-0.80, DESK_Y + 0.27, -1.0); }
 })();
 
-/* ===== v8.8 — closing the store clears the shop floor =====
-   closing → no new customers (spawn gates already); closed → anyone still queueing at the lane abandons their shop and walks out of the
-   entrance, ambient shoppers despawn at the door; colleagues stay. Reopening resumes spawns (openStore resets shoppers). */
+/* ===== v8.8b — closing the store clears the shop floor (any close path: Controls, 22:00 auto-close, tablet, FREE MODE) =====
+   X.closed flips → every customer (aisle shoppers, queue at the other lanes, queue at the player's lane) walks to the entrance door
+   and despawns; colleagues (staff[]) stay. Reopen restores them. Own mover so it works whatever the other AIs are doing. */
 (function v88Close() {
-  let was = false;
-  setInterval(() => {
+  let was = false, OUT = [], t0 = performance.now();
+  const route = p => {
+    const pts = [];
+    if (p.z < -6.5) { pts.push(V(p.x, 0, -6.8)); pts.push(V(-8.8, 0, -6.8)); } else pts.push(V(-8.8, 0, p.z));
+    pts.push(V(-8.8, 0, 3)); pts.push(V(-8.8, 0, 9.5)); return pts;
+  };
+  const send = (m, extra) => { OUT.push(Object.assign({ m, path: route(m.position), start: m.position.clone() }, extra)); };
+  const doorClear = () => {
+    for (const s of shoppers) { s.evac = true; s.path = []; s.pause = 0; send(s.mesh, { s }); }
+    for (const q of queuers) {
+      const e = { q, sg: q.sg, home: q.home.clone() }; q.walk = null; q.sg = { open: true, n: q.sg && q.sg.n, x: q.sg && q.sg.x };
+      send(q.mesh, e);
+    }
+    for (const c of S.customers.slice()) {
+      if (c.phase === 'paying' || c.phase === 'leaving') continue;
+      for (const it of S.items.filter(i => i.cust === c && !i.divider)) { try { scene.remove(it.mesh); } catch (e) {} }
+      S.items = S.items.filter(i => i.cust !== c && !(i.divider && S.customers.length <= 1));
+      c.phase = 'leaving'; c.toLoad = []; c.atPay = true;
+      c.path = [new THREE.Vector3(-1.2, 0, -0.2), new THREE.Vector3(-1.8, 0, 2.2), new THREE.Vector3(-8.8, 0, 3.6), new THREE.Vector3(-8.8, 0, 9.5)];
+      const i = S.customers.indexOf(c); if (i >= 0) S.customers.splice(i, 1); S.leaving.push(c);
+    }
+    S.packSlots = 0; try { say('🌙 Closing time – customers are heading out', 2600); drawScreen(); updateHUD(); } catch (e) {}
+  };
+  const restore = () => {
+    for (const o of OUT) {
+      if (!o.m.parent) scene.add(o.m);
+      if (o.q) { o.q.sg = o.sg; o.q.home = o.home; o.q.mesh.position.copy(o.home); o.q.mesh.visible = true; }
+      else if (o.s) { o.s.evac = false; o.s.path = []; o.s.mesh.visible = true; o.s.mesh.position.set(pick(LANES), 0, rand(-25, -9)); }
+    }
+    OUT = [];
+  };
+  let last = performance.now();
+  (function loop() {
+    requestAnimationFrame(loop);
+    const nowT = performance.now(), dt = Math.min(0.5, (nowT - last) / 1000); last = nowT;
     if (!S.started) return;
     const closed = !!X.closed;
-    if (closed && !was) {
-      for (const c of S.customers.slice()) {
-        if (c.phase === 'paying' || c.phase === 'leaving') continue;
-        for (const it of S.items.filter(i => i.cust === c && !i.divider)) { try { scene.remove(it.mesh); } catch (e) {} }
-        S.items = S.items.filter(i => i.cust !== c && !(i.divider && S.customers.length <= 1));
-        c.phase = 'leaving'; c.toLoad = []; c.atPay = true;
-        c.path = [new THREE.Vector3(-1.2, 0, -0.2), new THREE.Vector3(-1.8, 0, 2.2), new THREE.Vector3(-8.8, 0, 3.6), new THREE.Vector3(-8.8, 0, 9), new THREE.Vector3(-14, 0, 14)];
-        const i = S.customers.indexOf(c); if (i >= 0) S.customers.splice(i, 1);
-        S.leaving.push(c);
-      }
-      S.packSlots = 0; try { say('🌙 Closing time – customers are leaving the queue', 2600); drawScreen(); updateHUD(); } catch (e) {}
-    }
+    if (closed && !was) doorClear();
+    if (!closed && was) restore();
     was = closed;
-    if (closed) for (const s of shoppers) if (s.evac && (!s.path || !s.path.length) && s.mesh.visible) s.mesh.visible = false;
-  }, 1000);
+    if (!closed) return;
+    // players' lane customers that were still mid-sale at close time leave too once they're done (S.leaving handles walking)
+    
+    for (const o of OUT) {
+      if (o.done) continue;
+      const m = o.m, tg = o.path[0];
+      if (!tg) { m.visible = false; if (m.parent) m.parent.remove(m); o.done = true; continue; }
+      const dx = tg.x - m.position.x, dz = tg.z - m.position.z, d = Math.hypot(dx, dz), sp = 4 * dt;
+      if (d < sp) { m.position.x = tg.x; m.position.z = tg.z; o.path.shift(); }
+      else { m.position.x += dx / d * sp; m.position.z += dz / d * sp; m.rotation.y = Math.atan2(dx, dz) + (o.q ? Math.PI : 0); }
+      try { animLimbs(m, true); } catch (e) {}
+    }
+  })();
+  window.__game.closeStore = () => closeStore(); window.__game.openStore = () => openStore();
+  window.__game.dbg88 = () => ({ cust: shoppers.filter(s => s.mesh.parent).length + queuers.filter(q => q.mesh.parent).length + S.customers.length + S.leaving.length, shoppers: shoppers.filter(s => s.mesh.parent).length, queuers: queuers.filter(q => q.mesh.parent).length, atTill: S.customers.length, leaving: S.leaving.length, staff: staff.filter(s => (s.mesh || s).visible !== false).length, staffN: staff.length, closed: !!X.closed, out: OUT.length });
 })();
 
 /* v8.8: keep HTML overlays off the monitor in the seated view */
