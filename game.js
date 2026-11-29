@@ -3448,7 +3448,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.8b · closing-time clear-out · 29 Nov 2026';
+const VERSION = 'v8.8c · belts on every lane · 29 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -17503,4 +17503,21 @@ Object.assign(window.__game || (window.__game = {}), {
   const s = document.createElement('style');
   s.textContent = 'body.seat86 .idCard:not(.drag):not(.fly){bottom:calc(var(--sb,0px) + 100px)!important}body.seat86 #bPhone{bottom:auto!important;top:60px!important;width:38px!important;height:38px!important;font-size:18px!important}#combo86{display:none!important}';
   document.head.appendChild(s);
+})();
+
+/* ===== v8.8c — every lane gets a full checkout: yellow-edged belt, divider bar, scanner on a counter, bagging shelf (instanced: 2 draw calls) ===== */
+(function v88Belts() {
+  const LANEX = [-5.2, -2.85, 2.45, 4.8, 7.15, 9.5, 11.85, 14.2, 16.55];
+  const lit = [], bas = [], Y = 0xffc20e, ST = 0x59616a, LG = 0xc9ced3, WH = 0xe6eaee;
+  for (const lx of LANEX) {
+    const bx = lx - 0.46;
+    lit.push([bx - 0.275, 0.806, -2.65, 0.04, 0.03, 3.25, Y], [bx + 0.275, 0.806, -2.65, 0.04, 0.03, 3.25, Y], [bx, 0.8, -4.29, 0.62, 0.03, 0.05, Y]);
+    lit.push([bx, 0.838, -3.5, 0.5, 0.05, 0.035, Y], [bx, 0.866, -3.5, 0.5, 0.008, 0.036, 0x1a1a1a]);         // divider bar
+    lit.push([bx, 0.40, -0.65, 0.58, 0.80, 0.70, LG], [bx, 0.806, -0.65, 0.60, 0.012, 0.72, WH]);              // counter + steel top
+    lit.push([bx, 0.825, -0.84, 0.44, 0.03, 0.26, ST], [bx, 0.843, -0.84, 0.36, 0.006, 0.18, 0x1c3140], [bx, 0.87, -0.99, 0.44, 0.1, 0.03, ST]); // scanner
+    lit.push([bx, 0.80, -0.04, 0.60, 0.025, 0.52, LG], [bx - 0.29, 0.9, -0.04, 0.02, 0.2, 0.52, WH], [bx + 0.29, 0.9, -0.04, 0.02, 0.2, 0.52, WH], [bx - 0.27, 0.4, 0.2, 0.03, 0.8, 0.03, ST], [bx + 0.27, 0.4, 0.2, 0.03, 0.8, 0.03, ST]); // bagging shelf
+    bas.push([bx, 0.847, -0.84, 0.32, 0.003, 0.006, 0xff2030], [bx + 0.17, 0.926, -0.99, 0.03, 0.012, 0.012, 0x35e07a]);
+  }
+  inst87(new THREE.BoxGeometry(1, 1, 1), lit);
+  inst87(new THREE.BoxGeometry(1, 1, 1), bas, new THREE.MeshBasicMaterial({ color: 0xffffff }));
 })();
