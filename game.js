@@ -3451,7 +3451,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.5e · packed fridge shelves and fuller bakery · 28 Nov 2026';
+const VERSION = 'v8.6 · lidl-style till screen, seated till view and satisfying scans · 28 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -16327,4 +16327,612 @@ Object.assign(window.__game || (window.__game = {}), {
     cheese: lists[3].length, ham: lists[4].length, meal: lists[5].length,
     tickets: tickets.length, doors: doorGlass.length
   }));
+})();
+// v8.6 — Till 3: sales screen redesign, seated POV + real 3D touchscreen, console detail, satisfying scan feel (append-only)
+(function v86Till() {
+  const T = {
+    view: 'sales', open: true, shown: 0, cu: null, cuD: null, lenD: 0, rowsD: 0, addAt: -1e9, addNew: false,
+    animUntil: 0, press: null, streak: 0, lastBeepAt: -1e9, ledE: 0, ledAt: -1e9, panelOn: false, last: 0
+  };
+  window.__game.T86 = T;
+  X.seat86 = true;
+
+  /* ------------------------------------------------------------------ */
+  /* 0. crisper screen texture                                           */
+  /* ------------------------------------------------------------------ */
+  const SC = screenTex.userData.canvas;
+  if (!LOW && SC.width < 960) { SC.width = 960; SC.height = 720; screenTex.dispose(); screenTex.needsUpdate = true; }
+
+  /* ------------------------------------------------------------------ */
+  /* 1. Sales screen                                                     */
+  /* ------------------------------------------------------------------ */
+  const ease = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+  function rowsFor(cu) {
+    const out = [];
+    if (!cu) return out;
+    for (const l of cu.lines) {
+      if (l.voided) continue;
+      if (l.void && /^VOID /.test(l.name)) continue;
+      let q = 1, base = l.name;
+      const m = /^(\d+) x (.+)$/.exec(l.name);
+      if (m) { q = +m[1]; base = m[2]; }
+      const unit = l.void ? l.price : Math.round(l.price / q);
+      const prev = out[out.length - 1];
+      if (prev && !l.void && !prev.neg && prev.base === base && prev.unit === unit) { prev.n += q; prev.total += l.price; }
+      else out.push({ base, unit, n: q, total: l.price, neg: !!l.void });
+    }
+    return out;
+  }
+  function targetCents() {
+    const cu = current();
+    if (!cu) return 0;
+    return cu.phase === 'paying' && cu.total$ != null ? cu.total$ : custTotal(cu);
+  }
+  const COLS = {
+    blue: ['#b4e1f7', '#80c6ec', '#17364f', '#68accf'], red: ['#e45d56', '#c53b35', '#ffffff', '#9c2a25'],
+    green: ['#6fc56f', '#4aa94a', '#ffffff', '#377f37'], white: ['#ffffff', '#e8ecef', '#24303b', '#b8c0c8'],
+    grey: ['#eceff1', '#e1e5e8', '#a7b0b8', '#ccd2d7'], yellow: ['#faea62', '#efd32b', '#2b2b2b', '#bfa917'],
+    qty: ['#a4cff0', '#78b2e2', '#10304f', '#5f96c4'], pink: ['#f3a7a2', '#e68d88', '#7a2420', '#c96a65']
+  };
+  function sbtn(g, R, x, y, w, h, label, st, act, size) {
+    const t = now(), pr = T.press && T.press.act === act && t - T.press.at < 170, c = COLS[st];
+    if (!pr) rr(g, x, y + 2, w, h, 7, 'rgba(0,0,0,0.20)');
+    const yy = y + (pr ? 2 : 0), gr = g.createLinearGradient(0, yy, 0, yy + h);
+    gr.addColorStop(0, pr ? c[1] : c[0]); gr.addColorStop(1, pr ? c[3] : c[1]);
+    rr(g, x, yy, w, h, 7, gr); g.lineWidth = 1; g.strokeStyle = c[3]; g.stroke();
+    g.fillStyle = c[2]; g.textAlign = 'center';
+    const lines = label.split('\n'), fs = size || 12;
+    g.font = `bold ${fs}px Arial`;
+    lines.forEach((l, i) => g.fillText(l, x + w / 2, yy + h / 2 + (i - (lines.length - 1) / 2) * (fs + 2)));
+    R.push({ x, y, w, h, act: 's86:' + act });
+  }
+  function drawSales() {
+    const c = SC, g = screenTex.userData.g, u = c.width / 640, R = UI.regions = [], t = now();
+    const cu = current(), rows = rowsFor(cu), paying = !!(cu && cu.phase === 'paying');
+    if (cu !== T.cuD) { T.cuD = cu; T.lenD = cu ? cu.lines.length : 0; T.rowsD = 0; }
+    if (cu && cu.lines.length !== T.lenD) {
+      if (cu.lines.length > T.lenD) { T.addAt = t; T.addNew = rows.length > T.rowsD; T.animUntil = t + 1100; }
+      T.lenD = cu.lines.length;
+    }
+    T.rowsD = rows.length;
+    g.save(); g.scale(u, u); g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillStyle = '#ccd3da'; g.fillRect(0, 0, 640, 480);
+    // ---- top bar
+    const tg = g.createLinearGradient(0, 0, 0, 44); tg.addColorStop(0, '#46515e'); tg.addColorStop(1, '#232b34');
+    g.fillStyle = tg; g.fillRect(0, 0, 640, 44);
+    g.fillStyle = S.open ? '#ffd23a' : '#ff6b6b'; g.beginPath(); g.arc(18, 16, 6, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 13px Arial'; g.fillText(`Lane ${TILL_NO}`, 30, 16);
+    g.fillStyle = '#aab6c2'; g.font = '10px Arial'; g.fillText(S.open ? 'Dominik · signed on' : 'Lane closed', 12, 33);
+    // look up icon
+    g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.beginPath(); g.arc(160, 15, 7, 0, 7); g.stroke();
+    g.beginPath(); g.moveTo(165, 20); g.lineTo(172, 27); g.stroke();
+    g.fillStyle = '#c7d0da'; g.font = '9px Arial'; g.textAlign = 'center'; g.fillText('Look up', 164, 37);
+    R.push({ x: 134, y: 2, w: 62, h: 40, act: 's86:lookup' });
+    // QMS signpost icon
+    g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(236, 6); g.lineTo(236, 30); g.stroke();
+    g.fillRect(226, 9, 18, 5); g.fillRect(228, 17, 16, 5);
+    g.fillText('QMS', 236, 37);
+    R.push({ x: 208, y: 2, w: 56, h: 40, act: 's86:qms' });
+    // manager + combo
+    if (X.keyIn) { rr(g, 282, 9, 62, 24, 12, '#2fae5b'); g.fillStyle = '#fff'; g.font = 'bold 11px Arial'; g.fillText('🔑 MGR', 313, 21); }
+    if (T.streak >= 2 && t - T.lastBeepAt < 2500) {
+      const pop = 1 + Math.max(0, 1 - (t - T.lastBeepAt) / 220) * 0.25;
+      g.save(); g.translate(430, 22); g.scale(pop, pop);
+      rr(g, -48, -12, 96, 24, 12, '#ff8a00'); g.fillStyle = '#fff'; g.font = 'bold 12px Arial'; g.textAlign = 'center';
+      g.fillText(`COMBO ×${T.streak}`, 0, 1); g.restore();
+    }
+    g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = 'bold 30px Arial';
+    g.fillText(money(Math.round(T.shown)), 630, 23);
+    // ---- left: item list
+    rr(g, 8, 50, 300, 206, 6, '#f2f4f6');
+    g.fillStyle = '#e1e5e9'; g.fillRect(8, 50, 300, 22);
+    g.fillStyle = '#66717c'; g.font = 'bold 11px Arial'; g.textAlign = 'left';
+    g.fillText(cu ? `${custCount(cu)} item${custCount(cu) === 1 ? '' : 's'}${rows.length > 5 ? ' · ' + rows.length + ' lines' : ''}` : 'Sales', 16, 61);
+    g.textAlign = 'center'; g.fillText('£', 278, 61);
+    g.strokeStyle = '#c3cad1'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(256, 50); g.lineTo(256, 252); g.stroke();
+    if (paying) {
+      rr(g, 8, 72, 300, 184, 0, '#102a55');
+      g.textAlign = 'center'; g.fillStyle = '#9fc4ff'; g.font = 'bold 14px Arial'; g.fillText('TOTAL TO PAY', 158, 100);
+      g.fillStyle = '#ffe14d'; g.font = 'bold 54px Arial'; g.fillText(money(cu.total$), 158, 152);
+      g.fillStyle = '#fff'; g.font = 'bold 13px Arial';
+      g.fillText(cu.pay === 'card' ? 'Customer: tap or insert card…' : 'Cash – take payment, give change', 158, 196);
+      g.fillStyle = '#9fc4ff'; g.font = '12px Arial'; g.fillText(`${custCount(cu)} items`, 158, 222);
+      const pulse = 0.5 + 0.5 * Math.sin(t / 220);
+      g.strokeStyle = `rgba(255,225,77,${0.25 + pulse * 0.5})`; g.lineWidth = 3; g.strokeRect(14, 78, 288, 172);
+      T.animUntil = Math.max(T.animUntil, t + 120);
+    } else if (!rows.length) {
+      g.fillStyle = '#4b5764'; g.textAlign = 'center'; g.font = 'bold 15px Arial';
+      g.fillText(S.open ? (cu ? 'Scan the first item' : 'Waiting for customers…') : (X.signedOn ? 'Lane closed' : 'Scan staff barcode to sign on'), 158, 146);
+      g.font = '11px Arial'; g.fillStyle = '#7b8793';
+      if (S.open && cu) g.fillText('or type a code (100+) and press EAN', 158, 168);
+      if (S.lastSale) g.fillText('Last sale ' + money(S.lastSale), 158, 190);
+    } else {
+      g.save(); g.beginPath(); g.rect(8, 72, 300, 184); g.clip();
+      const vis = rows.slice(-5), base = rows.length - vis.length;
+      vis.forEach((r, i) => {
+        const last = base + i === rows.length - 1, age = t - T.addAt;
+        const sl = last && T.addNew && age < 300 ? (1 - ease(age / 300)) * 290 : 0;
+        const y = 72 + i * 37;
+        g.fillStyle = i % 2 ? '#eceff2' : '#f8f9fa'; g.fillRect(8, y, 300, 37);
+        g.strokeStyle = '#d3d8dd'; g.beginPath(); g.moveTo(8, y + 37); g.lineTo(308, y + 37); g.stroke();
+        g.save(); g.translate(sl, 0);
+        g.textAlign = 'left'; g.fillStyle = r.neg ? '#c62828' : '#1b2631';
+        fitText(g, r.base, 236, 13, 'bold'); g.fillText(r.base, 16, y + 13);
+        g.fillStyle = r.neg ? '#c62828' : '#5a6672'; g.font = '11px Arial';
+        g.fillText(r.neg ? 'discount' : `${r.n} x ${money(r.unit)}`, 28, y + 28);
+        g.textAlign = 'right'; g.fillStyle = r.neg ? '#c62828' : '#111'; g.font = 'bold 14px Arial';
+        g.fillText((r.total / 100).toFixed(2), 301, y + 20);
+        g.restore();
+        if (last && age < 1000) { g.globalAlpha = 0.6 * (1 - age / 1000); g.fillStyle = '#ffe66d'; g.fillRect(8, y, 300, 37); g.globalAlpha = 1; }
+      });
+      g.restore();
+    }
+    // ---- left: soft buttons
+    const bx = [8, 80, 152, 224], bw = 72, by = [262, 318, 374], bh = 52;
+    sbtn(g, R, bx[0], by[0], bw, bh, 'Plastic\nCarrier Bag', 'green', 'bag');
+    sbtn(g, R, bx[1], by[0], bw, bh, 'Heavy\nDuty Bag', 'green', 'hbag');
+    sbtn(g, R, bx[2], by[0], bw, bh, X.keyIn ? "Manager\nMode ON" : "Manager's\nCode", X.keyIn ? 'green' : 'red', 'mgr');
+    sbtn(g, R, bx[3], by[0], bw, bh, 'Lay\nAway', 'white', 'lay');
+    sbtn(g, R, bx[0], by[1], bw, bh, 'CS Voucher\nor Gift card\nBalance', 'white', 'gift', 10);
+    sbtn(g, R, bx[1], by[1], bw, bh * 2 + 4, 'Staff\nSale', 'white', 'staff');
+    sbtn(g, R, bx[2], by[1], bw, bh, 'Receipt\nPrint', 'white', 'rp');
+    sbtn(g, R, bx[3], by[1], bw, bh, 'Discount\n30%', X.keyIn ? 'white' : 'grey', 'd30', 11);
+    sbtn(g, R, bx[0], by[2], bw, bh, 'Manual\nDeposit', 'pink', 'dep');
+    sbtn(g, R, bx[2], by[2], bw, bh, 'Receipt\nCopy', 'white', 'rc');
+    sbtn(g, R, bx[3], by[2], bw, bh, 'Discount\n60%', X.keyIn ? 'white' : 'grey', 'd60', 11);
+    // tabs
+    [['Sales', 8, 80, 'sales'], ['Overview', 92, 96, 'overview'], ['Till Procedures', 192, 116, 'proc']].forEach(([lab, x, w, a]) => {
+      const on = a === 'sales';
+      rr(g, x, 436, w, 30, 6, on ? '#ffffff' : '#bcc5ce');
+      g.fillStyle = on ? '#24303b' : '#4a5663'; g.font = (on ? 'bold ' : '') + '12px Arial'; g.textAlign = 'center'; g.fillText(lab, x + w / 2, 452);
+      R.push({ x, y: 436, w, h: 30, act: 's86:' + a });
+    });
+    // ---- right: scan input
+    rr(g, 316, 50, 238, 26, 4, '#ffffff'); g.lineWidth = 1; g.strokeStyle = '#8f9aa5'; g.stroke();
+    const buf = X.kbBuf, fresh = X.kbMsg && t - (X.kbMsgT || 0) < 3200;
+    g.textAlign = 'left';
+    if (buf) {
+      g.fillStyle = '#111'; g.font = 'bold 16px Arial'; g.fillText(buf + (t % 900 < 450 ? '│' : ''), 324, 64);
+      T.animUntil = Math.max(T.animUntil, t + 120);
+    } else if (fresh) {
+      g.fillStyle = '#0b5cab'; fitText(g, String(X.kbMsg).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim(), 222, 12, 'bold'); g.fillText(String(X.kbMsg).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim(), 324, 64);
+    } else { g.fillStyle = '#39434d'; g.font = '13px Arial'; g.fillText('Scan Item', 324, 64); }
+    if (X.qty > 1) { rr(g, 500, 53, 50, 20, 10, '#1f6fc0'); g.fillStyle = '#fff'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.fillText('QTY ×' + X.qty, 525, 63); }
+    sbtn(g, R, 558, 50, 36, 26, '←', 'white', 'bs', 14);
+    sbtn(g, R, 596, 50, 36, 26, 'C', 'white', 'clr', 13);
+    // ---- right: keys
+    const kx = [316, 396, 476, 556], kw = 76, ky = i => 84 + i * 77, kh = 72;
+    sbtn(g, R, kx[0], ky(0), kw, kh, 'Void', 'red', 'void', 14);
+    sbtn(g, R, kx[1], ky(0), kw, kh, 'Receipt\nVoid', 'red', 'rvoid', 13);
+    [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], ['0', '00', '.']].forEach((row, r) => row.forEach((k, i) => {
+      sbtn(g, R, kx[i], ky(r + 1), kw, kh, k, 'blue', k === '.' ? 'dot' : k === '00' ? '00' : 'd' + k, 24);
+    }));
+    const rh = (380 - 15) / 4;
+    sbtn(g, R, kx[3], 84, 76, rh, 'Quantity', 'qty', 'qty', 14);
+    sbtn(g, R, kx[3], 84 + (rh + 5), 76, rh, 'EAN', 'green', 'ean', 15);
+    sbtn(g, R, kx[3], 84 + 2 * (rh + 5), 76, rh, 'PLU', 'green', 'plu', 15);
+    sbtn(g, R, kx[3], 84 + 3 * (rh + 5), 76, rh, 'Subtotal', 'yellow', 'sub', 14);
+    if (paying) { g.fillStyle = 'rgba(204,211,218,0.72)'; g.fillRect(316, 84, 316, 380); g.fillStyle = '#35424f'; g.font = 'bold 15px Arial'; g.textAlign = 'center'; g.fillText('PAYMENT IN PROGRESS', 474, 274); }
+    g.restore();
+    screenTex.needsUpdate = true;
+  }
+  function drawBackBar() {
+    const c = SC, g = screenTex.userData.g, u = c.width / 640;
+    g.save(); g.scale(u, u); g.textBaseline = 'middle';
+    g.fillStyle = '#0b2a6b'; g.fillRect(0, 0, 388, 40);
+    rr(g, 8, 6, 98, 28, 8, '#2fae5b');
+    g.fillStyle = '#fff'; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.fillText('◀ SALES', 57, 21);
+    g.textAlign = 'left'; g.font = 'bold 14px Arial';
+    g.fillText(UI.enq ? 'Look up · Item Enquiry' : `Lane ${TILL_NO} · ${T.view === 'proc' ? 'Till Procedures' : 'Overview'}`, 116, 20);
+    g.restore();
+    UI.regions.unshift({ x: 6, y: 4, w: 104, h: 32, act: 's86:sales' });
+    screenTex.needsUpdate = true;
+  }
+  const _drawTillUI86 = drawTillUI;
+  drawTillUI = function () {
+    if (T.view === 'sales') drawSales(); else { _drawTillUI86(); drawBackBar(); }
+    paintPanel();
+  };
+
+  /* ---- button actions ---- */
+  function act86(a) {
+    const cu = current();
+    let m;
+    if ((m = /^d(\d)$/.exec(a))) return kpPress(m[1]);
+    switch (a) {
+      case '00': X.kbBuf = (X.kbBuf + '00').slice(0, 6); return kpShow(X.kbBuf);
+      case 'dot': sfx.buzz(); return kpShow('PRICES ARE IN PENCE – NO DECIMAL POINT');
+      case 'bs': X.kbBuf = (X.kbBuf || '').slice(0, -1); return kpShow(X.kbBuf || ' ');
+      case 'clr': X.kbBuf = ''; return kpPress('clear');
+      case 'qty': return kpPress('qty');
+      case 'ean': return kpPress('enter');
+      case 'plu': return kpPress('plu');
+      case 'void': kpPress('void'); return;
+      case 'rvoid': return kbAction('voidall');
+      case 'sub':
+        if (readyForTotal()) { kpShow('SUBTOTAL ' + money(custTotal(cu)) + ' – PAY'); return pressTotal(); }
+        sfx.buzz(); return kpShow(!cu || !cu.lines.length ? 'NO ITEMS TO TOTAL' : cu.phase === 'paying' ? 'ALREADY PAYING' : 'SCAN EVERY ITEM FIRST');
+      case 'bag': return kbAction('bag');
+      case 'hbag': if (addManualLine('Heavy duty bag', 65)) { task('bag'); say('🛍 Heavy duty bag for life – 65p'); } return;
+      case 'mgr': return toggleLock();
+      case 'lay': sfx.buzz(); return kpShow('LAY AWAY NOT AVAILABLE AT THIS TILL');
+      case 'gift': sfx.ok(); return kpShow('GIFT CARD BALANCE £' + (5 + Math.floor(Math.random() * 45)) + '.' + String(Math.floor(Math.random() * 100)).padStart(2, '0'));
+      case 'staff': return kbAction('staffsale');
+      case 'rp': return printReceipt();
+      case 'rc': printReceipt(); return kpShow('RECEIPT COPY PRINTED');
+      case 'dep': return kpPress('nosale');
+      case 'd30': case 'd60': {
+        const p = a === 'd30' ? 30 : 60;
+        if (!X.keyIn) { sfx.buzz(); return kpShow('MANAGER CODE NEEDED FOR DISCOUNTS'); }
+        const l = cu && cu.phase !== 'paying' && [...cu.lines].reverse().find(l => !l.void && !l.voided);
+        if (!l) { sfx.buzz(); return kpShow('NOTHING TO DISCOUNT'); }
+        const d = -Math.round(l.price * p / 100);
+        cu.lines.push({ name: `DISCOUNT ${p}% ${l.name.replace(/^\d+ x /, '').slice(0, 18)}`, price: d, void: true });
+        sfx.coin(); drawScreen(); updateHUD(); return kpShow(`DISCOUNT ${p}% ${money(d)}`);
+      }
+      case 'sales': T.view = 'sales'; UI.enq = false; return;
+      case 'overview': T.view = 'old'; UI.enq = false; UI.sel = 0; UI.screen = 'lanes'; return;
+      case 'proc': T.view = 'proc'; UI.enq = false; UI.sel = 0; UI.tab = 'Transaction'; return;
+      case 'lookup': T.view = 'old'; UI.enq = true; UI.enqScroll = 0; UI.sel = 0; return;
+      case 'qms': { const q = (typeof custQueue === 'function' ? custQueue().length : (S.queue && S.queue.length)) || 0; return kpShow(`QMS · ${q} CUSTOMER${q === 1 ? '' : 'S'} WAITING`); }
+    }
+  }
+  const _tillUITap86 = tillUITap;
+  tillUITap = function (uv) {
+    const x = uv.x * 640, y = (1 - uv.y) * 480;
+    const r = UI.regions.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+    if (!r || !/^s86:/.test(r.act)) return T.view === 'sales' ? false : _tillUITap86(uv);
+    const a = r.act.slice(4);
+    kbClick(); vib(8);
+    T.press = { act: r.act.slice(4), at: now() }; T.animUntil = now() + 220;
+    try { act86(a); } catch (e) { console.warn('[v8.6] tap', a, e); }
+    drawScreen(); return true;
+  };
+  // the red-key action key on the panel uses the exact same region ids
+  T.act = act86;
+
+  /* ------------------------------------------------------------------ */
+  /* 2. HUD tweaks + lean-in button (screen itself is a real 3D monitor)  */
+  /* ------------------------------------------------------------------ */
+  const css = document.createElement('style');
+  css.textContent = `
+  body.seat86 .chips{flex-wrap:nowrap;max-width:292px}
+  body.seat86 .chips .chip.spm,body.seat86 #coinChip,body.seat86 #invChip,body.seat86 #rankChip,body.seat86 #clock,body.seat86 #storeChip{display:none!important}
+  #leanBack86{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 96px);display:none;z-index:3;height:34px;padding:0 16px;border-radius:17px;background:rgba(16,21,26,.92);color:#dbe9f7;font-size:13px;font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+  #combo86{position:fixed;left:50%;bottom:calc(var(--sb) + 190px);transform:translateX(-50%);pointer-events:none;z-index:4;background:linear-gradient(#ffa51f,#ff7a00);color:#fff;font-weight:900;font-size:22px;letter-spacing:1px;padding:6px 16px;border-radius:20px;box-shadow:0 4px 0 #b65400,0 6px 14px rgba(0,0,0,.3);opacity:0}
+  #combo86.pop{animation:combo86 .9s ease-out}
+  @keyframes combo86{0%{opacity:0;transform:translateX(-50%) scale(.6)}15%{opacity:1;transform:translateX(-50%) scale(1.18)}30%{transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-18px) scale(1)}}`;
+  document.head.appendChild(css);
+  const hudEl = document.getElementById('hud');
+  const comboEl = document.createElement('div'); comboEl.id = 'combo86'; document.body.appendChild(comboEl);
+  const backBtn = document.createElement('button'); backBtn.id = 'leanBack86'; backBtn.textContent = '⬇ Back to belt';
+  document.body.insertBefore(backBtn, hudEl);
+  backBtn.onclick = e => { e.stopPropagation(); T.leanTo = 0; };
+  function paintPanel() {}
+  function seatOn() {
+    if (!S.started || S.mode !== 'till') return false;
+    if (typeof CAMZ !== 'undefined' && CAMZ && CAMZ.on) return false;
+    return (view === 'pov' && X.seat86 !== false) || view === 'kb';
+  }
+  function wantPanel() { return seatOn(); }
+  function placePanel() {
+    const on = seatOn();
+    T.panelOn = on;
+    document.body.classList.toggle('seat86', on);
+    backBtn.style.display = on && view === 'pov' && T.lean > 0.5 ? 'block' : 'none';
+    return [0, 0];
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 3. Seated camera with a smooth lean toward the 3D screen             */
+  /* ------------------------------------------------------------------ */
+  T.lean = 0; T.leanTo = 0;
+  const SEAT = { px: 0.62, py: 1.45, pz: 0.10, tx: -0.14, ty: 0.92, tz: -0.55, fov: 88 };
+  const LEAN = { px: 0.40, py: 1.36, pz: -0.42, tx: -0.27, ty: 1.13, tz: -0.42, fov: 74 };
+  window.__game.SEAT86 = SEAT; window.__game.LEAN86 = LEAN;
+  const _tv = new THREE.Vector3(), _tt = new THREE.Vector3();
+  function applySeat(ox, oz) {
+    const k = ease(T.lean), a = innerWidth / innerHeight;
+    const L = (u, v) => u + (v - u) * k;
+    camera.position.set(L(SEAT.px, LEAN.px) + ox, L(SEAT.py, LEAN.py), L(SEAT.pz, LEAN.pz) + oz);
+    camTarget.set(L(SEAT.tx, LEAN.tx) + ox, L(SEAT.ty, LEAN.ty), L(SEAT.tz, LEAN.tz) + oz);
+    const fov = L(SEAT.fov, LEAN.fov);
+    camera.fov = a < 1 ? fov : Math.max(46, fov - 20);
+    camera.lookAt(camTarget); camera.updateProjectionMatrix();
+  }
+  T.off = { x: 0, z: 0 };
+  const _layout86 = layout;
+  layout = function () {
+    _layout86();
+    const camz = typeof CAMZ !== 'undefined' && CAMZ && CAMZ.on && !CAMZ.leaving;
+    placePanel();
+    if (camz) return;
+    const a = innerWidth / innerHeight;
+    if (S.mode === 'till' && view === 'pov' && X.seat86 !== false && !window.__photoCam) {
+      const bx = a < 1 ? -0.04 : -0.05, bz = a < 1 ? 0.8 : 0.65;
+      T.off.x = camera.position.x - bx; T.off.z = camera.position.z - bz;
+      applySeat(T.off.x, T.off.z); cashierMesh.visible = false;
+    }
+  };
+  try { window.__game.layout = layout; } catch (e) {}
+  // view button cycles: seated → classic desk view → overhead → seated
+  $('#bView').onclick = () => {
+    if (view === 'over') { view = 'pov'; X.seat86 = true; }
+    else if (view === 'pov' && X.seat86 !== false) X.seat86 = false;
+    else view = 'over';
+    T.lean = T.leanTo = 0;
+    layout(); if (typeof KB !== 'undefined') $('#bMore').textContent = '⌨️';
+  };
+  // tap the 3D screen to lean in; tap anywhere else (or ⬇) to lean back; leaned taps press the on-screen buttons
+  canvas.addEventListener('pointerdown', e => {
+    if (!S.started || S.paused || S.modal || S.mode !== 'till' || view !== 'pov' || X.seat86 === false) return;
+    if (typeof CAMZ !== 'undefined' && CAMZ && CAMZ.on) return;
+    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+    const h = world.tillScreen ? ray.intersectObject(world.tillScreen, false) : [];
+    if (h.length && h[0].uv) {
+      e.stopImmediatePropagation(); e.preventDefault(); ac();
+      if (T.leanTo < 0.5) { T.leanTo = 1; sfx.ok && tone(900, 0.05, 'sine', 0.05); return; }
+      if (!tillUITap(h[0].uv)) { /* tap on bezel – nothing */ }
+      return;
+    }
+    if (T.leanTo > 0.5) { T.leanTo = 0; e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+
+  /* ------------------------------------------------------------------ */
+  /* 4. Console: grey housing + keyboard + LEDs, stainless, details       */
+  /* ------------------------------------------------------------------ */
+  const GRP = new THREE.Group(); GRP.name = 'till86';
+  const LGREY = M(0xc9ced3), MGREY = M(0x9aa1a8), DKG = M(0x2a2e33), BLK = M(0x14161a), CHR = M(0xe6eaee), REDM = M(0xc8102e), WHT = M(0xf1f1ee);
+  const C = { x: -0.06, z: -0.32, y: DESK_Y + 0.044 };
+  const ALPHA = Math.atan2(0.055, 0.30);
+  const sh = new THREE.Shape(); sh.moveTo(-0.15, 0); sh.lineTo(0.15, 0); sh.lineTo(0.15, 0.05); sh.lineTo(-0.15, 0.105); sh.closePath();
+  const wg = new THREE.ExtrudeGeometry(sh, { depth: 0.36, bevelEnabled: false }); wg.translate(0, 0, -0.18);
+  const wedge = new THREE.Mesh(wg, LGREY); wedge.position.set(C.x, C.y, C.z); GRP.add(wedge);
+  // rubber feet / trim
+  box(0.30, 0.008, 0.015, DKG, C.x, C.y + 0.004, C.z - 0.185, GRP); box(0.30, 0.008, 0.015, DKG, C.x, C.y + 0.004, C.z + 0.185, GRP);
+  // front face: dark scanner window + lens + side vents
+  box(0.004, 0.032, 0.23, BLK, C.x + 0.151, C.y + 0.024, C.z, GRP);
+  box(0.006, 0.006, 0.23, MGREY, C.x + 0.152, C.y + 0.044, C.z, GRP);
+  for (let i = 0; i < 6; i++) { box(0.003, 0.003, 0.03, MGREY, C.x + 0.151, C.y + 0.012 + i * 0.006, C.z + 0.14, GRP); }
+  // key-lock bezel + chrome corner caps
+  box(0.01, 0.02, 0.01, CHR, C.x - 0.145, C.y + 0.095, C.z - 0.175, GRP);
+  // stand-in labels (merged text panels share one canvas each)
+  const lab1 = textPanel(0.075, 0.017, 'LANE 3 · CHECKOUT', { bg: '#f3f3f0', fg: '#1b2631', px: 0.62 }, 256);
+  lab1.rotation.y = Math.PI / 2; lab1.position.set(C.x + 0.1525, C.y + 0.012, C.z - 0.11); GRP.add(lab1);
+  const lab2 = textPanel(0.052, 0.022, 'SN 0386-A3', { bg: '#ffffff', fg: '#111', px: 0.58, sub: '|||| ||| |||', subFg: '#222' }, 256);
+  lab2.rotation.y = Math.PI / 2; lab2.position.set(C.x + 0.1525, C.y + 0.036, C.z + 0.08); GRP.add(lab2);
+  const lab3 = textPanel(0.14, 0.032, 'SCAN HERE ▶', { bg: '#1f4fbf', fg: '#fff', px: 0.6 }, 256);
+  lab3.rotation.x = -Math.PI / 2; lab3.position.set(-0.12, DESK_Y + 0.0455 + 0.0015, -0.90); GRP.add(lab3);
+  // glowing LED row on the sloped front lip
+  const ledGeo = new THREE.BoxGeometry(0.012, 0.004, 0.017);
+  const ledM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const LEDN = 9, leds = new THREE.InstancedMesh(ledGeo, ledM, LEDN);
+  const ledY = 0.105 - (0.108 + 0.15) * (0.055 / 0.30) + 0.004;
+  leds.position.set(C.x + 0.108, C.y + ledY, C.z); leds.rotation.z = -ALPHA;
+  const haloM = new THREE.MeshBasicMaterial({ color: 0x4dff94, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+  const halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.038, 0.038), haloM, LEDN);
+  halo.position.copy(leds.position); halo.rotation.z = -ALPHA;
+  const tmpO = new THREE.Object3D();
+  for (let i = 0; i < LEDN; i++) {
+    tmpO.position.set(0, 0, -0.12 + i * 0.03); tmpO.rotation.set(0, 0, 0); tmpO.updateMatrix(); leds.setMatrixAt(i, tmpO.matrix);
+    tmpO.position.set(0, 0.004, -0.12 + i * 0.03); tmpO.rotation.set(-Math.PI / 2, 0, 0); tmpO.updateMatrix(); halo.setMatrixAt(i, tmpO.matrix);
+    leds.setColorAt(i, new THREE.Color(0x138a45));
+  }
+  // scan window glow behind the front lens
+  const winM = new THREE.MeshBasicMaterial({ color: 0x3dff8c, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false });
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(0.215, 0.022), winM); win.rotation.y = Math.PI / 2; win.position.set(C.x + 0.1535, C.y + 0.024, C.z);
+  // chrome bezel round the flatbed glass
+  const FB = { x: -0.12, z: -0.72, y: DESK_Y + 0.045 + 0.0275 };
+  box(0.30, 0.006, 0.008, CHR, FB.x, FB.y, FB.z - 0.094, GRP); box(0.30, 0.006, 0.008, CHR, FB.x, FB.y, FB.z + 0.094, GRP);
+  box(0.008, 0.006, 0.19, CHR, FB.x - 0.146, FB.y, FB.z, GRP); box(0.008, 0.006, 0.19, CHR, FB.x + 0.146, FB.y, FB.z, GRP);
+  // PIN-pad card reader on a short stem (cashier side)
+  const pp = new THREE.Group();
+  box(0.08, 0.012, 0.10, MGREY, 0, 0.006, 0, pp); cyl(0.008, 0.008, 0.045, MGREY, 8, pp).position.y = 0.034;
+  const ph = new THREE.Group(); box(0.078, 0.02, 0.112, DKG, 0, 0, 0, ph);
+  const pad = textPanel(0.07, 0.10, 'TAP OR INSERT', { bg: '#0f2a3a', fg: '#7fe3ff', px: 0.3, sub: '1 2 3  4 5 6  7 8 9', subFg: '#d6dde3' }, 256);
+  pad.rotation.x = -Math.PI / 2; pad.rotation.z = Math.PI / 2; pad.position.y = 0.0105; ph.add(pad);
+  ph.position.set(0, 0.075, 0); ph.rotation.set(0, 0, -0.55); pp.add(ph);
+  pp.position.set(-0.03, C.y, -0.535); pp.rotation.y = Math.PI / 2; GRP.add(pp);
+  // red tape roll + bag roll dispenser
+  const tape = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.014, 8, 22), REDM); tape.rotation.x = Math.PI / 2; tape.position.set(0.15, C.y + 0.016, -0.72); GRP.add(tape);
+  const tape2 = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.014, 8, 22), REDM); tape2.rotation.x = Math.PI / 2; tape2.position.set(0.15, C.y + 0.042, -0.72); GRP.add(tape2);
+  cyl(0.02, 0.02, 0.05, WHT, 10, GRP).position.set(0.15, C.y + 0.03, -0.72);
+  box(0.06, 0.003, 0.012, WHT, 0.185, C.y + 0.0545, -0.72, GRP).rotation.y = 0.2;
+  const bagR = cyl(0.036, 0.036, 0.20, M(0xdfe9f2), 14, GRP); bagR.rotation.x = Math.PI / 2; bagR.position.set(0.34, C.y + 0.075, -0.97);
+  box(0.012, 0.09, 0.012, CHR, 0.34, C.y + 0.04, -0.865, GRP); box(0.012, 0.09, 0.012, CHR, 0.34, C.y + 0.04, -1.075, GRP);
+  scene.add(mergeGroup(GRP));
+  scene.add(leds); scene.add(halo); scene.add(win);
+
+  // keyboard: sit on the housing slope, face the seated camera
+  (function poseKb() {
+    const qz = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -ALPHA);
+    const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    KB.group.quaternion.copy(qz).multiply(qy);
+    const kx = -0.025, ys = 0.105 - (kx + 0.15) * (0.055 / 0.30);
+    KB.group.position.set(C.x + kx + 0.012 * Math.sin(ALPHA), C.y + ys + 0.012 * Math.cos(ALPHA), C.z);
+    if (KB.lanyard) KB.lanyard.visible = false;
+    scene.children.forEach(o => { if (o.isMesh && Math.abs(o.position.x - 0.66) < 0.011 && Math.abs(o.position.z + 0.16) < 0.011 && Math.abs(o.position.y - (DESK_Y + 0.1)) < 0.011) o.visible = false; });
+    // move the cash drawer out of the seated view (to the cashier's right-hand side)
+    const dr = world.drawer && world.drawer.parent;
+    if (dr) { dr.position.set(0.74, DESK_Y + 0.095, -0.82); dr.rotation.y = -0.25; T.drawer = dr; T.drawerY = dr.position.y; }
+  })();
+
+  // brushed stainless: swap the flat desk material for a specular one
+  (function steelSwap() {
+    let m2 = null; const hits = [];
+    scene.traverse(o => { if (o.isMesh && o.material && o.material.map && o.material.map.repeat && Math.abs(o.material.map.repeat.x - 2.2) < 0.01 && Math.abs(o.material.map.repeat.y - 1.4) < 0.01) hits.push(o); });
+    hits.forEach(o => { if (!m2) m2 = new THREE.MeshPhongMaterial({ map: o.material.map, color: 0xe6eaee, specular: 0xaab0b6, shininess: 55 }); o.material = m2; });
+  })();
+
+  // ---- 3D touchscreen monitor (replaces the pole screen), tilted back toward the cashier ----
+  (function buildMonitor() {
+    const old = world.tillScreen && world.tillScreen.parent;
+    if (old) old.visible = false;
+    // remove the old pole + foot, keep its scale display and reuse it on the new monitor
+    let scaleGrp = null;
+    scene.children.forEach(o => {
+      if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry' && Math.abs(o.position.x - 0.24) < 0.011 && Math.abs(o.position.z + 0.55) < 0.011) o.visible = false;
+      if (o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry' && Math.abs(o.position.x - 0.24) < 0.011 && Math.abs(o.position.z + 0.55) < 0.011 && Math.abs(o.position.y - (DESK_Y + 0.045)) < 0.011) o.visible = false;
+      if (o.isGroup && Math.abs(o.position.x - 0.24) < 0.011 && Math.abs(o.position.y - (DESK_Y + 0.72)) < 0.011) scaleGrp = o;
+    });
+    const MX = -0.27, MZ = -0.42, MY = 1.15, TILT = 0.36, SW = 0.47, SH = 0.3525;
+    const stand = new THREE.Group();
+    // foot + neck + hinge
+    const base = box(0.22, 0.018, 0.2, M(0x23272c), MX - 0.06, C.y + 0.009, MZ, stand);
+    cyl(0.026, 0.03, 0.1, M(0x2e3339), 12, stand).position.set(MX - 0.06, C.y + 0.07, MZ);
+    box(0.07, 0.05, 0.12, M(0x2e3339), MX - 0.045, C.y + 0.13, MZ, stand);
+    scene.add(mergeGroup(stand));
+    const pivot = new THREE.Group(); pivot.position.set(MX, MY, MZ); pivot.rotation.z = TILT; scene.add(pivot);
+    const mon = new THREE.Group(); mon.rotation.y = Math.PI / 2; pivot.add(mon);
+    box(SW + 0.06, SH + 0.06, 0.045, M(0x15181c), 0, 0, -0.02, mon);               // bezel
+    box(SW + 0.075, 0.016, 0.05, M(0x9aa1a8), 0, -(SH + 0.06) / 2 - 0.004, -0.02, mon); // steel chin
+    box(0.07, 0.02, 0.012, M(0x0c0e10), 0, -(SH + 0.06) / 2 + 0.014, 0.004, mon);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.004), new THREE.MeshBasicMaterial({ color: 0x35e07a })); led.position.set(0.2, -(SH + 0.06) / 2 + 0.014, 0.006); mon.add(led);
+    box(0.012, 0.075, 0.03, M(0x2e3339), -(SW + 0.06) / 2 - 0.006, 0.04, -0.02, mon); // card-swipe side housing
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: screenTex })); scr.position.z = 0.0035; mon.add(scr);
+    world.tillScreen = scr; world.tillMon86 = mon;
+    if (scaleGrp) { scaleGrp.parent && scaleGrp.parent.remove(scaleGrp); scaleGrp.position.set(0, (SH + 0.06) / 2 + 0.05, -0.02); scaleGrp.rotation.set(0, 0, 0); pivot.add(scaleGrp); mon.add(scaleGrp); scaleGrp.position.set(0, (SH + 0.06) / 2 + 0.045, -0.02); }
+  })();
+
+  // scanner glass flash targets (from v8.5a2)
+  const glassM = [], barM = [];
+  scene.traverse(o => {
+    if (!o.isMesh || !o.material || !o.material.transparent) return;
+    const c = o.material.color && o.material.color.getHex && o.material.color.getHex();
+    if (c === 0x1ad9a0) glassM.push(o.material); else if (c === 0xff3355) barM.push(o.material);
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* 5. Feel: beep pitch, LED flash, slide, chimes, drawer pop, combo     */
+  /* ------------------------------------------------------------------ */
+  const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+  const cDim = new THREE.Color(0x138a45), cBright = new THREE.Color(0xd2ffe0), cTmp = new THREE.Color();
+  sfx.beep = function () {
+    const t = now(); T.streak = t - T.lastBeepAt < 2200 ? T.streak + 1 : 1; T.lastBeepAt = t;
+    const semi = PENT[Math.min(PENT.length - 1, T.streak - 1)] * 0.75 + (Math.random() * 0.7 - 0.35);
+    const f = 1850 * Math.pow(2, semi / 12), v = 0.002 + 0.1 * (settings.vol ?? 0.8);
+    tone(f, 0.075, 'square', v);
+    tone(f * 2, 0.05, 'sine', v * 0.45, 0.004);
+    tone(f * 0.5, 0.05, 'triangle', v * 0.5, 0.0);
+    T.animUntil = Math.max(T.animUntil, t + 900);
+  };
+  function flashLed() { T.ledE = 1; T.ledAt = now(); }
+  function comboPop() {
+    if (T.streak < 2) return;
+    comboEl.textContent = (T.streak >= 6 ? '🔥 ' : '') + 'COMBO ×' + T.streak;
+    comboEl.classList.remove('pop'); void comboEl.offsetWidth; comboEl.classList.add('pop');
+    if (T.streak % 5 === 0) { tone(1568, 0.08, 'triangle', 0.1); tone(2093, 0.12, 'triangle', 0.1, 0.07); tone(2637, 0.2, 'triangle', 0.1, 0.14); }
+  }
+  const _finishScan86 = finishScan;
+  finishScan = function (it, name, price) {
+    const c = current(), n0 = c ? c.lines.length : 0;
+    const r = _finishScan86(it, name, price);
+    const c2 = current();
+    if (c2 && c2.lines.length > n0) { flashLed(); vib(T.streak >= 3 ? [10, 25, 10] : 12); comboPop(); }
+    return r;
+  };
+  const _addManual86 = addManualLine;
+  addManualLine = function (name, price) {
+    const ok = _addManual86(name, price);
+    if (ok) { flashLed(); vib(10); }
+    return ok;
+  };
+  // item slides over the scanner glass and into the bagging area
+  packItem = function (it) {
+    it.state = 'packed';
+    const k = S.packSlots++, col = k % 3, row = Math.floor(k / 3) % 8, layer = Math.floor(k / 24);
+    const to = new THREE.Vector3(0.42 + col * 0.2, 0.72 + layer * 0.15, -1.15 - row * 0.28);
+    const from = it.mesh.position.clone(), mid = new THREE.Vector3(FB.x, DESK_Y + 0.085, FB.z);
+    const D1 = 0.2, D2 = 0.34; let swept = false;
+    tween(D1 + D2, q => {
+      const t = q * (D1 + D2), p = it.mesh.position;
+      if (t < D1) { const s = ease(t / D1); p.set(lerp(from.x, mid.x, s), lerp(from.y, mid.y, s), lerp(from.z, mid.z, s)); }
+      else {
+        if (!swept) { swept = true; T.ledE = Math.max(T.ledE, 0.85); T.ledAt = now(); }
+        const s = (t - D1) / D2, e = s * s * (3 - 2 * s);
+        p.set(lerp(mid.x, to.x, e), lerp(mid.y, to.y, e) + Math.sin(e * Math.PI) * 0.1, lerp(mid.z, to.z, e));
+      }
+    });
+    if (X.bagsReady) packBagAt(it);
+  };
+  // chime when the sale goes to payment
+  const _pressTotal86 = pressTotal;
+  pressTotal = function () {
+    const c = current(), was = c && c.phase;
+    const r = _pressTotal86.apply(this, arguments);
+    const c2 = current();
+    if (c2 && c2.phase === 'paying' && was !== 'paying') {
+      [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, i === 3 ? 0.32 : 0.1, 'triangle', 0.12, 0.09 + i * 0.075));
+      vib([20, 40, 35]); T.animUntil = now() + 1500; T.streak = 0;
+    }
+    return r;
+  };
+  // cash drawer pop: kick + jolt + clink
+  const _openDrawer86 = openDrawer;
+  openDrawer = function () {
+    const r = _openDrawer86.apply(this, arguments);
+    if (typeof isCardOnly === 'function' && isCardOnly()) return r;
+    if (T.drawer) { const d = T.drawer, y0 = T.drawerY; tween(0.22, k => { d.position.y = y0 + Math.sin(k * Math.PI) * 0.014; }, () => { d.position.y = y0; }); }
+    noise(0.09, 0.14); tone(180, 0.09, 'sine', 0.2);
+    tone(2800, 0.22, 'sine', 0.08, 0.06); tone(3520, 0.18, 'sine', 0.06, 0.1); tone(4200, 0.14, 'sine', 0.04, 0.16);
+    vib([35, 25, 18]);
+    return r;
+  };
+
+  /* ---- per-frame: LED/glass flash, total tick-up, screen animation ---- */
+  let lastT = performance.now();
+  function updateLeds(e) {
+    const t = now(), idle = S.mode === 'till' && S.open ? 0.28 + 0.1 * Math.sin(t / 420) : 0.08;
+    const lvl = Math.max(idle, e);
+    const sweepP = e > 0 ? (1 - e) * 1.5 - 0.25 : -9;
+    for (let i = 0; i < LEDN; i++) {
+      const sw = e > 0 ? Math.max(0, 1 - Math.abs(i / (LEDN - 1) - sweepP) * 3.4) : 0;
+      const k = Math.min(1, Math.max(idle, sw, e * 0.55));
+      cTmp.copy(cDim).lerp(cBright, k); leds.setColorAt(i, cTmp);
+    }
+    leds.instanceColor.needsUpdate = true;
+    haloM.opacity = 0.2 + 0.7 * lvl;
+    winM.opacity = 0.14 + 0.6 * e;
+    for (const m of glassM) { m.opacity = 0.55 + 0.4 * e; m.color.setHex(e > 0.5 ? 0x9dffe0 : 0x1ad9a0); }
+    for (const m of barM) { m.opacity = 0.7 + 0.3 * e; m.color.setHex(e > 0.5 ? 0xffffff : 0xff3355); }
+  }
+  (function loop86() {
+    requestAnimationFrame(loop86);
+    const pn = performance.now(), dt = Math.min(0.1, (pn - lastT) / 1000); lastT = pn;
+    if (!S.started) return;
+    if (wantPanel() !== T.panelOn) { try { layout(); } catch (e) {} }
+    if (T.panelOn && !T.hinted && view === 'pov') { T.hinted = true; say('🖥️ Tap the till screen to lean in', 3600); }
+    if (Math.abs(T.lean - T.leanTo) > 0.001) {
+      T.lean += Math.sign(T.leanTo - T.lean) * Math.min(Math.abs(T.leanTo - T.lean), dt * 2.4);
+      if (T.panelOn && view === 'pov' && S.mode === 'till' && X.seat86 !== false && !(typeof CAMZ !== 'undefined' && CAMZ && CAMZ.on)) applySeat(T.off.x, T.off.z);
+      backBtn.style.display = T.panelOn && view === 'pov' && T.lean > 0.5 ? 'block' : 'none';
+    }
+    if (T.ledE > 0) T.ledE = Math.max(0, T.ledE - dt * 2.0);
+    updateLeds(T.ledE);
+    if (!X.ready2) return;
+    const tgt = targetCents(), c = current();
+    if (c !== T.cu) { T.cu = c; T.shown = 0; }
+    let need = false;
+    if (Math.abs(T.shown - tgt) > 0.5) {
+      T.shown += (tgt - T.shown) * Math.min(1, dt * 9);
+      if (Math.abs(T.shown - tgt) < 0.8) T.shown = tgt;
+      need = true;
+    }
+    if (pn < T.animUntil || (T.view === 'sales' && X.kbBuf)) need = true;
+    if (need && T.view === 'sales') drawScreen();
+  })();
+
+  // fix: Town-centre printers have kind 'till' but no .sg, which threw inside updatePrinters every few seconds
+  const _updPrinters86 = updatePrinters;
+  updatePrinters = function (dt) {
+    for (const p of RCP.list) if (p && p.kind === 'till' && !p.sg) p.sg = { open: false };
+    return _updPrinters86(dt);
+  };
+
+  /* ---- first paint ---- */
+  if (X.ready2) { try { drawScreen(); } catch (e) {} }
+  try { layout(); } catch (e) {}
+  console.log('[v8.6] till ready');
 })();
