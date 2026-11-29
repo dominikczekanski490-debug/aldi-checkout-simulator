@@ -1553,11 +1553,8 @@ function buildHangingSigns() {
   hang(textPanel(2.6, 0.75, 'PRICE MATCH', { bg: '#d7141a', sub: 'Big brands at matched prices', subFg: '#ffe0a0', px: 0.6 }), 2, 3.15, -23, Math.PI / 2);
   hang(textPanel(2.4, 0.7, 'SUPER 6', { bg: '#ff7a00', sub: 'Fresh fruit & veg deals', subFg: '#fff', px: 0.6 }), -11.2, 3.1, -23);
   hang(textPanel(2.2, 0.55, 'FROZEN', { bg: '#2f3338' }), 11.6, 3.2, -9.5);
-  hang(textPanel(2.4, 0.55, 'SPECIALBUYS', { bg: '#2f3338', fg: '#5cc8f5' }), 6, 3.2, -7.2);
   // Christmas banners near the tills
   const xb = textPanel(2.6, 0.8, 'Merry Christmas', { bg: '#c8102e', sub: 'Festive Specialbuys in store!', px: 0.6 });
-  hang(xb, -3.2, 3.2, -6.4);
-  if (!LOW) hang(textPanel(2.4, 0.75, 'Christmas Treats', { bg: '#0d6b3a', sub: 'Mince pies · Crackers · Gifts', px: 0.6 }), 6.5, 3.2, -6.4);
 }
 
 // merge a group of plain-coloured meshes into one draw call (textured / see-through parts kept separate)
@@ -3451,7 +3448,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.7 · interior refurb: level till view, bi-optic scanner, working soft buttons · 29 Nov 2026';
+const VERSION = 'v8.8 · Sharp graphics toggle · 29 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -8404,7 +8401,9 @@ openZoom = function (kind, extra) {
 
 function hitTillBtns(ray) {
   if (!TILLBTNS.hits.length) return false;
-  const hits = ray.intersectObjects(TILLBTNS.hits, false);
+  // v8.8: Raycaster ignores .visible – hidden/shrunk old button meshes were still swallowing taps meant for the monitor
+  const vis = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
+  const hits = ray.intersectObjects(TILLBTNS.hits, false).filter(h => vis(h.object));
   if (!hits.length) return false;
   const m = hits[0].object;
   pressMesh(m);
@@ -8702,7 +8701,17 @@ canvas.addEventListener('pointerdown', e => {
   }
   /* not zoomed: tapping a 3D control dollies in */
   if (S.mode !== 'walk') {
-    if (world.tillScreen && ray.intersectObject(world.tillScreen, false).length) { inspectLane(); e.stopImmediatePropagation(); e.preventDefault(); return; }
+    // v8.8 ROOT-CAUSE FIX: from the seat the monitor is tapped directly (v8.6 handler below) – this old 'dolly in' swallowed the tap, so buttons did nothing until the zoom finished
+    const seated88 = typeof view !== 'undefined' && view === 'pov' && X.seat86 !== false && S.mode === 'till';
+    if (seated88 && world.tillScreen) {
+      const hs = ray.intersectObject(world.tillScreen, false)[0];
+      if (hs) {
+        const vis88 = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
+        const hk = KB.group ? ray.intersectObjects(KB.keys.concat([KB.base, KB.lock, KB.keyMesh]), true).filter(h => vis88(h.object))[0] : null;
+        if (!hk || hk.distance > hs.distance) return; // the monitor is the nearest thing under the finger → v8.6 handler presses its button
+      }
+    }
+    if (!seated88 && world.tillScreen && ray.intersectObject(world.tillScreen, false).length) { inspectLane(); e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (KB.group && ray.intersectObjects(KB.keys.concat([KB.base, KB.lock, KB.keyMesh]), true).length) { inspectKb(); e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (hitTillBtns(ray)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
   } else if (hitPanel(ray)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
@@ -14747,8 +14756,8 @@ Object.assign(window.__game || (window.__game = {}), {
       if (o.position.y > 1.5 && o.position.y < 2.5 && Math.abs(o.position.x - BELT.x) < 0.2) o.visible = false;
     }
   });
-  const pillarX = BELT.x, pillarZ = -2.32;
-  const pillar = cyl(0.045, 0.045, 3.15, M(0x9aa0a6), 12, GRP); pillar.position.set(pillarX, 1.575, pillarZ);
+  const pillarX = -0.96, pillarZ = -4.0;
+  const pillar = cyl(0.016, 0.016, 2.15, M(0xc3c9cf), 8, GRP); pillar.position.set(pillarX, 1.075, pillarZ);
   const pbase = cyl(0.10, 0.12, 0.05, M(0x8a9096), 12, GRP); pbase.position.set(pillarX, 0.025, pillarZ);
   // pink/white box
   const boxG = new THREE.Group();
@@ -14765,11 +14774,11 @@ Object.assign(window.__game || (window.__game = {}), {
   const numB = numA.clone(); numB.position.z = -0.132; numB.rotation.y = Math.PI; boxG.add(numB);
   // slim pink cap
   box(0.40, 0.03, 0.24, M(PINK), 0, 0.205, 0, boxG);
-  boxG.position.set(pillarX, 2.95, pillarZ);
+  boxG.position.set(pillarX, 2.3, pillarZ); boxG.scale.setScalar(0.85);
   GRP.add(boxG);
   // small green 'open' lamp under the box
   const lamp = cyl(0.025, 0.025, 0.02, new THREE.MeshBasicMaterial({ color: 0x22c55e }), 8, GRP);
-  lamp.position.set(pillarX, 2.72, pillarZ);
+  lamp.position.set(pillarX, 2.07, pillarZ);
 
   // --- BAKERY and Morning Goods wall signs behind the till (visible looking down the belt) ---
   const bak = textPanel(2.6, 0.62, 'BAKERY', { bg: NAVY, fg: '#ffffff', sub: 'Freshly baked in store', px: 0.7 }, 512);
@@ -16433,10 +16442,36 @@ Object.assign(window.__game || (window.__game = {}), {
     gr.addColorStop(0, pr ? c[1] : c[0]); gr.addColorStop(1, pr ? c[3] : c[1]);
     rr(g, x, yy, w, h, 7, gr); g.lineWidth = 1; g.strokeStyle = c[3]; g.stroke();
     g.fillStyle = c[2]; g.textAlign = 'center';
-    const lines = label.split('\n'), fs = size || 12;
+    const lines = label.split('\n'), fs = size || 13;
     g.font = `bold ${fs}px Arial`;
     lines.forEach((l, i) => g.fillText(l, x + w / 2, yy + h / 2 + (i - (lines.length - 1) / 2) * (fs + 2)));
     R.push({ x, y, w, h, act: 's86:' + act });
+  }
+
+  function drawTabs(g, R, active) {
+    [['Sales', 8, 56, 'sales'], ['Overview', 68, 64, 'overview'], ['Procedures', 136, 92, 'proc'], ['More ▸', 232, 76, 'more']].forEach(([lab, x, w, a]) => {
+      const on = a === active;
+      rr(g, x, 436, w, 30, 6, on ? '#ffffff' : '#bcc5ce');
+      g.fillStyle = on ? '#24303b' : '#4a5663'; g.font = (on ? 'bold ' : '') + '12px Arial'; g.textAlign = 'center'; g.fillText(lab, x + w / 2, 452);
+      R.push({ x, y: 436, w, h: 30, act: 's86:' + a });
+    });
+  }
+  const PLUG = [['Braeburn\nApples', 129], ['Ripe\nBananas', 62], ['Easy\nPeelers', 89], ['Loose\nTomatoes', 79], ['Carrots\n1kg', 45], ['Brown\nOnions', 69], ['Baking\nPotatoes', 95], ['Cucumber', 59], ['Iceberg\nLettuce', 79]];
+  const FUNCS = [['Card\npayment', 'blue', 'f:card'], ['Cash\npayment', 'green', 'f:cash'], ['Cashback\n£10', 'white', 'f:cashback'], ['Price\nCheck', 'white', 'f:price'], ['Sign\noff', 'red', 'f:signoff'], ['Suspend', 'white', 'lay'], ['Reduced\nto clear', 'pink', 'f:reduced'], ['Age\nCheck 25', 'white', 'f:age'], ['Coupon\n50p off', 'white', 'f:coupon'], ['Reprint\nReceipt', 'white', 'rc'], ['Open\nDrawer', 'white', 'f:drawer'], ['Help /\nSupervisor', 'red', 'f:help']];
+  function drawMore() {
+    const c = SC, g = screenTex.userData.g, u = c.width / 640, R = UI.regions = [], cu = current();
+    g.save(); g.scale(u, u); g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillStyle = '#ccd3da'; g.fillRect(0, 0, 640, 480);
+    const tg = g.createLinearGradient(0, 0, 0, 44); tg.addColorStop(0, '#46515e'); tg.addColorStop(1, '#232b34'); g.fillStyle = tg; g.fillRect(0, 0, 640, 44);
+    g.fillStyle = S.open ? '#ffd23a' : '#ff6b6b'; g.beginPath(); g.arc(18, 16, 6, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 13px Arial'; g.fillText(`Lane ${TILL_NO}`, 30, 16); g.fillStyle = '#aab6c2'; g.font = '10px Arial'; g.fillText('Dominik · signed on', 12, 33);
+    g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.fillText('More functions', 150, 22);
+    g.textAlign = 'right'; g.font = 'bold 30px Arial'; g.fillText(money(Math.round(T.shown)), 630, 23);
+    g.textAlign = 'left'; g.fillStyle = '#39434d'; g.font = 'bold 12px Arial'; g.fillText('FRUIT & VEG (PLU)', 10, 58); g.fillText('FUNCTIONS', 318, 58);
+    PLUG.forEach(([l, p], i) => { const x = 8 + (i % 3) * 100, y = 68 + Math.floor(i / 3) * 90; sbtn(g, R, x, y, 94, 84, l, 'green', 'plu:' + l.replace('\n', ' ') + ':' + p, 14); });
+    FUNCS.forEach(([l, st, a], i) => { const x = 316 + (i % 3) * 108, y = 68 + Math.floor(i / 3) * 90; sbtn(g, R, x, y, 100, 84, l, st, a, 14); });
+    drawTabs(g, R, 'more');
+    g.restore(); screenTex.needsUpdate = true;
   }
   function drawSales() {
     const c = SC, g = screenTex.userData.g, u = c.width / 640, R = UI.regions = [], t = now();
@@ -16468,12 +16503,6 @@ Object.assign(window.__game || (window.__game = {}), {
     R.push({ x: 208, y: 2, w: 56, h: 40, act: 's86:qms' });
     // manager + combo
     if (X.keyIn) { rr(g, 282, 9, 62, 24, 12, '#2fae5b'); g.fillStyle = '#fff'; g.font = 'bold 11px Arial'; g.fillText('🔑 MGR', 313, 21); }
-    if (T.streak >= 2 && t - T.lastBeepAt < 2500) {
-      const pop = 1 + Math.max(0, 1 - (t - T.lastBeepAt) / 220) * 0.25;
-      g.save(); g.translate(430, 22); g.scale(pop, pop);
-      rr(g, -48, -12, 96, 24, 12, '#ff8a00'); g.fillStyle = '#fff'; g.font = 'bold 12px Arial'; g.textAlign = 'center';
-      g.fillText(`COMBO ×${T.streak}`, 0, 1); g.restore();
-    }
     g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = 'bold 30px Arial';
     g.fillText(money(Math.round(T.shown)), 630, 23);
     // ---- left: item list
@@ -16521,6 +16550,11 @@ Object.assign(window.__game || (window.__game = {}), {
       });
       g.restore();
     }
+    if (!X.signedOn || !S.open) {
+      rr(g, 8, 72, 300, 184, 0, 'rgba(16,42,85,0.96)'); g.textAlign = 'center'; g.fillStyle = '#9fc4ff'; g.font = 'bold 14px Arial'; g.fillText('LANE 3 IS CLOSED', 158, 100);
+      sbtn(g, R, 38, 118, 240, 78, 'TAP TO SIGN ON\n(scan staff barcode)', 'green', 'signon', 18);
+      g.fillStyle = '#9fc4ff'; g.font = '11px Arial'; g.fillText('then scan the first item', 158, 226); g.textAlign = 'left';
+    }
     // ---- left: soft buttons
     const bx = [8, 80, 152, 224], bw = 72, by = [262, 318, 374], bh = 52;
     sbtn(g, R, bx[0], by[0], bw, bh, 'Plastic\nCarrier Bag', 'green', 'bag');
@@ -16534,13 +16568,7 @@ Object.assign(window.__game || (window.__game = {}), {
     sbtn(g, R, bx[0], by[2], bw, bh, 'Manual\nDeposit', 'pink', 'dep');
     sbtn(g, R, bx[2], by[2], bw, bh, 'Receipt\nCopy', 'white', 'rc');
     sbtn(g, R, bx[3], by[2], bw, bh, 'Discount\n60%', X.keyIn ? 'white' : 'grey', 'd60', 11);
-    // tabs
-    [['Sales', 8, 80, 'sales'], ['Overview', 92, 96, 'overview'], ['Till Procedures', 192, 116, 'proc']].forEach(([lab, x, w, a]) => {
-      const on = a === 'sales';
-      rr(g, x, 436, w, 30, 6, on ? '#ffffff' : '#bcc5ce');
-      g.fillStyle = on ? '#24303b' : '#4a5663'; g.font = (on ? 'bold ' : '') + '12px Arial'; g.textAlign = 'center'; g.fillText(lab, x + w / 2, 452);
-      R.push({ x, y: 436, w, h: 30, act: 's86:' + a });
-    });
+    drawTabs(g, R, 'sales');
     // ---- right: scan input
     rr(g, 316, 50, 238, 26, 4, '#ffffff'); g.lineWidth = 1; g.strokeStyle = '#8f9aa5'; g.stroke();
     const buf = X.kbBuf, fresh = X.kbMsg && t - (X.kbMsgT || 0) < 3200;
@@ -16584,7 +16612,7 @@ Object.assign(window.__game || (window.__game = {}), {
   }
   const _drawTillUI86 = drawTillUI;
   drawTillUI = function () {
-    if (T.view === 'sales') drawSales(); else { _drawTillUI86(); drawBackBar(); }
+    if (T.view === 'sales') drawSales(); else if (T.view === 'more') drawMore(); else { _drawTillUI86(); drawBackBar(); }
     paintPanel();
   };
 
@@ -16593,6 +16621,7 @@ Object.assign(window.__game || (window.__game = {}), {
     const cu = current();
     let m;
     if ((m = /^d(\d)$/.exec(a))) return kpPress(m[1]);
+    if ((m = /^plu:(.+):(\d+)$/.exec(a))) { if (!cu || cu.phase === 'paying') { sfx.buzz(); return kpShow('NO SALE IN PROGRESS'); } if (addManualLine(m[1] + ' (loose)', +m[2])) { sfx.ok(); return kpShow(m[1].toUpperCase() + ' ' + money(+m[2])); } return; }
     switch (a) {
       case '00': X.kbBuf = (X.kbBuf + '00').slice(0, 6); return kpShow(X.kbBuf);
       case 'dot': sfx.buzz(); return kpShow('PRICES ARE IN PENCE – NO DECIMAL POINT');
@@ -16646,6 +16675,25 @@ Object.assign(window.__game || (window.__game = {}), {
         cu.lines.push({ name: `DISCOUNT ${p}% ${l.name.replace(/^\d+ x /, '').slice(0, 18)}`, price: d, void: true });
         sfx.coin(); drawScreen(); updateHUD(); return kpShow(`DISCOUNT ${p}% ${money(d)}`);
       }
+      case 'more': T.view = 'more'; UI.enq = false; return;
+      case 'f:card': return kbAction('card');
+      case 'f:cash': return kbAction('cash');
+      case 'f:cashback': return kbAction('cashback');
+      case 'f:price': return kpPress('price');
+      case 'signon': return staffCardScan(false);
+      case 'f:signoff': if (cu && cu.phase === 'paying') { sfx.buzz(); return kpShow('FINISH THE SALE FIRST'); } return staffCardScan(true);
+      case 'f:reduced': {
+        const l = cu && cu.phase !== 'paying' && [...cu.lines].reverse().find(l => !l.void && !l.voided);
+        if (!l) { sfx.buzz(); return kpShow('NOTHING TO REDUCE'); }
+        const d = -Math.round(l.price * 0.3); cu.lines.push({ name: 'REDUCED ' + l.name.replace(/^\d+ x /, '').slice(0, 18), price: d, void: true }); sfx.coin(); drawScreen(); updateHUD(); return kpShow('REDUCED TO CLEAR ' + money(d));
+      }
+      case 'f:age': sfx.ok(); say('🔞 Age check: ask for ID, Challenge 25. Approve from the staff key if needed.', 2800); return kpShow('AGE CHECK – ASK FOR ID (CHALLENGE 25)');
+      case 'f:coupon': {
+        if (!cu || !cu.lines.length || cu.phase === 'paying') { sfx.buzz(); return kpShow('SCAN ITEMS FIRST'); }
+        cu.lines.push({ name: 'COUPON 50p OFF', price: -50, void: true }); sfx.coin(); drawScreen(); updateHUD(); return kpShow('COUPON -£0.50');
+      }
+      case 'f:drawer': openDrawer(); sfx.till(); say('💵 Drawer open', 1400); return kpShow('DRAWER OPEN');
+      case 'f:help': try { callSupervisor(); } catch (e) {} sfx.ok(); return kpShow('SUPERVISOR CALLED');
       case 'sales': T.view = 'sales'; UI.enq = false; return;
       case 'overview': T.view = 'old'; UI.enq = false; UI.sel = 0; UI.screen = 'lanes'; return;
       case 'proc': T.view = 'proc'; UI.enq = false; UI.sel = 0; UI.tab = 'Transaction'; return;
@@ -16663,7 +16711,7 @@ Object.assign(window.__game || (window.__game = {}), {
   tillUITap = function (uv) {
     const x = uv.x * 640, y = (1 - uv.y) * 480;
     const r = UI.regions.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
-    if (!r || !/^s86:/.test(r.act)) return T.view === 'sales' ? false : _tillUITap86(uv);
+    if (!r || !/^s86:/.test(r.act)) return (T.view === 'sales' || T.view === 'more') ? false : _tillUITap86(uv);
     const a = r.act.slice(4);
     kbClick(); vib(8);
     T.press = { act: r.act.slice(4), at: now() }; T.animUntil = now() + 220;
@@ -16709,8 +16757,8 @@ Object.assign(window.__game || (window.__game = {}), {
   /* 3. Seated camera with a smooth lean toward the 3D screen             */
   /* ------------------------------------------------------------------ */
   T.lean = 0; T.leanTo = 0;
-  const SEAT = { px: -0.46, py: 1.40, pz: 0.22, tx: -0.46, ty: 0.80, tz: -1.30, fov: 76 };
-  const LEAN = { px: -0.36, py: 1.36, pz: 0.06, tx: -0.18, ty: 1.12, tz: -0.50, fov: 70 };
+  const SEAT = { px: -0.42, py: 1.65, pz: 0.62, tx: -0.42, ty: 0.80, tz: -0.6, fov: 70 };
+  const LEAN = { px: -0.42, py: 1.55, pz: 0.55, tx: -0.42, ty: 0.90, tz: -0.1, fov: 62 };
   window.__game.SEAT86 = SEAT; window.__game.LEAN86 = LEAN;
   const _tv = new THREE.Vector3(), _tt = new THREE.Vector3();
   function applySeat(ox, oz) {
@@ -16753,8 +16801,9 @@ Object.assign(window.__game || (window.__game = {}), {
     const h = world.tillScreen ? ray.intersectObject(world.tillScreen, false) : [];
     if (h.length && h[0].uv) {
       e.stopImmediatePropagation(); e.preventDefault(); ac();
-      if (T.leanTo < 0.5) { T.leanTo = 1; sfx.ok && tone(900, 0.05, 'sine', 0.05); return; }
-      if (!tillUITap(h[0].uv)) { /* tap on bezel – nothing */ }
+      // v8.8: the monitor is big enough to use from the seat – a tap presses the button under the finger straight away;
+      // tapping the bezel / empty screen still leans in (or back out)
+      if (!tillUITap(h[0].uv)) { T.leanTo = T.leanTo < 0.5 ? 1 : 0; sfx.ok && tone(900, 0.05, 'sine', 0.05); }
       return;
     }
     if (T.leanTo > 0.5) { T.leanTo = 0; e.stopImmediatePropagation(); e.preventDefault(); }
@@ -16859,14 +16908,14 @@ Object.assign(window.__game || (window.__game = {}), {
       if (o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry' && Math.abs(o.position.x - 0.24) < 0.011 && Math.abs(o.position.z + 0.55) < 0.011 && Math.abs(o.position.y - (DESK_Y + 0.045)) < 0.011) o.visible = false;
       if (o.isGroup && Math.abs(o.position.x - 0.24) < 0.011 && Math.abs(o.position.y - (DESK_Y + 0.72)) < 0.011) scaleGrp = o;
     });
-    const MX = -0.18, MZ = -0.50, MY = 1.14, TILT = 0.36, SW = 0.40, SH = 0.30;
+    const MX = -0.42, MZ = -0.02, MY = 1.0, TILT = 0.82, SW = 0.52, SH = 0.39;
     const stand = new THREE.Group();
     // foot + neck + hinge
-    const base = box(0.2, 0.018, 0.2, M(0x23272c), MX, C.y + 0.009, MZ - 0.06, stand);
-    cyl(0.026, 0.03, 0.1, M(0x2e3339), 12, stand).position.set(MX, C.y + 0.07, MZ - 0.06);
-    box(0.12, 0.05, 0.07, M(0x2e3339), MX, C.y + 0.13, MZ - 0.05, stand);
+    const base = box(0.2, 0.018, 0.2, M(0x23272c), MX, C.y + 0.009, MZ - 0.22, stand);
+    cyl(0.026, 0.03, 0.1, M(0x2e3339), 12, stand).position.set(MX, C.y + 0.07, MZ - 0.22);
+    box(0.12, 0.05, 0.07, M(0x2e3339), MX, C.y + 0.13, MZ - 0.22, stand);
     scene.add(mergeGroup(stand));
-    const pivot = new THREE.Group(); pivot.position.set(MX, MY, MZ); pivot.rotation.set(-TILT, -0.28, 0, 'YXZ'); scene.add(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(MX, MY, MZ); pivot.rotation.set(-TILT, 0, 0, 'YXZ'); scene.add(pivot);
     const mon = new THREE.Group(); pivot.add(mon);
     box(SW + 0.06, SH + 0.06, 0.045, M(0x15181c), 0, 0, -0.02, mon);               // bezel
     box(SW + 0.075, 0.016, 0.05, M(0x9aa1a8), 0, -(SH + 0.06) / 2 - 0.004, -0.02, mon); // steel chin
@@ -16893,26 +16942,19 @@ Object.assign(window.__game || (window.__game = {}), {
   const cDim = new THREE.Color(0x138a45), cBright = new THREE.Color(0xd2ffe0), cTmp = new THREE.Color();
   sfx.beep = function () {
     const t = now(); T.streak = t - T.lastBeepAt < 2200 ? T.streak + 1 : 1; T.lastBeepAt = t;
-    const semi = PENT[Math.min(PENT.length - 1, T.streak - 1)] * 0.75 + (Math.random() * 0.7 - 0.35);
-    const f = 1850 * Math.pow(2, semi / 12), v = 0.002 + 0.1 * (settings.vol ?? 0.8);
-    tone(f, 0.075, 'square', v);
-    tone(f * 2, 0.05, 'sine', v * 0.45, 0.004);
-    tone(f * 0.5, 0.05, 'triangle', v * 0.5, 0.0);
+    const f = 2350, v = 0.002 + 0.1 * (settings.vol ?? 0.8);
+    tone(f, 0.11, 'square', v * 0.8);
+    tone(f * 1.5, 0.11, 'square', v * 0.25, 0.0);
     T.animUntil = Math.max(T.animUntil, t + 900);
   };
   function flashLed() { T.ledE = 1; T.ledAt = now(); }
-  function comboPop() {
-    if (T.streak < 2) return;
-    comboEl.textContent = (T.streak >= 6 ? '🔥 ' : '') + 'COMBO ×' + T.streak;
-    comboEl.classList.remove('pop'); void comboEl.offsetWidth; comboEl.classList.add('pop');
-    if (T.streak % 5 === 0) { tone(1568, 0.08, 'triangle', 0.1); tone(2093, 0.12, 'triangle', 0.1, 0.07); tone(2637, 0.2, 'triangle', 0.1, 0.14); }
-  }
+  function comboPop() {}
   const _finishScan86 = finishScan;
   finishScan = function (it, name, price) {
     const c = current(), n0 = c ? c.lines.length : 0;
     const r = _finishScan86(it, name, price);
     const c2 = current();
-    if (c2 && c2.lines.length > n0) { flashLed(); vib(T.streak >= 3 ? [10, 25, 10] : 12); comboPop(); }
+    if (c2 && c2.lines.length > n0) { flashLed(); vib(12); }
     return r;
   };
   const _addManual86 = addManualLine;
@@ -17004,7 +17046,7 @@ Object.assign(window.__game || (window.__game = {}), {
       need = true;
     }
     if (pn < T.animUntil || (T.view === 'sales' && X.kbBuf)) need = true;
-    if (need && T.view === 'sales') drawScreen();
+    if (need && (T.view === 'sales' || T.view === 'more')) drawScreen();
   })();
 
   // fix: Town-centre printers have kind 'till' but no .sg, which threw inside updatePrinters every few seconds
@@ -17049,11 +17091,11 @@ Object.assign(window.__game || (window.__game = {}), {
     for (let i = 0; i < 260; i++) { const v = 150 + Math.random() * 90; g.fillStyle = `rgba(${v},${v + 3},${v + 7},${0.25 + Math.random() * 0.35})`; g.fillRect(0, Math.random() * 128, 256, 1); }
   });
   brushed.wrapS = brushed.wrapT = THREE.RepeatWrapping;
-  const steel = new THREE.MeshPhongMaterial({ map: brushed, color: 0xf0f3f6, specular: 0xb8c0c8, shininess: 70 });
-  const glassDark = new THREE.MeshPhongMaterial({ color: 0x05090c, specular: 0x7fb6d8, shininess: 110 });
+  const steel = new THREE.MeshPhongMaterial({ map: brushed, color: 0xffffff, emissive: 0x484c50, specular: 0xd0d8e0, shininess: 60 });
+  const glassDark = new THREE.MeshPhongMaterial({ color: 0x1c3140, emissive: 0x0e2a3a, specular: 0x9fd0f0, shininess: 110 });
   const S = new THREE.Group();
   // body + stainless top plate (flush)
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.36), M(0x20242a)); body.position.set(SX, DY - 0.015, SZ); S.add(body);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.36), M(0x59616a)); body.position.set(SX, DY - 0.015, SZ); S.add(body);
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.006, 0.36), steel); plate.position.set(SX, DY + 0.008, SZ); scene.add(plate);
   // dark scanning window (flush) and scale plate
   const win = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.21), glassDark); win.rotation.x = -Math.PI / 2; win.position.set(SX - 0.07, DY + 0.0113, SZ + 0.02); scene.add(win);
@@ -17068,7 +17110,7 @@ Object.assign(window.__game || (window.__game = {}), {
     for (let i = 0; i < 3; i++) { L(0, 20 + i * 90, 256, 236 - i * 70, 6, 0.2); L(0, 20 + i * 90, 256, 236 - i * 70, 1.6, 0.85); L(256, 30 + i * 80, 0, 200 - i * 60, 1.4, 0.75); }
   });
   lasTex.wrapS = lasTex.wrapT = THREE.RepeatWrapping;
-  const lasM = new THREE.MeshBasicMaterial({ map: lasTex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  const lasM = new THREE.MeshBasicMaterial({ map: lasTex, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
   const las = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.20), lasM); las.rotation.x = -Math.PI / 2; las.position.set(SX - 0.07, DY + 0.0121, SZ + 0.02); las.renderOrder = 3; scene.add(las);
   // vertical tower with window facing the cashier + red glow
   const tw = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.15, 0.06), steel); tw.position.set(SX, DY + 0.086, SZ - 0.15); scene.add(tw);
@@ -17088,12 +17130,19 @@ Object.assign(window.__game || (window.__game = {}), {
   box(0.46, 0.014, 0.01, M(0xd9dee3), SX, DY + 0.0, SZ + 0.18, S);
   const cab = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(SX + 0.1, DY + 0.0, SZ - 0.19), V(SX + 0.14, DY - 0.045, SZ - 0.26), V(SX + 0.2, DY - 0.058, SZ - 0.24), V(SX + 0.38, DY - 0.058, SZ - 0.12), V(SX + 0.58, DY - 0.058, SZ + 0.05)]), 20, 0.006, 6), M(0x101214));
   S.add(cab);
+  // gooseneck lamp over the scanner + warm light pool on the plate
+  box(0.014, 0.40, 0.014, M(0xb4bac0), SX + 0.19, DY + 0.22, SZ - 0.15, S);
+  box(0.014, 0.014, 0.19, M(0xb4bac0), SX + 0.19, DY + 0.42, SZ - 0.06, S);
   scene.add(mergeGroup(S));
   scene.add(ind);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.016, 0.05), new THREE.MeshBasicMaterial({ color: 0xfffbe8 })); bar.position.set(SX + 0.1, DY + 0.415, SZ + 0.03); scene.add(bar);
+  const poolT = canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(255,248,220,.75)'); r.addColorStop(1, 'rgba(255,248,220,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.52), new THREE.MeshBasicMaterial({ map: poolT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55 }));
+  pool.rotation.x = -Math.PI / 2; pool.position.set(SX, DY + 0.0135, SZ + 0.02); pool.renderOrder = 2; scene.add(pool);
   const sprite = [lasM, glowM];
   T.fx = T.fx || [];
   T.fx.push(e => {
-    lasM.opacity = 0.85 + 0.15 * e + 0.15 * Math.sin(now() / 160);
+    lasM.opacity = 1.0;
     glowM.opacity = 0.3 + 0.7 * e;
     lasTex.offset.y = (now() / 3500) % 1; lasTex.offset.x = Math.sin(now() / 900) * 0.04;
     lasM.color.setHex(e > 0.4 ? 0xffffff : 0xffb0b0);
@@ -17210,7 +17259,7 @@ Object.assign(window.__game || (window.__game = {}), {
         }
       }
       const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx);
-      const nm = new THREE.Mesh(gg, bm(atlas, { side: THREE.DoubleSide })); nm.frustumCulled = false; scene.add(nm);
+      const nm = new THREE.Mesh(gg, bm(atlas, { side: THREE.DoubleSide })); nm.geometry.dispose();
     }
     for (const lx of [-2.85, 0, 4.8, 11.85]) for (let i = 0; i < 3; i++) balloons.push([lx - 0.46 + [0.18, -0.12, 0.05][i], 3.5 + i * 0.18, -2.3 + (i - 1) * 0.1, 0.34, 0.4, 0.34, [0x2d6fd6, 0xff9a2e, 0x1b3f9e][i], 0]);
     scene.add(mergeGroup(g));
@@ -17334,4 +17383,88 @@ Object.assign(window.__game || (window.__game = {}), {
     inst87(new THREE.ConeGeometry(0.5, 1, 6), plants);
   }
   console.log('[v8.7] refurb ready');
+})();
+
+/* ===================================================================== */
+/* v8.8 – "Sharp graphics" toggle (higher pixel ratio + crisper till screen) */
+/* ===================================================================== */
+(function v88Sharp() {
+  const SC = screenTex.userData.canvas;
+  const maxAniso = Math.min(8, (renderer.capabilities.getMaxAnisotropy && renderer.capabilities.getMaxAnisotropy()) || 4);
+  const wantRatio = () => Math.min(window.devicePixelRatio || 1, 2.5);
+  const on = () => !!settings.sharp && !LOW && !PERF.auto;
+  const _apply88 = applyPerfCaps;
+  applyPerfCaps = function (forceLow) {
+    _apply88(forceLow);
+    if (on()) renderer.setPixelRatio(wantRatio());
+  };
+  function apply(live) {
+    const s = !!settings.sharp && !LOW;
+    const w = s ? 1920 : 960, h = s ? 1440 : 720;
+    if (!LOW && SC.width !== w) { SC.width = w; SC.height = h; }
+    screenTex.anisotropy = s ? maxAniso : (LOW ? 1 : 4);
+    screenTex.dispose(); screenTex.needsUpdate = true;
+    applyPerfCaps(false);
+    if (live) { try { drawScreen(); } catch (e) {} try { layout(); } catch (e) {} }
+  }
+  function bind(id) {
+    const el = document.getElementById(id); if (!el) return;
+    el.checked = !!settings.sharp;
+    el.onchange = e => { settings.sharp = e.target.checked; saveSettings(); ['optSharp', 'mSharp'].forEach(i => { const o = document.getElementById(i); if (o) o.checked = settings.sharp; }); apply(true); };
+  }
+  bind('optSharp'); bind('mSharp');
+  const _menu = $('#bMenu').onclick;
+  $('#bMenu').onclick = function (ev) { _menu && _menu.call(this, ev); const m = document.getElementById('mSharp'); if (m) m.checked = !!settings.sharp; };
+  window.__game.setSharp = v => { settings.sharp = !!v; saveSettings(); bind('optSharp'); bind('mSharp'); apply(true); };
+  apply(false);
+  try { layout(); } catch (e) {}
+})();
+
+/* ===================================================================== */
+/* v8.8 – checkout tidy: slim lane poles with lit number box, smaller customer display */
+/* ===================================================================== */
+(function v88Checkout() {
+  for (const s of (typeof signs !== 'undefined' ? signs : [])) {
+    const x = s.x != null ? s.x : 0, grp = s.grp; if (!grp) continue;
+    grp.children.forEach(o => { if (o.geometry && o.geometry.type === 'CylinderGeometry') o.visible = false; });
+    grp.position.set(x - 0.96, 2.3, -4.0);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 2.04, 8), M(0xc3c9cf)); pole.position.y = -1.285; grp.add(pole);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.02, 12), M(0x8d949c)); base.position.y = -2.29; grp.add(base);
+    if (s.typePlate) { if (s.type === 'card') s.typePlate.position.set(x - 0.96, 1.9, -4.0); else s.typePlate.visible = false; }
+  }
+  scene.traverse(o => { if (o.isMesh && Math.abs(o.position.y - 1.55) < 0.01 && Math.abs(o.position.z + 2.15) < 0.01) o.visible = false; });
+  const cd = scene.children.find(o => o.isGroup && Math.abs(o.position.x + 0.86) < 0.02 && Math.abs(o.position.z + 0.72) < 0.02);
+  if (cd) { cd.scale.setScalar(0.55); cd.position.set(-0.80, DESK_Y + 0.27, -1.0); }
+})();
+
+/* ===== v8.8 — closing the store clears the shop floor =====
+   closing → no new customers (spawn gates already); closed → anyone still queueing at the lane abandons their shop and walks out of the
+   entrance, ambient shoppers despawn at the door; colleagues stay. Reopening resumes spawns (openStore resets shoppers). */
+(function v88Close() {
+  let was = false;
+  setInterval(() => {
+    if (!S.started) return;
+    const closed = !!X.closed;
+    if (closed && !was) {
+      for (const c of S.customers.slice()) {
+        if (c.phase === 'paying' || c.phase === 'leaving') continue;
+        for (const it of S.items.filter(i => i.cust === c && !i.divider)) { try { scene.remove(it.mesh); } catch (e) {} }
+        S.items = S.items.filter(i => i.cust !== c && !(i.divider && S.customers.length <= 1));
+        c.phase = 'leaving'; c.toLoad = []; c.atPay = true;
+        c.path = [new THREE.Vector3(-1.2, 0, -0.2), new THREE.Vector3(-1.8, 0, 2.2), new THREE.Vector3(-8.8, 0, 3.6), new THREE.Vector3(-8.8, 0, 9), new THREE.Vector3(-14, 0, 14)];
+        const i = S.customers.indexOf(c); if (i >= 0) S.customers.splice(i, 1);
+        S.leaving.push(c);
+      }
+      S.packSlots = 0; try { say('🌙 Closing time – customers are leaving the queue', 2600); drawScreen(); updateHUD(); } catch (e) {}
+    }
+    was = closed;
+    if (closed) for (const s of shoppers) if (s.evac && (!s.path || !s.path.length) && s.mesh.visible) s.mesh.visible = false;
+  }, 1000);
+})();
+
+/* v8.8: keep HTML overlays off the monitor in the seated view */
+(function v88Css() {
+  const s = document.createElement('style');
+  s.textContent = 'body.seat86 .idCard:not(.drag):not(.fly){bottom:calc(var(--sb,0px) + 100px)!important}body.seat86 #bPhone{bottom:auto!important;top:60px!important;width:38px!important;height:38px!important;font-size:18px!important}#combo86{display:none!important}';
+  document.head.appendChild(s);
 })();
