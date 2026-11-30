@@ -4,11 +4,10 @@ import * as THREE from './vendor/three.module.min.js';
 // ---------- settings ----------
 const LS = k => { try { return JSON.parse(localStorage.getItem('till3.' + k)); } catch { return null; } };
 const SS = (k, v) => { try { localStorage.setItem('till3.' + k, JSON.stringify(v)); } catch {} };
-const settings = Object.assign({ low: null, sound: true, tap: true }, LS('settings') || {});
-if (settings.low === null) {
-  const slow = (navigator.hardwareConcurrency || 8) <= 4 || /e-?ink|bigme|boox|onyx/i.test(navigator.userAgent);
-  settings.low = slow;
-}
+const settings = Object.assign({ low: null, sound: true, tap: true, sharp: true }, LS('settings') || {});
+/* v9.1: low graphics is opt-in only (?low in the URL); the old auto-low flag that got saved is ignored */
+settings.low = /[?&]low\b/.test(location.search);
+if (settings.sharp == null) settings.sharp = true;
 const LOW = !!settings.low;
 const saveSettings = () => SS('settings', settings);
 const lifetime = Object.assign({ best: 0, served: 0, scanned: 0 }, LS('life') || {});
@@ -3448,7 +3447,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v8.9 · clear sky, shelf tasks, till upgrades · 29 Nov 2026';
+const VERSION = 'v9.1 · crisp + clear · 30 Nov 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -12389,6 +12388,7 @@ function refreshCull(force) {
 }
 
 function enableAutoLow() {
+  return; /* v9.1: auto low-quality disabled (it made everything blurry + foggy) */
   if (PERF.auto || LOW) return;
   PERF.auto = true;
   settings.low = true;
@@ -18104,4 +18104,47 @@ Object.assign(window.__game || (window.__game = {}), {
   const _rr = renderer.render.bind(renderer);
   renderer.render = function (s, c) { try { if (!lanes.length) initLanes(); update(); } catch (e) { if (!window.__v90err) { window.__v90err = e; console.warn('[v9.0]', e); } } return _rr(s, c); };
   window.__game.v90 = { lanes, tick: n => { if (!lanes.length) initLanes(); for (let i = 0; i < n; i++) update(0.05); }, state: () => lanes.map(L => ({ n: L.sg.n, open: L.sg.open, stage: L.stage, cs: L.cs, scanned: L.scanned, total: L.total, belt: L.items.length, bagged: L.bagged.length, order: L.order.length, leaving: !!L.leaving })), itemM, armM, bodyM };
+})();
+
+/* ===================================================================== */
+/* v9.1 — crisp graphics + no fog murk (append-only, runs last)          */
+/* ===================================================================== */
+(function v91Clear() {
+  const PR_MAX = 2;                 // max pixel ratio (raise to 2.5/3 for even sharper, costs battery)
+  const FAR = 340, FOG_NEAR = 150, FOG_FAR = 330;
+  let lastPR = 0, lastW = 0, lastH = 0;
+  const _r = renderer.render.bind(renderer);
+  renderer.render = function (sc, cam) {
+    try {
+      if (cam === camera) {
+        const pr = Math.min(window.devicePixelRatio || 1, PR_MAX);
+        if (pr !== lastPR || innerWidth !== lastW || innerHeight !== lastH) {
+          lastPR = pr; lastW = innerWidth; lastH = innerHeight;
+          renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false);
+        }
+        const far = (typeof X !== 'undefined' && X.drone) ? 420 : FAR;
+        if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
+        if (scene.fog) { scene.fog.near = (typeof X !== 'undefined' && X.drone) ? 400 : FOG_NEAR; scene.fog.far = (typeof X !== 'undefined' && X.drone) ? 600 : FOG_FAR; }
+        // rain/snow overcast dome: keep it light so the sky never turns into grey soup
+        if (WX && WX.overcast && WX.overcast.material.opacity > 0.3) WX.overcast.material.opacity = 0.3;
+      }
+    } catch (e) {}
+    return _r(sc, cam);
+  };
+  // sharper textures at a distance (floor tiles, signs, shelves)
+  function aniso() {
+    const max = Math.min(8, (renderer.capabilities.getMaxAnisotropy && renderer.capabilities.getMaxAnisotropy()) || 4);
+    const seen = new Set();
+    scene.traverse(o => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) for (const k of ['map', 'emissiveMap']) {
+        const t = m && m[k];
+        if (t && !seen.has(t) && t !== (typeof screenTex !== 'undefined' ? screenTex : null) && t.anisotropy < max) { seen.add(t); t.anisotropy = max; t.needsUpdate = true; }
+      }
+    });
+  }
+  setTimeout(aniso, 1500); setTimeout(aniso, 6000);
+  window.addEventListener('resize', () => { lastW = 0; });
+  try { applyPerfCaps(false); } catch (e) {}
+  console.log('[v9.1] crisp + clear fog active');
 })();
