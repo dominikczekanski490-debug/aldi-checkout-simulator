@@ -1845,7 +1845,7 @@ function collide(p, r = 0.3) {
       }
     }
   }
-  p.x = clamp(p.x, -205, 205); p.z = clamp(p.z, -66, 100);
+  p.x = clamp(p.x, -205, 205); p.z = clamp(p.z, -140, 100);
 }
 function updateWalk(dt) {
   const k = player.keys;
@@ -3456,7 +3456,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v9.4 · Home Savers · 5 Dec 2026';
+const VERSION = 'v9.5 · Home Savers · 6 Dec 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -4699,7 +4699,7 @@ updateWalk = function (dt) {
     const n = Math.max(1, Math.ceil(dist * mv.length() / 0.08));    // sub-steps: never tunnel through walls/shelves
     for (let i = 0; i < n; i++) {
       player.pos.addScaledVector(mv, dist / n);
-      if (X.free && FREE.noclip) { player.pos.x = clamp(player.pos.x, -205, 205); player.pos.z = clamp(player.pos.z, -66, 100); } else collide(player.pos);
+      if (X.free && FREE.noclip) { player.pos.x = clamp(player.pos.x, -205, 205); player.pos.z = clamp(player.pos.z, -140, 100); } else collide(player.pos);
     }
     if ((inv.carry === 'trolley' || inv.carry === 'pallettruck') && typeof probeFront === 'function') probeFront();
     RUN.stepT -= dt * (running ? 1.75 : 1) * Math.max(0.5, mag);
@@ -5961,7 +5961,7 @@ function buildMegaOutside() {
 }
 
 // ---------- map: minimap with "you are here", full map, fast travel ----------
-const MAP = { x0: -205, x1: 205, z0: -66, z1: 100, s: 3, cv: null };
+const MAP = { x0: -205, x1: 205, z0: -140, z1: 100, s: 3, cv: null };
 function buildMapCanvas() {
   const s = MAP.s, W = (MAP.x1 - MAP.x0) * s, H = (MAP.z1 - MAP.z0) * s, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const X_ = x => (x - MAP.x0) * s, Z_ = z => (z - MAP.z0) * s;
@@ -5969,6 +5969,12 @@ function buildMapCanvas() {
   g.fillStyle = '#9aa0a6'; for (const [x0, x1] of [[STORE.x0, STORE.x1], [MG.x0, MG.x1]]) g.fillRect(X_(x0), Z_(5), (x1 - x0) * s, 5.6 * s);
   const rect = (a, col) => { g.fillStyle = col; g.fillRect(X_(a.x0), Z_(a.z0), (a.x1 - a.x0) * s, (a.z1 - a.z0) * s); };
   rect(STORE, '#efe9dc'); rect(EX, '#efe9dc'); rect(MG, '#efe9dc');
+  if (window.__game && window.__game.HS) {
+    const H = window.__game.HS, wx0 = H.FX - 8, wx1 = H.FX + H.SALES + 28, wz0 = H.CZ - 112, wz1 = H.CZ + H.HX + 2;
+    g.fillStyle = '#efe9dc'; g.fillRect(X_(wx0), Z_(wz0), (wx1 - wx0) * s, (wz1 - wz0) * s);
+    g.strokeStyle = '#0b1f5c'; g.lineWidth = 3; g.strokeRect(X_(wx0), Z_(wz0), (wx1 - wx0) * s, (wz1 - wz0) * s);
+    g.fillStyle = '#1b2330'; g.font = 'bold 18px Arial'; g.fillText('HOME SAVERS', X_((wx0 + wx1) / 2), Z_((wz0 + wz1) / 2));
+  }
   for (const a of MEGA.areas) if (!a.lvl) rect(a, a.col);
   g.fillStyle = 'rgba(120,170,220,.35)'; g.fillRect(X_(MZ.x0), Z_(MZ.z0), (MZ.x1 - MZ.x0) * s, (MZ.z1 - MZ.z0) * s);
   g.fillStyle = 'rgba(40,46,56,.7)';
@@ -7961,7 +7967,7 @@ try {
   dressSpiritsWall();
   dressCeiling();
   buildHomeHall();
-  MAP.z0 = -90;
+  MAP.z0 = -140;
   if (typeof buildMapCanvas === 'function') buildMapCanvas();
   if (MEGA.dest && !MEGA.dest.some(d => d.grp === 'Aisles 50–55')) {}
   const orderHook = /Aisles 30–49/;
@@ -12891,7 +12897,7 @@ function collideCar(p, r) {
       }
     }
   }
-  p.x = clamp(p.x, -205, 205); p.z = clamp(p.z, -66, 100);
+  p.x = clamp(p.x, -205, 205); p.z = clamp(p.z, -140, 100);
 }
 
 function updateDrive(dt) {
@@ -18178,7 +18184,7 @@ Object.assign(window.__game || (window.__game = {}), {
   const instOn = (parent, geo, list, mat) => { const m = inst87(geo, list, mat); parent.add(m); return m; };
   const glassMat = (c, o = 0.28) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
   /* colliders are world AABBs: convert from the store's local frame (rotated 90°) */
-  const col = (x0, x1, z0, z1, extra) => { const c = { x0: FX - z1, x1: FX - z0, z0: CZ + x0, z1: CZ + x1 }; if (extra) Object.assign(c, extra); colliders.push(c); return c; };
+  const col = (x0, x1, z0, z1, extra) => { const lx0 = Math.min(x0, x1), lx1 = Math.max(x0, x1), lz0 = Math.min(z0, z1), lz1 = Math.max(z0, z1); const c = { x0: FX - lz1, x1: FX - lz0, z0: CZ + lx0, z1: CZ + lx1 }; if (extra) Object.assign(c, extra); colliders.push(c); return c; };
   const rnd = (a, b) => a + Math.random() * (b - a);
   const HS = { FX, CZ, HX, SALES, L2W, W2L, root, ext, inn, agentsG, shut: false, shutK: 0, doorK: [0, 0], posOpen: false, sales: 0, scoSales: 0 };
   window.__game.HS = HS;
@@ -18594,7 +18600,7 @@ Object.assign(window.__game || (window.__game = {}), {
     bb(b, 1.6, 0.06, 0.8, 0x8e959c, 41.5, 0.7, -3.4); for (const [dx, dz] of [[-0.7, -0.35], [0.7, -0.35], [-0.7, 0.35], [0.7, 0.35]]) bb(b, 0.04, 0.68, 0.04, 0x666b72, 41.5 + dx, 0.34, -3.4 + dz);
     for (let i = 0; i < 8; i++) bk.push([41.0 + (i % 4) * 0.34, 0.8 + Math.floor(i / 4) * 0.16, -3.4, 0.34, 0.16, 0.5, 0xd62b2b]);
     for (let k = 0; k < 8; k++) tr.push([39.5 - k * 0.0, 0.5 + k * 0.0, -2.2 - k * 0.5, 0.55, 0.42, 0.9, 0xb7bdc4]);
-    for (const [x, z] of [[-7.5, -27.7], [-22, -27.7], [3, -27.7], [30, -27.7]]) { bb(b, 1.3, 0.12, 1.3, 0xc29a64, x, 0.1, z); for (let i = 0; i < 6; i++) pal.push([x + ((i % 2) - 0.5) * 0.55, 0.4 + Math.floor(i / 2) * 0.4, z + ((i >> 1) % 2 - 0.5) * 0.2, 0.55, 0.38, 0.55, pick([0xd62b2b, 0x1e88e5, 0xfdd835, 0x43a047, 0xff7043])]); col(x - 0.7, x + 0.7, z - 0.7, z + 0.7); }
+    for (const [x, z] of [[-7.2, -27.7], [-22.4, -27.7], [4.4, -27.7], [30, -27.7]]) { bb(b, 1.3, 0.12, 1.3, 0xc29a64, x, 0.1, z); for (let i = 0; i < 6; i++) pal.push([x + ((i % 2) - 0.5) * 0.55, 0.4 + Math.floor(i / 2) * 0.4, z + ((i >> 1) % 2 - 0.5) * 0.2, 0.55, 0.38, 0.55, pick([0xd62b2b, 0x1e88e5, 0xfdd835, 0x43a047, 0xff7043])]); col(x - 0.7, x + 0.7, z - 0.7, z + 0.7); }
     fin(b, inn); instOn(inn, BOXG, bk); instOn(inn, BOXG, tr, glassMat(0xcfd6dc, 0.7)); instOn(inn, BOXG, pal);
     // 'Welcome' + savings banners on the wall above the entrance, price-promise hanging boards
     const wt = mkTex(1024, 200, (c, w, h) => { c.fillStyle = '#d62b2b'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 84px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TOP BRANDS - BOTTOM PRICES', w / 2, h / 2 + 6); });
@@ -18773,7 +18779,7 @@ Object.assign(window.__game || (window.__game = {}), {
     const dumpBin = (x, z, ry = 0) => { bins.push([x, 0.35, z, 1.0, 0.7, 0.8, 0xdfe3e6, ry]); bins.push([x, 0.72, z, 0.9, 0.05, 0.7, 0xd62b2b, ry]); for (let k = 0; k < 9; k++) goods.push([x + ((k % 3) - 1) * 0.28, 0.82 + Math.random() * 0.06, z + (Math.floor(k / 3) - 1) * 0.24, 0.24, 0.16, 0.2, pick(FILL_COLS), Math.random() * 3]); poles.push([x, 1.05, z - 0.34, 0.03, 0.7, 0.03, 0x555555]); flags.push([x, 1.4, z - 0.34, 0.5, 0.26, 0.02, pick([0xffe600, 0xffd000, 0xff4d3d])]); col(x - 0.6, x + 0.6, z - 0.5, z + 0.5); };
     for (let x = 13; x <= 35; x += 3.2) dumpBin(x, -2.4);
     for (let x = -77; x <= -47; x += 3.2) dumpBin(x, -2.4);
-    for (const x of [-6.3, -3.1, 0.1, 3.3]) dumpBin(x, -27.2);
+    /* dump bins in this gap used to sit in the aisle mouths – leave the walkway open */
     const pal = [], tow = [];
     const palDisp = (x, z, w = 2, ck = 3) => { pal.push([x, 0.12, z, 1.3 * w / 2, 0.14, 1.1, 0xc29a64]); for (let r = 0; r < 4; r++) for (let k = 0; k < ck * 2; k++) tow.push([x + ((k % ck) - (ck - 1) / 2) * 0.42, 0.34 + r * 0.36, z + (Math.floor(k / ck) - 0.5) * 0.45, 0.4, 0.34, 0.42, pick(FILL_COLS)]); poles.push([x, 1.25, z - 0.62, 0.03, 2.3, 0.03, 0x555555]); flags.push([x, 2.2, z - 0.62, 0.9, 0.5, 0.03, pick([0xffe600, 0xd62b2b])]); col(x - 0.7, x + 0.7, z - 0.65, z + 0.65); };
     for (const z of [-6.5, -12, -17.5]) palDisp(-39.6, z, 2, 3);
@@ -18781,7 +18787,7 @@ Object.assign(window.__game || (window.__game = {}), {
   }
   /* ---- v9.4b: dense front hall (behind the tills): runs, end caps, islands, STAR BUYS banners, top stock ---- */
   {
-    const XS = [-36.35, -31.15, -25.95, -20.75, -15.55, -10.35, -5.15, 0.6, 4.4, 8.2];   // aisles sit on the lane-queue columns (lx-0.75)
+    const XS = [...AISLE_X, 0.6, 4.4, 8.2];   // aligned with the main aisle gondolas so walkways stay open
     const Z0 = -18.0, Z1 = -23.0, g = new THREE.Group(), rg = new THREE.Group();
     const goods = [], poles2 = [], flags2 = [], pal2 = [], top = [], bins2 = [], trees2 = [], baub = [];
     const NEARZ = -17.35, FARZ = -23.55;
@@ -18807,7 +18813,7 @@ Object.assign(window.__game || (window.__game = {}), {
     // seasonal island tables in the central walkway
     for (const [x, z] of [[11.2, -16.2], [11.2, -21.5]]) { bb(g, 2.2, 0.8, 1.2, 0x6a2c2c, x, 0.4, z); bb(g, 2.3, 0.06, 1.3, 0xe8e0d0, x, 0.83, z); for (let k = 0; k < 10; k++) goods.push([x - 0.9 + (k % 5) * 0.45, 1.0 + (k >> 2) * 0.05, z + (k >> 2) * 0.35 - 0.3, 0.32, 0.3, 0.3, pick([0xd62b2b, 0x1e7a3c, 0xf4c20d, 0xffffff, 0x8e44ad, 0x2e7bd6]), Math.random()]); col(x - 1.2, x + 1.2, z - 0.7, z + 0.7); }
     // dump bins along the cross aisle's south edge
-    for (const x of [-35, -29, -17, -11.5, 14, 20]) { bins2.push([x, 0.35, -26.2, 1.1, 0.7, 0.85, 0xdfe3e6], [x, 0.72, -26.2, 1.0, 0.05, 0.75, 0xd62b2b]); for (let k = 0; k < 12; k++) goods.push([x + ((k % 4) - 1.5) * 0.25, 0.82 + Math.random() * 0.07, -26.2 + (Math.floor(k / 4) - 1) * 0.24, 0.24, 0.16, 0.2, pick(FILL_COLS), Math.random() * 3]); col(x - 0.65, x + 0.65, -26.7, -25.7); }
+    for (const x of [-37.6, -30.0, -22.4, -14.8, 14, 22]) { bins2.push([x, 0.35, -26.2, 1.1, 0.7, 0.85, 0xdfe3e6], [x, 0.72, -26.2, 1.0, 0.05, 0.75, 0xd62b2b]); for (let k = 0; k < 12; k++) goods.push([x + ((k % 4) - 1.5) * 0.25, 0.82 + Math.random() * 0.07, -26.2 + (Math.floor(k / 4) - 1) * 0.24, 0.24, 0.16, 0.2, pick(FILL_COLS), Math.random() * 3]); col(x - 0.65, x + 0.65, -26.7, -25.7); }
     // hanging STAR BUYS banners over the walkway (face the tills)
     for (const [x, len] of [[-24, 18], [-2, 14]]) { starHeader(inn, len, x, 5.6, -14.6, 0); for (const sx of [-len / 2 + 0.6, len / 2 - 0.6]) bb(rg, 0.04, H - 0.4 - 6.8, 0.04, 0x222222, x + sx, (H - 0.4 + 6.8) / 2, -14.6); }
     fin(g, inn); fin(rg, inn);
@@ -18871,9 +18877,8 @@ Object.assign(window.__game || (window.__game = {}), {
       else if (type === 4) { for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) card.push([x - 0.7 + k * 0.48 + (r % 2) * 0.1, 0.22 + r * 0.42, z, 0.46, 0.4, 0.55, CARD[(k + r) % 3]]); for (let k = 0; k < 4; k++) goods.push([x - 0.7 + k * 0.48, 1.85, z, 0.3, 0.22, 0.3, pick(GC)]); flag(x, 2.6, z - 0.4, 1.0); poles.push([x - 0.9, 1.3, z - 0.4, 0.03, 2.6, 0.03, 0x555555], [x + 0.9, 1.3, z - 0.4, 0.03, 2.6, 0.03, 0x555555]); col(x - 1.0, x + 1.0, z - 0.5, z + 0.5); }
       else { for (let k = 0; k < 12; k++) bsk.push([x - 0.3 + (k % 2) * 0.6, 0.1 + Math.floor(k / 2) * 0.13, z, 0.5, 0.12, 0.36, 0xd62b2b]); poles.push([x, 1.0, z, 0.03, 2.0, 0.03, 0x333333]); flag(x, 1.9, z, 0.8); col(x - 0.7, x + 0.7, z - 0.4, z + 0.4); }
     };
-    // main walkway (south edge of cross aisle A): a bay every ~3.3 m
-    const SKIP = [-22, -7.5, -6.3, -3.1, 0.1, 3, 3.3];
-    let t = 0; for (let x = -41; x <= 21; x += 3.3) { if (SKIP.some(s => Math.abs(s - x) < 1.6)) continue; bay([0, 1, 2, 3, 4, 5][t++ % 6], x, -27.9); }
+    // promo bays only in the wide cross-aisle gaps, never across a shelf walkway
+    bay(3, 11.2, -27.9);
     // end caps on every gondola end (main hall aisles + wow-land/pet runs + wing + front-right runs)
     const endCap = (x, z, dir, i) => {
       bb(g, 1.0, 0.5, 0.7, i % 2 ? 0xf4c20d : 0xd62b2b, x, 0.25, z); bb(g, 1.04, 0.05, 0.74, 0xffffff, x, 0.52, z);
@@ -19882,4 +19887,8 @@ Object.assign(window.__game || (window.__game = {}), {
       [legsM, torsoM, armsM, headM, hairM, trM, inM, hdlM].forEach(m => { m.instanceMatrix.needsUpdate = true; });
     };
   }
+  try {
+    MAP.z0 = Math.min(MAP.z0, -140); MAP.x1 = Math.max(MAP.x1, FX + SALES + 30);
+    if (typeof buildMapCanvas === 'function') buildMapCanvas();
+  } catch (e) { console.warn('[v9.5] map', e); }
 })();
