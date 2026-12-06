@@ -3456,7 +3456,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v9.5 · Home Savers · 6 Dec 2026';
+const VERSION = 'v9.6 · Lido + smoother · 6 Dec 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -18125,14 +18125,14 @@ Object.assign(window.__game || (window.__game = {}), {
 /* v9.1 — crisp graphics + no fog murk (append-only, runs last)          */
 /* ===================================================================== */
 (function v91Clear() {
-  const PR_MAX = 2;                 // max pixel ratio (raise to 2.5/3 for even sharper, costs battery)
+  const PR_MAX = 1.5;               // v9.6: capped at 1.5 for smoothness; max pixel ratio (raise to 2.5/3 for even sharper, costs battery)
   const FAR = 340, FOG_NEAR = 150, FOG_FAR = 330;
   let lastPR = 0, lastW = 0, lastH = 0;
   const _r = renderer.render.bind(renderer);
   renderer.render = function (sc, cam) {
     try {
       if (cam === camera) {
-        const pr = Math.min(window.devicePixelRatio || 1, PR_MAX);
+        const pr = Math.min(window.devicePixelRatio || 1, window.__prMax || PR_MAX);
         if (pr !== lastPR || innerWidth !== lastW || innerHeight !== lastH) {
           lastPR = pr; lastW = innerWidth; lastH = innerHeight;
           renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false);
@@ -18427,13 +18427,13 @@ Object.assign(window.__game || (window.__game = {}), {
   for (let k = 0; k < LABEL_STYLES.length; k++) labTex.push(mkLabel(k));
   const SHAPES = {
     box: { n: 3, sp: 0.3, w: 0.25, parts: () => [{ geo: new THREE.BoxGeometry(0.25, 0.32, 0.12), pos: [0, 0.16, 0] }] },
-    bottle: { n: 4, sp: 0.225, w: 0.17, parts: () => [{ geo: new THREE.CylinderGeometry(0.075, 0.085, 0.24, 8), pos: [0, 0.12, 0] }, { geo: new THREE.CylinderGeometry(0.03, 0.07, 0.07, 8), pos: [0, 0.275, 0], noUv: true, col: 0.95 }, { geo: new THREE.CylinderGeometry(0.035, 0.035, 0.04, 8), pos: [0, 0.33, 0], noUv: true, col: 0.55 }] },
-    tub: { n: 3, sp: 0.3, w: 0.22, parts: () => [{ geo: new THREE.CylinderGeometry(0.11, 0.095, 0.16, 9), pos: [0, 0.08, 0] }, { geo: new THREE.CylinderGeometry(0.115, 0.115, 0.03, 9), pos: [0, 0.175, 0], noUv: true, col: 0.6 }] },
+    bottle: { n: 4, sp: 0.225, w: 0.17, parts: () => [{ geo: new THREE.CylinderGeometry(0.075, 0.085, 0.24, 6), pos: [0, 0.12, 0] }, { geo: new THREE.CylinderGeometry(0.03, 0.07, 0.07, 6), pos: [0, 0.275, 0], noUv: true, col: 0.95 }, { geo: new THREE.CylinderGeometry(0.035, 0.035, 0.04, 6), pos: [0, 0.33, 0], noUv: true, col: 0.55 }] },
+    tub: { n: 3, sp: 0.3, w: 0.22, parts: () => [{ geo: new THREE.CylinderGeometry(0.11, 0.095, 0.16, 6), pos: [0, 0.08, 0] }, { geo: new THREE.CylinderGeometry(0.115, 0.115, 0.03, 6), pos: [0, 0.175, 0], noUv: true, col: 0.6 }] },
     bag: { n: 3, sp: 0.3, w: 0.26, parts: () => [{ geo: new THREE.BoxGeometry(0.26, 0.34, 0.08), pos: [0, 0.17, 0] }, { geo: new THREE.BoxGeometry(0.26, 0.03, 0.04), pos: [0, 0.355, 0], noUv: true, col: 0.7 }] },
     tall: { n: 3, sp: 0.3, w: 0.26, parts: () => [{ geo: new THREE.BoxGeometry(0.26, 0.42, 0.1), pos: [0, 0.21, 0] }] },
-    jar: { n: 4, sp: 0.22, w: 0.15, parts: () => [{ geo: new THREE.CylinderGeometry(0.07, 0.07, 0.17, 8), pos: [0, 0.085, 0] }, { geo: new THREE.CylinderGeometry(0.075, 0.075, 0.035, 8), pos: [0, 0.19, 0], noUv: true, col: 0.55 }] },
+    jar: { n: 4, sp: 0.22, w: 0.15, parts: () => [{ geo: new THREE.CylinderGeometry(0.07, 0.07, 0.17, 6), pos: [0, 0.085, 0] }, { geo: new THREE.CylinderGeometry(0.075, 0.075, 0.035, 6), pos: [0, 0.19, 0], noUv: true, col: 0.55 }] },
     tray: { n: 2, sp: 0.45, w: 0.4, parts: () => [{ geo: new THREE.BoxGeometry(0.4, 0.1, 0.3), pos: [0, 0.05, 0] }] },
-    can: { n: 5, sp: 0.18, w: 0.13, parts: () => [{ geo: new THREE.CylinderGeometry(0.06, 0.06, 0.14, 8), pos: [0, 0.07, 0] }, { geo: new THREE.CylinderGeometry(0.052, 0.052, 0.012, 8), pos: [0, 0.146, 0], noUv: true, col: 0.7 }] },
+    can: { n: 5, sp: 0.18, w: 0.13, parts: () => [{ geo: new THREE.CylinderGeometry(0.06, 0.06, 0.14, 6), pos: [0, 0.07, 0] }, { geo: new THREE.CylinderGeometry(0.052, 0.052, 0.012, 6), pos: [0, 0.146, 0], noUv: true, col: 0.7 }] },
   };
   const packMeshes = [];   // {shape, k, list, mesh}
   const cluster = (shape) => { const S = SHAPES[shape]; const parts = []; for (let i = 0; i < S.n; i++) for (const p of S.parts()) parts.push({ geo: p.geo, pos: [(i - (S.n - 1) / 2) * S.sp + p.pos[0], p.pos[1], p.pos[2]], noUv: p.noUv, col: p.col }); return mergeGeos(parts); };
@@ -18962,7 +18962,7 @@ Object.assign(window.__game || (window.__game = {}), {
   /* ---------------- checkouts (6 staffed lanes) + self-checkout bank ---------------- */
   const LANES = [-33, -27.8, -22.6, -17.4, -12.2, -7, -1.8];     // index 6 = the player's Till 7
   const DESKZ = -9.1, POLEZ = -6.4, SCOZ = -8.6;
-  const SCOX = [14.4, 18.7, 23.0, 27.3, 31.6];
+  const SCOX = [4.0, 7.95, 11.9, 15.85, 19.8, 23.75, 27.7, 31.65];   // v9.6: 8 self-checkouts
   const BELT_Z0 = -14.8, BELT_Z1 = -10.4, SCAN_Z = -10.1, BAG_Z = -7.6;
   const posTex = mkTex(512, 384, (c, w, h) => { c.fillStyle = '#0d1b3a'; c.fillRect(0, 0, w, h); c.fillStyle = '#4aa8e2'; c.fillRect(0, 0, w / 2, 40); c.fillStyle = '#d62b2b'; c.fillRect(w / 2, 0, w / 2, 40); c.fillStyle = '#fff'; c.font = 'bold 26px Arial'; c.textAlign = 'center'; c.fillText('HOME', w / 4, 29); c.fillText('SAVERS', w * 3 / 4, 29); c.fillStyle = '#17306a'; c.fillRect(14, 56, w - 28, 170); c.fillStyle = '#9db6e8'; c.font = '24px Arial'; c.fillText('Scan an item to start', w / 2, 150); c.fillStyle = '#2e9e4f'; c.fillRect(14, 300, w - 28, 66); c.fillStyle = '#fff'; c.font = 'bold 34px Arial'; c.fillText('PAY', w / 2, 345); c.fillStyle = '#243f7d'; for (let i = 0; i < 9; i++) c.fillRect(14 + (i % 3) * 164, 236 + Math.floor(i / 3) * 0, 154, 0); });
   const lanePole = [], laneNum = [], rackBox = [];
@@ -19328,7 +19328,7 @@ Object.assign(window.__game || (window.__game = {}), {
       c.tm -= dt;
       if (c.tm <= 0) {
         const un = u; c.sco = null; freeItems(c); c.stage = 'leave'; if (c.a.userData.bag) c.a.userData.bag.visible = true; if (c.tr) c.tr.visible = false;
-        go(c, withCar(c, [[un.x + 2.25, SCOZ - 1.2], [un.x + 2.25, -3.8], [D2, -3.8], [D2, -1.5], [D2, 3], [D2, 12]]), cc => cc.dead = true, 1.35);
+        go(c, withCar(c, [[un.x + 2.07, SCOZ - 1.2], [un.x + 2.07, -3.8], [D2, -3.8], [D2, -1.5], [D2, 3], [D2, 12]]), cc => cc.dead = true, 1.35);
         setTimeout(() => { if (un.busy === c) { un.busy = null; un.scr.material.map = scoTex[0]; } }, 900);
       }
     }
@@ -19690,7 +19690,7 @@ Object.assign(window.__game || (window.__game = {}), {
     if (HS.gdoor) { const gd = HS.gdoor, near = inLocal(lx, lz, -92, -68, -20, -4) && !HS.shut; gd.k += ((near ? 1 : 0) - gd.k) * Math.min(1, dt * 4); gd.L.position.z = -13.5 - 1.5 * gd.k; gd.R.position.z = -10.5 + 1.5 * gd.k; }
     const wantShut = closed && !inside && customers.every(c => c.dead || c.a.position.z > 2);
     shutDelay = wantShut ? shutDelay + dt : 0;
-    const target = shutDelay > 2.5 ? 1 : 0; HS.shutK += Math.sign(target - HS.shutK) * Math.min(Math.abs(target - HS.shutK), dt * 0.45);
+    const target = HS.manualShut != null ? HS.manualShut : (shutDelay > 2.5 ? 1 : 0); if (!closed && HS.wasClosed96) HS.manualShut = null; HS.wasClosed96 = closed; HS.shutK += Math.sign(target - HS.shutK) * Math.min(Math.abs(target - HS.shutK), dt * 0.45);
     HS.shut = HS.shutK > 0.95; shutter.visible = HS.shutK > 0.005; shutter.scale.y = Math.max(0.001, HS.shutK); shutter.position.y = 5.35 - 2.55 * HS.shutK;
     openSignMat.map = closed || evac ? openTexC : openTexO;
     const dim = closed || evac; lightMats.forEach(m => m.color.setHex(dim ? 0x666666 : 0xffffff));
@@ -19891,4 +19891,1078 @@ Object.assign(window.__game || (window.__game = {}), {
     MAP.z0 = Math.min(MAP.z0, -140); MAP.x1 = Math.max(MAP.x1, FX + SALES + 30);
     if (typeof buildMapCanvas === 'function') buildMapCanvas();
   } catch (e) { console.warn('[v9.5] map', e); }
+})();
+
+/* ===================================================================== */
+/* v9.5 — LIDO (original brand) across the road from the Aldi:   */
+/*   own car park, big detailed store, shutters, warehouse + loading bay, */
+/*   staffed tills + self-checkouts, buttons + fire alarms in BOTH stores */
+/* ===================================================================== */
+(function v95Lido() {
+  const X0 = -100, X1 = 30, FZ = 118, SZ = 188, BZ = 216, CH = 7.2;
+  const D1 = -22, D2 = -12;                      // entrance / exit door centres (x)
+  const BLUE = 0x0a50a1, YEL = 0xffd500, RED = 0xe2001a, STEEL = 0xc9ced3, DARKW = 0x2e3136;
+  const VC = { X0, X1, FZ, SZ, BZ, shutK: 0, shutManual: null, doorK: [0, 0], dockK: 0, dockWant: 0, rdK: 0, rdT: 0, lightsShop: true, lightsWh: true, oven: 0, bales: 0, basket: [], sales: 0, t: 0, vis: false, inside: false };
+  window.__game.VC = VC;
+  const root = new THREE.Group(); root.name = 'vc-root'; scene.add(root);
+  const ext = new THREE.Group(), inn = new THREE.Group(), ppl = new THREE.Group(); ext.name = 'vc-ext'; inn.name = 'vc-inn'; ppl.name = 'vc-ppl'; root.add(ext, inn, ppl);
+  const rnd = (a, b) => a + Math.random() * (b - a), rint = (a, b) => Math.floor(rnd(a, b + 1));
+  const col = (x0, x1, z0, z1, extra) => { const c = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }; if (extra) Object.assign(c, extra); colliders.push(c); return c; };
+  const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+  const fitT = (c, t, maxW, size, wt = 'bold', fam = 'Arial') => { let s = size; do { c.font = `${wt} ${s}px ${fam}`; s--; } while (c.measureText(t).width > maxW && s > 6); };
+
+  /* ---------------- geometry batching (one draw call per material) ---------------- */
+  const UBOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), UCYL = new THREE.CylinderGeometry(0.5, 0.5, 1, LOW ? 6 : 10).toNonIndexed(), UPLN = new THREE.PlaneGeometry(1, 1).toNonIndexed();
+  const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _n3 = new THREE.Matrix3(), _c = new THREE.Color();
+  const mkB = () => ({ p: [], n: [], c: [], uv: [] });
+  const addG = (b, g, x, y, z, sx, sy, sz, ry = 0, rx = 0, color = null, uvr = null, rz = 0) => {
+    _m4.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(sx, sy, sz)); _n3.getNormalMatrix(_m4);
+    const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv; if (color != null) _c.setHex(color);
+    for (let i = 0; i < P.count; i++) {
+      _v.fromBufferAttribute(P, i).applyMatrix4(_m4); b.p.push(_v.x, _v.y, _v.z); _n.fromBufferAttribute(N, i).applyMatrix3(_n3).normalize(); b.n.push(_n.x, _n.y, _n.z);
+      if (color != null) b.c.push(_c.r, _c.g, _c.b);
+      if (uvr) b.uv.push(uvr[0] + U.getX(i) * (uvr[2] - uvr[0]), uvr[1] + U.getY(i) * (uvr[3] - uvr[1]));
+    }
+  };
+  const bx = (b, w, h, d, x, y, z, color, ry = 0) => addG(b, UBOX, x, y, z, w, h, d, ry, 0, color);
+  const cy = (b, r, h, x, y, z, color, rx = 0, rz = 0) => addG(b, UCYL, x, y, z, r * 2, h, r * 2, 0, rx, color, null, rz);
+  const USPH = new THREE.SphereGeometry(0.5, 8, 6).toNonIndexed(); const sph = (b, r, x, y, z, color) => addG(b, USPH, x, y, z, r * 2, r * 2, r * 2, 0, 0, color);
+  const finB = (b, mat, parent) => { if (!b.p.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); if (b.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; parent.add(m); return m; };
+  const matShop = new THREE.MeshLambertMaterial({ vertexColors: true }), matWh = new THREE.MeshLambertMaterial({ vertexColors: true }), matExt = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const cbS = mkB(), cbW = mkB(), cbE = mkB(), glS = mkB(), glE = mkB(), lbS = mkB(), lbW = mkB();
+  const glassM = new THREE.MeshBasicMaterial({ color: 0xbfe3f5, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  const glassP = (b, w, h, x, y, z, ry = 0, rx = 0) => addG(b, UPLN, x, y, z, w, h, 1, ry, rx, null, null);
+
+  /* ---------------- sign atlas (all printed signs in one texture per page) ---------------- */
+  const PAGE = 2048, pages = [];
+  const newPage = () => { const cv = document.createElement('canvas'); cv.width = cv.height = PAGE; const pg = { cv, g: cv.getContext('2d'), x: 0, y: 0, rowH: 0, bIn: mkB(), bEx: mkB() }; pages.push(pg); return pg; };
+  newPage();
+  const sign = (w, h, draw) => {
+    let pg = pages[pages.length - 1]; w = Math.min(w, PAGE); h = Math.min(h, PAGE);
+    if (pg.x + w > PAGE) { pg.x = 0; pg.y += pg.rowH + 2; pg.rowH = 0; }
+    if (pg.y + h > PAGE) { pg = newPage(); }
+    const x = pg.x, y = pg.y; pg.x += w + 2; pg.rowH = Math.max(pg.rowH, h);
+    const c = pg.g; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); draw(c, w, h); c.restore();
+    return { pg, uv: [(x + 0.5) / PAGE, 1 - (y + h - 0.5) / PAGE, (x + w - 0.5) / PAGE, 1 - (y + 0.5) / PAGE] };
+  };
+  const sp = (s, w, h, x, y, z, ry = 0, rx = 0, outside = false) => addG(outside ? s.pg.bEx : s.pg.bIn, UPLN, x, y, z, w, h, 1, ry, rx, null, s.uv);
+  const sp2 = (s, w, h, x, y, z, ry, outside) => { sp(s, w, h, x, y, z, ry, 0, outside); sp(s, w, h, x, y, z, ry + Math.PI, 0, outside); };
+  /* brand mark: blue square, yellow circle, red ring, original wordmark */
+  const logo = (c, x, y, s) => {
+    c.fillStyle = '#0a50a1'; c.fillRect(x, y, s, s); c.strokeStyle = '#fff'; c.lineWidth = s * 0.03; c.strokeRect(x + s * 0.03, y + s * 0.03, s * 0.94, s * 0.94);
+    c.fillStyle = '#ffd500'; c.beginPath(); c.arc(x + s / 2, y + s / 2, s * 0.4, 0, 7); c.fill(); c.strokeStyle = '#e2001a'; c.lineWidth = s * 0.045; c.beginPath(); c.arc(x + s / 2, y + s / 2, s * 0.4, 0, 7); c.stroke();
+    c.save(); c.translate(x + s / 2, y + s * 0.52); c.rotate(-0.12); c.fillStyle = '#0a50a1'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `italic 900 ${Math.round(s * 0.3)}px "Arial Black", Arial`; c.fillText('Lido', 0, 0); c.fillStyle = '#e2001a'; c.fillRect(-s * 0.2, s * 0.13, s * 0.4, s * 0.025); c.restore();
+  };
+  const hdr = (txt, bg, fg, sub) => sign(1024, 160, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; fitT(c, txt, w - 60, sub ? 86 : 100, '900'); c.fillText(txt, w / 2, sub ? 62 : h / 2); if (sub) { c.font = 'bold 34px Arial'; c.fillText(sub, w / 2, 126); } });
+  const stripe3 = sign(512, 32, (c, w, h) => { const cs = ['#0a50a1', '#ffd500', '#e2001a']; for (let i = 0; i < 24; i++) { c.fillStyle = cs[i % 3]; c.beginPath(); c.moveTo(i * 24, 0); c.lineTo(i * 24 + 30, 0); c.lineTo(i * 24 + 14, h); c.lineTo(i * 24 - 16, h); c.fill(); } });
+  const flagStrip = sign(512, 48, (c, w, h) => { for (let i = 0; i < 4; i++) { const x = i * 128; c.fillStyle = '#012169'; c.fillRect(x, 0, 128, h); c.strokeStyle = '#fff'; c.lineWidth = 9; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 128, h); c.moveTo(x + 128, 0); c.lineTo(x, h); c.stroke(); c.strokeStyle = '#c8102e'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#fff'; c.fillRect(x + 54, 0, 20, h); c.fillRect(x, 17, 128, 14); c.fillStyle = '#c8102e'; c.fillRect(x + 58, 0, 12, h); c.fillRect(x, 20, 128, 8); } });
+
+  /* ---------------- product atlas: 4×16 tiles, one draw call via per-instance UV ---------------- */
+  const PA = document.createElement('canvas'); PA.width = 2048; PA.height = 2048; const pa = PA.getContext('2d');
+  const TW = 256, TH = 128; let tileN = 0; const tileOf = {};
+  const BRANDS = ['Crispo', 'Mill Lane', 'Sunny Vale', 'Oak & Ash', 'Golden Fields', 'Brookside', 'Cove Bay', 'Harvest Gold', 'Little Acre', 'Hearty', 'Bramble', 'Kitchen Co.', 'Snowpeak', 'Bright Day', 'Fernhill', 'Glenmoor'];
+  const tile = (key, draw, shelfStrip = true, price) => {
+    const t = tileN++, x = (t % 8) * TW, y = Math.floor(t / 8) * TH; pa.save(); pa.beginPath(); pa.rect(x, y, TW, TH); pa.clip(); pa.translate(x, y);
+    pa.fillStyle = '#34373c'; pa.fillRect(0, 0, TW, TH); draw(pa, TW, shelfStrip ? TH - 20 : TH);
+    if (shelfStrip) { pa.fillStyle = '#eef0f2'; pa.fillRect(0, TH - 20, TW, 20); for (let k = 0; k < 2; k++) { const lx = 18 + k * 128; const offer = Math.random() < 0.25; pa.fillStyle = offer ? '#ffd500' : '#fff'; pa.fillRect(lx, TH - 18, 70, 16); pa.strokeStyle = '#999'; pa.lineWidth = 1; pa.strokeRect(lx, TH - 18, 70, 16); pa.fillStyle = '#111'; pa.font = 'bold 12px Arial'; pa.textAlign = 'right'; pa.textBaseline = 'middle'; pa.fillText(price || ('£' + (Math.random() * 3 + 0.39).toFixed(2)), lx + 67, TH - 10); pa.fillStyle = offer ? '#e2001a' : '#0a50a1'; pa.fillRect(lx + 2, TH - 15, 14, 10); } }
+    pa.restore(); tileOf[key] = t; return t;
+  };
+  const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); };
+  const packRow = (kind, cols, name, n = 4) => (c, w, h) => {
+    const pw = w / n;
+    for (let i = 0; i < n; i++) {
+      const x = i * pw + 3, bw = pw - 6, top = kind === 'bottle' ? 8 : kind === 'tin' ? h * 0.32 : kind === 'jar' ? h * 0.38 : kind === 'pack' ? h * 0.45 : kind === 'roll' ? h * 0.12 : 8;
+      const bg = cols[i % cols.length]; c.fillStyle = bg;
+      if (kind === 'bottle') { const cx = x + bw / 2; c.fillRect(cx - bw * 0.32, h * 0.32, bw * 0.64, h * 0.68 - 2); c.fillRect(cx - bw * 0.12, h * 0.1, bw * 0.24, h * 0.24); c.fillStyle = '#ddd'; c.fillRect(cx - bw * 0.14, 4, bw * 0.28, h * 0.08); c.fillStyle = '#fff'; c.fillRect(cx - bw * 0.3, h * 0.55, bw * 0.6, h * 0.22); c.fillStyle = shade(bg, 0.6); c.font = 'bold 10px Arial'; c.textAlign = 'center'; c.fillText(name.split(' ')[0], cx, h * 0.68); continue; }
+      if (kind === 'jar') { rr(c, x + 4, top, bw - 8, h - top - 2, 6); c.fill(); c.fillStyle = '#c9a227'; c.fillRect(x + 6, top - 8, bw - 12, 10); c.fillStyle = '#fff'; c.fillRect(x + 6, top + 14, bw - 12, 22); c.fillStyle = '#222'; c.font = 'bold 10px Arial'; c.textAlign = 'center'; c.fillText(name.split(' ')[0], x + bw / 2, top + 29); continue; }
+      if (kind === 'roll') { for (let r = 0; r < 2; r++) for (let q = 0; q < 2; q++) { c.fillStyle = '#f4f4f4'; c.beginPath(); c.arc(x + bw * (0.27 + q * 0.46), top + 18 + r * 36, bw * 0.22, 0, 7); c.fill(); } c.fillStyle = bg; c.fillRect(x, h - 30, bw, 26); c.fillStyle = '#fff'; c.font = 'bold 11px Arial'; c.textAlign = 'center'; c.fillText(name, x + bw / 2, h - 13); continue; }
+      if (kind === 'tray') { c.fillStyle = '#f2f2f2'; rr(c, x, top + 30, bw, h - top - 34, 5); c.fill(); c.fillStyle = bg; c.beginPath(); c.ellipse(x + bw / 2, top + 30 + (h - top - 34) / 2, bw * 0.38, (h - top - 34) * 0.32, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(x + 4, top + 34, bw * 0.5, 14); c.fillStyle = '#012169'; c.fillRect(x + 4, top + 34, 10, 14); continue; }
+      rr(c, x, top, bw, h - top - 2, kind === 'bag' ? 10 : 3); c.fill();
+      c.fillStyle = shade(bg, 0.7); c.fillRect(x, top, bw, 6);
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(x + bw / 2, top + (h - top) * 0.33, Math.min(bw, h - top) * 0.2, 0, 7); c.fill();
+      c.fillStyle = cols[(i + 1) % cols.length]; c.beginPath(); c.arc(x + bw / 2, top + (h - top) * 0.33, Math.min(bw, h - top) * 0.12, 0, 7); c.fill();
+      c.fillStyle = '#fff'; c.textAlign = 'center'; fitT(c, name, bw - 4, 13); c.fillText(name, x + bw / 2, top + (h - top) * 0.68);
+      if (kind === 'tin') { c.fillStyle = '#b8bec4'; c.fillRect(x, top, bw, 4); c.fillRect(x, h - 6, bw, 4); }
+    }
+  };
+  const PROD = [
+    ['cereal1', 'box', ['#e2a400', '#c0392b'], 'Corn Flakes'], ['cereal2', 'box', ['#7b3f9e', '#2e86c1'], 'Choco Hoops'], ['biscuit', 'pack', ['#8e5b2a', '#d35400'], 'Digestives'], ['crisps', 'bag', ['#e74c3c', '#27ae60', '#2980b9'], 'Crunchies'],
+    ['beans', 'tin', ['#1f6fb5'], 'Baked Beans'], ['toms', 'tin', ['#c0392b'], 'Chopped Toms'], ['soup', 'tin', ['#d35400', '#16a085'], 'Soup'], ['pasta', 'bag', ['#1f4e9e'], 'Fusilli'],
+    ['rice', 'bag', ['#f1c40f', '#e67e22'], 'Basmati'], ['sauce', 'jar', ['#b03a2e', '#e67e22'], 'Pasta Sauce'], ['jam', 'jar', ['#8e1b3a', '#c0392b'], 'Strawberry Jam'], ['coffee', 'jar', ['#3e2723'], 'Gold Roast'],
+    ['tea', 'box', ['#c62828', '#2e7d32'], 'Tea Bags'], ['water', 'bottle', ['#5dade2'], 'Spring Water'], ['cola', 'bottle', ['#922b21', '#1a1a1a'], 'Fizz Cola'], ['juice', 'box', ['#f39c12', '#27ae60'], 'Orange Juice'],
+    ['milk', 'bottle', ['#e8f4fb'], 'Milk'], ['deterg', 'bottle', ['#1abc9c', '#8e44ad'], 'Washing Gel'], ['loo', 'roll', ['#2e86c1'], 'Soft Rolls'], ['kroll', 'roll', ['#27ae60'], 'Kitchen Towel'],
+    ['shampoo', 'bottle', ['#e91e63', '#9c27b0'], 'Shampoo'], ['paste', 'pack', ['#2471a3', '#e74c3c'], 'Toothpaste'], ['pet', 'tin', ['#6c3483', '#e67e22'], 'Cat Food'], ['choc', 'pack', ['#5d2e0f', '#7b1fa2'], 'Milk Choc'],
+    ['sweets', 'bag', ['#e91e63', '#f1c40f', '#00bcd4'], 'Jelly Bears'], ['flour', 'bag', ['#f5f5f5', '#c0392b'], 'Plain Flour'], ['oil', 'bottle', ['#d4ac0d'], 'Sunflower Oil'], ['wipes', 'pack', ['#76d7c4', '#f8c471'], 'Baby Wipes'],
+    ['pizza', 'pack', ['#c0392b', '#f39c12'], 'Stonebake Pizza'], ['peas', 'bag', ['#1e8449', '#2ecc71'], 'Garden Peas'], ['icecream', 'tin', ['#f5cba7', '#85c1e9'], 'Vanilla Tub'], ['chips', 'bag', ['#f4d03f', '#e74c3c'], 'Oven Chips'],
+    ['beef', 'tray', ['#a93226'], 'Beef Mince'], ['chicken', 'tray', ['#f0b27a'], 'Chicken'], ['sausage', 'tray', ['#cd6155'], 'Sausages'], ['bacon', 'tray', ['#e6b0aa'], 'Bacon'],
+    ['cheese', 'pack', ['#f4d03f', '#e67e22'], 'Mature Cheddar'], ['yog', 'tin', ['#fdfefe', '#f1948a'], 'Yogurt'], ['nappy', 'pack', ['#5dade2', '#f5b7b1'], 'Nappies'], ['beer0', 'bottle', ['#7d6608', '#1e8449'], 'Ginger Beer']
+  ];
+  for (const [k, kind, cols, name] of PROD) tile(k, packRow(kind, cols, name));
+  // v9.6: extra brand/colour variants so the shelves don't repeat
+  const KIND = {}, PCOL = {}; for (const [k, kind, cols] of PROD) { KIND[k] = kind; PCOL[k] = cols; }
+  const hueSh = (hex, d) => { const c = new THREE.Color(hex); const hsl = {}; c.getHSL(hsl); c.setHSL((hsl.h + d + 1) % 1, Math.min(1, hsl.s * 1.05 + 0.05), Math.min(0.62, Math.max(0.22, hsl.l))); return '#' + c.getHexString(); };
+  PROD.forEach(([k, kind, cols, name], i) => { if (tileN >= 104) return; const nc = cols.map(h => hueSh(h, 0.18 + (i % 5) * 0.13)); PCOL[k + '_b'] = nc; tile(k + '_b', packRow(kind, nc, BRANDS[i % BRANDS.length] + ' ' + name.split(' ').pop(), kind === 'can' || kind === 'tin' ? 5 : kind === 'box' || kind === 'bag' ? 3 : 4)); });
+  PROD.forEach(([k, kind, cols, name], i) => { if (tileN >= 104 || i > 27) return; const nc = cols.map(h => hueSh(h, 0.5 + (i % 3) * 0.1)); PCOL[k + '_c'] = nc; tile(k + '_c', packRow(kind, nc, BRANDS[(i + 7) % BRANDS.length], kind === 'tin' ? 3 : 5)); });
+  // bakery tiles (no shelf strip: shown inside the glass cabinets)
+  const bakeT = (k, base, top, round) => tile(k, (c, w, h) => { c.fillStyle = '#8a5a2b'; c.fillRect(0, 0, w, h); for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) { const x = 8 + i * 41 + (r % 2) * 10, y = 18 + r * 52; c.fillStyle = base; if (round) { c.beginPath(); c.arc(x + 16, y + 18, 17, 0, 7); c.fill(); c.fillStyle = top; c.beginPath(); c.arc(x + 16, y + 14, 12, 0, 7); c.fill(); if (round === 2) { c.fillStyle = base; c.beginPath(); c.arc(x + 16, y + 16, 5, 0, 7); c.fill(); } } else { rr(c, x, y, 36, 34, 12); c.fill(); c.fillStyle = top; c.fillRect(x + 6, y + 6, 24, 4); c.fillRect(x + 6, y + 16, 24, 4); } } }, false);
+  bakeT('loaf', '#c68642', '#e0a96d', 0); bakeT('crois', '#d4a056', '#f0c27b', 1); bakeT('donut', '#e8b06a', '#f48fb1', 2); bakeT('donut2', '#e8b06a', '#6d4c41', 2); bakeT('cookie', '#c79a5b', '#5d3a1a', 1); bakeT('roll', '#d9a05b', '#f3d39b', 1);
+  // produce (top view)
+  const prodT = (k, cols, r = 13, lng) => tile(k, (c, w, h) => { c.fillStyle = '#245c2a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 110; i++) { const x = Math.random() * w, y = Math.random() * h; c.fillStyle = cols[i % cols.length]; c.beginPath(); if (lng) c.ellipse(x, y, r * 1.8, r * 0.6, Math.random() * 3, 0, 7); else c.arc(x, y, r * rnd(0.85, 1.1), 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(x - r * 0.3, y - r * 0.3, r * 0.25, 0, 7); c.fill(); } }, false);
+  prodT('apple', ['#c0392b', '#a93226', '#e74c3c']); prodT('gapple', ['#7dcea0', '#58d68d']); prodT('orange', ['#f39c12', '#e67e22']); prodT('lemon', ['#f7dc6f', '#f4d03f'], 11); prodT('banana', ['#f4d03f', '#f1c40f'], 10, true); prodT('tomato', ['#e74c3c', '#cb4335'], 11); prodT('broc', ['#1e8449', '#239b56', '#196f3d'], 12); prodT('potato', ['#c9a66b', '#b7950b'], 14); prodT('carrot', ['#e67e22', '#d35400'], 9, true); prodT('pepper', ['#e74c3c', '#f1c40f', '#27ae60'], 14); prodT('lime', ['#58d68d', '#28b463'], 10); prodT('grape', ['#6c3483', '#884ea0'], 7);
+  // middle-aisle goods
+  tile('toys', (c, w, h) => { c.fillStyle = '#222'; c.fillRect(0, 0, w, h); const cs = ['#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#e91e63', '#9b59b6']; for (let i = 0; i < 10; i++) { const x = 6 + (i % 5) * 50, y = 6 + Math.floor(i / 5) * 60; c.fillStyle = cs[i % 6]; rr(c, x, y, 44, 54, 6); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x + 22, y + 22, 12, 0, 7); c.fill(); c.fillStyle = '#222'; c.beginPath(); c.arc(x + 18, y + 20, 2, 0, 7); c.arc(x + 26, y + 20, 2, 0, 7); c.fill(); } }, false);
+  tile('pools', (c, w, h) => { c.fillStyle = '#1b1b1b'; c.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) { const x = 4 + i * 63; c.fillStyle = i % 2 ? '#29b6f6' : '#ffca28'; c.fillRect(x, 6, 58, h - 12); c.fillStyle = '#fff'; c.font = 'bold 12px Arial'; c.textAlign = 'center'; c.fillText(i % 2 ? 'PADDLING' : 'SNORKEL', x + 29, 30); c.fillText(i % 2 ? 'POOL' : 'SET', x + 29, 46); c.fillStyle = '#0277bd'; c.beginPath(); c.ellipse(x + 29, 84, 22, 12, 0, 0, 7); c.fill(); } }, false);
+  tile('carton', (c, w, h) => { c.fillStyle = '#b8864b'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8d6436'; c.lineWidth = 3; c.strokeRect(2, 2, w - 4, h - 4); c.fillStyle = '#0a50a1'; c.fillRect(20, 30, 90, 60); c.fillStyle = '#ffd500'; c.beginPath(); c.arc(65, 60, 22, 0, 7); c.fill(); c.fillStyle = '#222'; c.font = 'bold 20px Arial'; c.textAlign = 'left'; c.fillText('THIS WAY UP ↑', 122, 52); c.font = 'bold 15px Arial'; c.fillText('HANDLE WITH CARE', 122, 80); }, false);
+  tile('plush', (c, w, h) => { c.fillStyle = '#2b2b2b'; c.fillRect(0, 0, w, h); const cs = ['#d7a86e', '#f5f5f5', '#f8bbd0', '#90caf9', '#a1887f']; for (let i = 0; i < 12; i++) { const x = 20 + (i % 6) * 40, y = 30 + Math.floor(i / 6) * 55; c.fillStyle = cs[i % 5]; c.beginPath(); c.arc(x, y + 10, 18, 0, 7); c.fill(); c.beginPath(); c.arc(x, y - 12, 13, 0, 7); c.fill(); c.beginPath(); c.arc(x - 10, y - 22, 5, 0, 7); c.arc(x + 10, y - 22, 5, 0, 7); c.fill(); c.fillStyle = '#222'; c.fillRect(x - 5, y - 14, 2, 2); c.fillRect(x + 3, y - 14, 2, 2); } }, false);
+  tile('wrap', (c, w, h) => { c.fillStyle = '#cfd8dc'; c.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) { c.fillStyle = ['#e74c3c', '#2980b9', '#f1c40f', '#27ae60', '#8e44ad', '#e67e22'][i]; c.fillRect(4 + i * 42, 10, 38, h - 20); } c.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 10; i++) c.fillRect(0, i * 13, w, 4); }, false);
+  const atlasTex = new THREE.CanvasTexture(PA); atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.anisotropy = LOW ? 1 : 4;
+  const tileUV = t => [(t % 8) / 8, 1 - (Math.floor(t / 8) + 1) / 16, 0.125, 1 / 16];
+  const mkProdGeo = face => { const g = new THREE.BoxGeometry(1, 1, 1), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) { const f = Math.floor(i / 4); if (f !== face) uv.setXY(i, 0.02 + uv.getX(i) * 0.04, 0.3 + uv.getY(i) * 0.3); } const idx = g.index.array, keep = []; const drop = face === 4 ? [3, 5] : [3]; for (let f = 0; f < 6; f++) if (!drop.includes(f)) for (let k = 0; k < 6; k++) keep.push(idx[f * 6 + k]); g.setIndex(keep); g.clearGroups(); return g; };   // hidden back/bottom faces dropped
+  const prodMat = new THREE.MeshLambertMaterial({ map: atlasTex });
+  prodMat.onBeforeCompile = sh => { sh.vertexShader = 'attribute vec4 instUv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv = instUv.xy + vMapUv * instUv.zw;\n#endif'); };
+  const prodLists = { front: [], top: [] };
+  const P = (x, y, z, sx, sy, sz, ry, key, face = 'front', tint = 0xffffff) => prodLists[face].push([x, y, z, sx, sy, sz, ry, tileOf[key], tint]);
+  // v9.6: real 3D bottles + tins on the shelves (one instanced draw each, tinted per slot)
+  const vK = k => { const o = [k]; if (tileOf[k + '_b'] != null) o.push(k + '_b'); if (tileOf[k + '_c'] != null) o.push(k + '_c'); return pick(o); };
+  const shapeL = { bottle: [], tin: [] };
+  const GP = (x, y, z, sx, sy, sz, ry, key) => { const base = key.replace(/_[bc]$/, ''), kind = KIND[base]; if (!LOW && (kind === 'bottle' || kind === 'tin') && Math.random() < 0.42) { shapeL[kind].push([x, y, z, sx, sy, sz, ry, new THREE.Color(pick(PCOL[key] || PCOL[base]))]); return; } P(x, y, z, sx, sy, sz, ry, key, 'front'); };
+  const mkCluster = kind => {
+    const parts = [], n = kind === 'bottle' ? 4 : 5, w = 1 / n;
+    const put = (g, x, y, z, col) => { g = g.toNonIndexed(); g.translate(x, y, z); const c = new Float32Array(g.attributes.position.count * 3).fill(col); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); parts.push(g); };
+    for (let i = 0; i < n; i++) { const x = -0.5 + w * (i + 0.5), z = 0.18;
+      if (kind === 'bottle') { put(new THREE.CylinderGeometry(w * 0.4, w * 0.42, 0.62, 6, 1, true), x, -0.19, z, 0.8); put(new THREE.CylinderGeometry(w * 0.43, w * 0.43, 0.26, 6, 1, true), x, -0.2, z, 1.25); put(new THREE.CylinderGeometry(w * 0.14, w * 0.4, 0.22, 6, 1, true), x, 0.23, z, 0.9); put(new THREE.CylinderGeometry(w * 0.15, w * 0.15, 0.1, 5, 1, true), x, 0.39, z, 0.3); }
+      else { put(new THREE.CylinderGeometry(w * 0.42, w * 0.42, 0.62, 6, 1, true), x, -0.19, z, 1.0); const cap = new THREE.CircleGeometry(w * 0.42, 6); cap.rotateX(-Math.PI / 2); put(cap, x, 0.12, z, 1.6); }
+    }
+    let pc = 0; for (const g of parts) pc += g.attributes.position.count; const pos = new Float32Array(pc * 3), nor = new Float32Array(pc * 3), col = new Float32Array(pc * 3); let o = 0;
+    for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+  };
+  const shapeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const finShapes = parent => { for (const kind of ['bottle', 'tin']) { const geo = mkCluster(kind), ch = {}; for (const a of shapeL[kind]) (ch[Math.floor((a[0] + 40) / 16) + ':' + (a[2] > 158 ? 1 : 0)] ||= []).push(a); for (const L of Object.values(ch)) { const m = new THREE.InstancedMesh(geo, shapeMat, L.length), o = new THREE.Object3D(); L.forEach((a, i) => { o.position.set(a[0], a[1], a[2]); o.scale.set(a[3], a[4], a[5]); o.rotation.set(0, a[6], 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, a[7]); }); m.computeBoundingSphere(); m.frustumCulled = true; parent.add(m); } } };
+  const finProd = (face, parent) => {
+    const L = prodLists[face]; if (!L.length) return null;
+    const m = new THREE.InstancedMesh(mkProdGeo(face === 'front' ? 4 : 2), prodMat, L.length), o = new THREE.Object3D(), uvA = new Float32Array(L.length * 4), c = new THREE.Color();
+    L.forEach((a, i) => { o.position.set(a[0], a[1], a[2]); o.scale.set(a[3], a[4], a[5]); o.rotation.set(0, a[6], 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setHex(a[8])); uvA.set(tileUV(a[7]), i * 4); });
+    m.geometry.setAttribute('instUv', new THREE.InstancedBufferAttribute(uvA, 4)); m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; parent.add(m); return m;
+  };
+  const GROC = [['cereal1', 'cereal2', 'biscuit', 'crisps', 'choc', 'sweets'], ['beans', 'toms', 'soup', 'pasta', 'rice', 'sauce'], ['jam', 'coffee', 'tea', 'flour', 'oil'], ['water', 'cola', 'juice', 'beer0'], ['deterg', 'loo', 'kroll', 'wipes', 'nappy'], ['shampoo', 'paste', 'pet']];
+
+  /* ================= EXTERIOR: ground, car park, crossing, signs, trolley shelter ================= */
+  bx(cbE, 420, 0.1, 160, 0, -0.08, 162, 0x5e8a46);                       // grass south of the road
+  bx(cbE, 136, 0.06, 32, -35, 0.0, 97, 0x4b4f55);                        // car park tarmac z 81..113
+  bx(cbE, 26, 0.06, 142, 43, 0.0, 152, 0x4b4f55);                        // service road + lorry yard (east)
+  bx(cbE, 130, 0.1, 5.2, -35, 0.02, 115.6, 0xbdb6aa);                    // paved forecourt in front of the store
+  bx(cbE, 136, 0.12, 1.6, -35, 0.03, 80.6, 0xa9a39a);                    // pavement along the road
+  { // bay lines, aisle arrows, walkway
+    const W = 0xf2f2f2;
+    for (const [z0, z1] of [[82.5, 87.8], [87.8, 93.1], [99.4, 104.7], [104.7, 110]]) for (let x = -98; x <= 26.01; x += 2.6) { if (x > -28 && x < -6) continue; bx(cbE, 0.1, 0.02, z1 - z0, x, 0.04, (z0 + z1) / 2, W); }
+    for (const z of [87.8, 104.7]) { bx(cbE, 70, 0.02, 0.1, -63, 0.04, z, W); bx(cbE, 33.8, 0.02, 0.1, 9.9, 0.04, z, W); }
+    for (let z = 82; z < 112.5; z += 1.0) bx(cbE, 0.5, 0.02, 0.5, -26.5, 0.04, z, 0xe7e7e7), bx(cbE, 0.5, 0.02, 0.5, -7.5, 0.04, z, 0xe7e7e7);   // walkway kerb studs
+    for (let x = -24.6; x <= -9.4; x += 1.1) for (const zc of [96.2, 111.7]) bx(cbE, 0.55, 0.02, 3.0, x, 0.045, zc, W);    // zebra across the aisles
+    for (let z = 74.4; z < 80.5; z += 0.9) bx(cbE, 4.2, 0.03, 0.45, -18, 0.05, z, W);                                        // zebra crossing over the road
+    for (const x of [-20.6, -15.4]) { cy(cbE, 0.06, 2.6, x, 1.3, 73.6, 0x222222); cy(cbE, 0.06, 2.6, x, 1.3, 81.0, 0x222222); sph(lbS, 0.3, x, 2.75, 73.6, 0xffb300); sph(cbE, 0.3, x, 2.75, 81.0, 0xffb300); }
+    for (const [x, z] of [[-60, 96.2], [-30, 96.2], [5, 96.2]]) { bx(cbE, 0.4, 0.02, 2.4, x, 0.045, z - 1, W); bx(cbE, 1.2, 0.02, 0.4, x, 0.045, z + 0.4, W); }
+    // parent & child + disabled bays tint
+    for (let i = 0; i < 4; i++) { bx(cbE, 2.4, 0.015, 5.1, -30.7 - i * 2.6 + 1.3 - 2.6, 0.035, 107.4, 0x2b5ea8); bx(cbE, 2.4, 0.015, 5.1, -4.6 + i * 2.6 + 1.3 - 1.3, 0.035, 107.4, 0xd99a1e); }
+  }
+  // signs at the road: welcome fingerpost on the Aldi side + entrance sign
+  const sFinger = sign(512, 128, (c, w, h) => { c.fillStyle = '#0a50a1'; c.beginPath(); c.moveTo(0, 0); c.lineTo(w - 50, 0); c.lineTo(w, h / 2); c.lineTo(w - 50, h); c.lineTo(0, h); c.fill(); logo(c, 8, 8, 112); c.fillStyle = '#fff'; c.font = 'bold 46px Arial'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText('Lido', 132, 48); c.font = 'bold 26px Arial'; c.fillText('cross here ↓  car park & store', 132, 96); });
+  cy(cbE, 0.07, 3.2, -24, 1.6, 71.6, 0x6b7177); sp2(sFinger, 2.4, 0.6, -22.8, 2.8, 71.6, 0, true);
+  // pylon signs (tall square brand signs)
+  const sLogo = sign(512, 512, (c, w) => logo(c, 0, 0, w));
+  const sHours = sign(512, 256, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 52px Arial'; c.fillText('OPEN 8am – 10pm', w / 2, 80); c.font = 'bold 36px Arial'; c.fillText('Mon – Sat · Sun 10am – 4pm', w / 2, 140); c.fillStyle = '#ffd500'; c.fillText('Free parking 90 mins', w / 2, 205); });
+  for (const [px, pz] of [[26, 84.5], [-96, 84.5]]) {
+    for (const dx of [-1.2, 1.2]) bx(cbE, 0.35, 8.6, 0.35, px + dx, 4.3, pz, 0x4a5058);
+    bx(cbE, 3.4, 3.4, 0.5, px, 9.6, pz, BLUE); sp(sLogo, 3.2, 3.2, px, 9.6, pz - 0.26, Math.PI, 0, true); sp(sLogo, 3.2, 3.2, px, 9.6, pz + 0.26, 0, 0, true);
+    bx(cbE, 2.8, 1.4, 0.3, px, 6.6, pz, BLUE); sp(sHours, 2.6, 1.3, px, 6.6, pz - 0.16, Math.PI, 0, true); sp(sHours, 2.6, 1.3, px, 6.6, pz + 0.16, 0, 0, true);
+    bx(cbE, 3.2, 0.5, 1.2, px, 0.25, pz, 0x8d939a); col(px - 1.6, px + 1.6, pz - 0.6, pz + 0.6);
+  }
+  // lamp posts in the car park
+  for (let x = -92; x <= 24; x += 19.3) for (const z of [87.8, 104.7]) { if (x > -48 && x < 12) continue; cy(cbE, 0.1, 8, x, 4, z, 0x4a4f55); bx(cbE, 1.1, 0.14, 0.4, x + 0.45, 8.0, z, 0x4a4f55); bx(lbS, 0.9, 0.04, 0.3, x + 0.5, 7.92, z, 0xfafafa); col(x - 0.2, x + 0.2, z - 0.2, z + 0.2); }
+  // colourful painted bollards along the shopfront + kerb
+  { const cs = [YEL, BLUE, RED]; let k = 0; for (let x = -59; x <= 29; x += 1.7) { if (Math.abs(x - D1) < 2.4 || Math.abs(x - D2) < 2.4) continue; const c0 = cs[k++ % 3]; cy(cbE, 0.11, 0.95, x, 0.48, 116.6, c0); cy(cbE, 0.115, 0.12, x, 0.8, 116.6, 0xffffff); sph(cbE, 0.11, x, 0.96, 116.6, c0); col(x - 0.14, x + 0.14, 116.46, 116.74); } }
+  // trolley shelter (glass roof) with rows of trolleys
+  { const sx0 = -4, sx1 = 6, sz0 = 109.6, sz1 = 113.4;
+    for (const x of [sx0, (sx0 + sx1) / 2, sx1]) for (const z of [sz0, sz1]) { bx(cbE, 0.12, 2.6, 0.12, x, 1.3, z, 0x3d434a); col(x - 0.1, x + 0.1, z - 0.1, z + 0.1); }
+    bx(cbE, sx1 - sx0 + 0.3, 0.12, 0.14, (sx0 + sx1) / 2, 2.62, sz0, 0x3d434a); bx(cbE, sx1 - sx0 + 0.3, 0.12, 0.14, (sx0 + sx1) / 2, 2.72, sz1, 0x3d434a);
+    glassP(glE, sx1 - sx0 + 0.3, sz1 - sz0 + 0.3, (sx0 + sx1) / 2, 2.72, (sz0 + sz1) / 2, 0, -Math.PI / 2 + 0.03); glassP(glE, sx1 - sx0, 1.4, (sx0 + sx1) / 2, 1.6, sz1, 0);
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) { const x = sx0 + 0.7 + i * 0.98, z = sz0 + 1.0 + r * 1.8; bx(cbE, 0.55, 0.42, 0.9, x, 0.78, z, 0xa9b0b7); bx(cbE, 0.5, 0.05, 0.8, x, 0.32, z, 0x8e959c); bx(cbE, 0.55, 0.05, 0.05, x, 1.02, z - 0.47, i % 3 === 0 ? YEL : BLUE); }
+    const sTrol = sign(256, 128, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd500'; c.beginPath(); c.arc(50, 64, 34, 0, 7); c.fill(); c.fillStyle = '#0a50a1'; c.font = 'bold 30px Arial'; c.textAlign = 'center'; c.fillText('£1', 50, 75); c.fillStyle = '#fff'; c.font = 'bold 34px Arial'; c.fillText('Trolleys', 168, 75); });
+    sp2(sTrol, 1.6, 0.8, 1, 2.2, sz0 - 0.08, 0, true); }
+  // promo screen kiosk by the entrance (live screen) + plant trolleys + middle-aisle pallet displays
+  const promoC = document.createElement('canvas'); promoC.width = 256; promoC.height = 448; const promoT = new THREE.CanvasTexture(promoC); promoT.colorSpace = THREE.SRGBColorSpace;
+  const PROMOS = [['WEEKLY', 'OFFERS', '#e2001a', 'Strawberries 400g', '£1.29'], ['FRESH', 'BAKERY', '#c67b2f', 'Croissant', '35p'], ['MIDDLE', 'AISLE', '#0a50a1', 'Paddling pool', '£14.99'], ['XMAS', 'TREATS', '#1e7d43', 'Mince pies 6pk', '£1.09'], ['SCAN', '& SAVE', '#7b1fa2', 'App coupons', '-20%']];
+  let promoI = 0; const drawPromo = () => { const c = promoC.getContext('2d'), [a, b2, bg, item, pr] = PROMOS[promoI % PROMOS.length]; c.fillStyle = bg; c.fillRect(0, 0, 256, 448); logo(c, 78, 16, 100); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 44px Arial'; c.fillText(a, 128, 180); c.fillText(b2, 128, 228); c.fillStyle = '#ffd500'; c.fillRect(20, 260, 216, 120); c.fillStyle = '#111'; c.font = 'bold 22px Arial'; c.fillText(item, 128, 300); c.font = '900 56px Arial'; c.fillStyle = '#e2001a'; c.fillText(pr, 128, 360); c.fillStyle = '#fff'; c.font = 'bold 16px Arial'; c.fillText('lido.example', 128, 420); promoT.needsUpdate = true; };
+  drawPromo(); const promoM = new THREE.MeshBasicMaterial({ map: promoT });
+  const promoScreen = (parent, x, z, ry) => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, 0.28), M(0x1f2328)); b.position.y = 1.05; g.add(b); for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 1.44), promoM); m.position.set(0, 1.25, s * 0.145); m.rotation.y = s > 0 ? 0 : Math.PI; g.add(m); } g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g); col(x - 0.5, x + 0.5, z - 0.3, z + 0.3); };
+  promoScreen(ext, -29.5, 115.2, 0);
+  for (let k = 0; k < 3; k++) { const x = -44 + k * 2.2, z = 114.8; bx(cbE, 1.3, 0.08, 0.6, x, 0.18, z, 0x9aa1a8); for (const y of [0.6, 1.1, 1.6]) bx(cbE, 1.3, 0.04, 0.6, x, y, z, 0x9aa1a8); for (const dx of [-0.63, 0.63]) bx(cbE, 0.04, 1.8, 0.6, x + dx, 0.9, z, 0x7d858d); for (const y of [0.6, 1.1, 1.6]) for (let i = 0; i < 4; i++) { cy(cbE, 0.11, 0.18, x - 0.45 + i * 0.3, y + 0.11, z, 0x1b1b1b); sph(cbE, 0.15, x - 0.45 + i * 0.3, y + 0.3, z, [0xe91e63, 0xffeb3b, 0xff5722, 0xffffff, 0x9c27b0][(i + k + Math.round(y * 3)) % 5]); } col(x - 0.7, x + 0.7, z - 0.35, z + 0.35); }
+  { const sPal = sign(256, 192, (c, w, h) => { c.fillStyle = '#ffd500'; c.fillRect(0, 0, w, h); c.fillStyle = '#0a50a1'; c.font = 'bold 26px Arial'; c.textAlign = 'center'; c.fillText('MIDDLE AISLE MAGIC', w / 2, 40); c.fillStyle = '#e2001a'; c.font = '900 70px Arial'; c.fillText('£4.99', w / 2, 120); c.fillStyle = '#222'; c.font = 'bold 22px Arial'; c.fillText('Garden storage box', w / 2, 168); });
+    for (const x of [-4, 0.5]) { bx(cbE, 1.2, 0.14, 1.0, x, 0.07, 114.8, 0xb08850); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) P(x - 0.3 + i * 0.6, 0.45 + j * 0.62, 114.8, 0.58, 0.6, 0.9, 0, 'carton', 'front'); sp(sPal, 0.8, 0.6, x, 1.75, 114.28, Math.PI, 0, true); bx(cbE, 0.04, 0.5, 0.04, x, 1.4, 114.3, 0x555555); col(x - 0.62, x + 0.62, 114.3, 115.3); }
+  }
+  // parked cars (merged per car)
+  { const cols = [0xc0392b, 0x2c3e50, 0xecf0f1, 0x7f8c8d, 0x1f618d, 0x111111, 0xd4ac0d, 0x6e2c00, 0x5d6d7e, 0xa93226, 0x117864, 0xbdc3c7];
+    const bays = []; for (const [zc, face] of [[85.15, 0], [90.45, Math.PI], [102.05, 0], [107.35, Math.PI]]) for (let x = -96.7; x < 26; x += 2.6) { if (x > -28 && x < -6) continue; bays.push([x, zc, face]); }
+    const n = LOW ? 7 : 16; for (let i = 0; i < n; i++) { const k = rint(0, bays.length - 1); const [x, z, f] = bays.splice(k, 1)[0]; const car = buildCar(cols[i % cols.length]); car.position.set(x, 0, z); car.rotation.y = f; const m = mergeGroup(car); m.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); ext.add(m); col(x - 1.0, x + 1.0, z - 2.25, z + 2.25); }
+  }
+
+  /* ================= BUILDING SHELL ================= */
+  const cladT = canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#9ea4ab'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) { const s = 150 + Math.random() * 18; c.fillStyle = `rgb(${s},${s + 4},${s + 9})`; c.fillRect(i * 256 + 3, j * 128 + 3, 250, 122); } c.strokeStyle = '#6c7278'; c.lineWidth = 4; for (let i = 0; i <= 2; i++) { c.beginPath(); c.moveTo(i * 256, 0); c.lineTo(i * 256, h); c.stroke(); } for (let j = 0; j <= 4; j++) { c.beginPath(); c.moveTo(0, j * 128); c.lineTo(w, j * 128); c.stroke(); } });
+  cladT.wrapS = cladT.wrapT = THREE.RepeatWrapping;
+  const cladM = (w, h) => { const t = cladT.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 5, h / 2.6); return new THREE.MeshLambertMaterial({ map: t }); };
+  const wallP = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cladM(w, h)); m.position.set(x, y, z); m.rotation.y = ry; ext.add(m); return m; };
+  const WH = 7.8;
+  wallP(40, WH, -80, WH / 2, FZ - 0.21, Math.PI);                 // solid front (west part)
+  wallP(90, WH - 4.9, -15, 4.9 + (WH - 4.9) / 2, FZ - 0.21, Math.PI); // band above the glazing
+  wallP(BZ - FZ, WH, X0 - 0.21, WH / 2, (FZ + BZ) / 2, -Math.PI / 2);
+  wallP(BZ - FZ, WH, X1 + 0.21, WH / 2, (FZ + BZ) / 2, Math.PI / 2);
+  wallP(X1 - X0, WH, (X0 + X1) / 2, WH / 2, BZ + 0.21, 0);
+  bx(cbE, X1 - X0 + 0.8, 0.4, BZ - FZ + 0.8, (X0 + X1) / 2, WH + 0.05, (FZ + BZ) / 2, 0x5f656c);   // roof
+  bx(cbE, X1 - X0 + 1.0, 0.35, 0.5, (X0 + X1) / 2, WH + 0.25, FZ - 0.4, 0x2f3338);                  // parapet cap
+  // glazing: mullions + transoms, glass panes (door gaps left open for the sliding doors)
+  for (let x = -60; x <= 30.01; x += 2.25) { if (x > D1 - 2.1 && x < D1 + 2.1 || x > D2 - 2.1 && x < D2 + 2.1) continue; bx(cbE, 0.12, 4.9, 0.18, x, 2.45, FZ - 0.1, 0x353a40); }
+  for (const y of [0.15, 2.6, 4.85]) bx(cbE, 90, y === 4.85 ? 0.3 : 0.1, 0.2, -15, y, FZ - 0.1, 0x353a40);
+  for (const [a, b2] of [[-60, D1 - 2], [D1 + 2, D2 - 2], [D2 + 2, 30]]) { glassP(glE, b2 - a, 4.7, (a + b2) / 2, 2.45, FZ - 0.1, 0); col(a, b2, FZ - 0.25, FZ + 0.05); }
+  col(X0 - 0.3, -60, FZ - 0.3, FZ + 0.1);
+  // bunting inside the windows + window posters
+  const sBunt = sign(1024, 64, (c, w, h) => { const cs = ['#0a50a1', '#ffd500', '#e2001a', '#ffffff']; c.strokeStyle = '#333'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 6); c.quadraticCurveTo(w / 2, 22, w, 6); c.stroke(); for (let i = 0; i < 20; i++) { const x = i * 51 + 4, y = 6 + Math.sin(i / 19 * Math.PI) * 14; c.fillStyle = cs[i % 4]; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 44, y); c.lineTo(x + 22, y + 40); c.fill(); } });
+  for (let x = -55; x < 30; x += 10) sp2(sBunt, 10, 0.62, x, 4.25, FZ + 0.25, 0, false);
+  const poster = (t1, t2, bg, pr) => sign(256, 384, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 40px Arial'; c.fillText(t1, w / 2, 70); c.font = 'bold 26px Arial'; c.fillText(t2, w / 2, 110); c.fillStyle = '#ffd500'; c.beginPath(); c.arc(w / 2, 230, 90, 0, 7); c.fill(); c.fillStyle = '#e2001a'; c.font = '900 58px Arial'; c.fillText(pr, w / 2, 250); c.fillStyle = '#fff'; c.font = 'bold 20px Arial'; c.fillText('at Lido', w / 2, 360); });
+  [[poster('BIG', 'Christmas savings', '#1e7d43', '£2.49'), -50], [poster('FRESH', 'fruit & veg', '#0a50a1', '79p'), -40], [poster('NEW', 'Bake at home', '#e2001a', '£1.19'), 8], [poster('JOBS', 'We are hiring!', '#0a50a1', '£12.40'), 20]].forEach(([s, x]) => sp(s, 1.2, 1.8, x, 1.6, FZ - 0.2, Math.PI, 0, true));
+  // canopy over the entrance on slim posts
+  bx(cbE, 44, 0.45, 6.2, -20, 4.75, FZ - 3.1, 0xe8eaec); bx(cbE, 44.2, 0.55, 0.2, -20, 4.75, FZ - 6.2, BLUE); bx(cbE, 44.2, 0.08, 0.22, -20, 4.47, FZ - 6.2, YEL);
+  for (let x = -40; x <= 0.01; x += 8) { cy(cbE, 0.09, 4.5, x, 2.25, FZ - 5.8, 0x8e959c); col(x - 0.12, x + 0.12, FZ - 5.92, FZ - 5.68); }
+  for (let x = -40; x <= 0; x += 4) bx(lbS, 0.6, 0.03, 0.6, x, 4.51, FZ - 3, 0xfffbe6);
+  const sWord = sign(1024, 192, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); logo(c, 10, 10, 172); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = '900 92px "Arial Black", Arial'; c.fillText('Lido', 200, 82); c.fillStyle = '#ffd500'; c.font = 'bold 36px Arial'; c.fillText('Big on quality · small on price', 204, 154); });
+  sp(sWord, 12, 2.25, -17, 6.3, FZ - 0.26, Math.PI, 0, true);          // facade sign over the entrance
+  // v9.6: big roof-top sign box + blue/yellow fascia so the brand reads from the car park
+  bx(cbE, 16.4, 3.4, 0.6, -17, CH + 1.9, FZ + 0.6, BLUE); for (const dx of [-6, 0, 6]) bx(cbE, 0.25, 1.4, 0.25, -17 + dx, CH + 0.1, FZ + 0.9, 0x4a5058); sp(sWord, 16, 3.0, -17, CH + 1.9, FZ + 0.28, Math.PI, 0, true);
+  bx(cbE, 6.4, 6.4, 0.6, -80, CH + 2.6, FZ + 0.6, BLUE); sp(sLogo, 6.2, 6.2, -80, CH + 2.6, FZ + 0.28, Math.PI, 0, true);
+  bx(cbE, X1 - X0, 0.5, 0.12, (X0 + X1) / 2, CH - 0.35, FZ - 0.08, BLUE); bx(cbE, X1 - X0, 0.12, 0.13, (X0 + X1) / 2, CH - 0.66, FZ - 0.08, YEL);
+  for (const [px, pz] of [[-30, 82.2]]) { for (const dx of [-1.5, 1.5]) bx(cbE, 0.45, 12.5, 0.45, px + dx, 6.25, pz, 0x4a5058); bx(cbE, 4.8, 4.8, 0.6, px, 13.6, pz, BLUE); sp(sLogo, 4.6, 4.6, px, 13.6, pz - 0.31, Math.PI, 0, true); sp(sLogo, 4.6, 4.6, px, 13.6, pz + 0.31, 0, 0, true); bx(cbE, 3.6, 0.5, 1.2, px, 0.25, pz, 0x8d939a); col(px - 1.8, px + 1.8, pz - 0.6, pz + 0.6); }
+  sp(sLogo, 5.2, 5.2, -80, 4.4, FZ - 0.26, Math.PI, 0, true);          // big square logo on the solid cladding
+  sp(sLogo, 4.2, 4.2, X1 + 0.26, 5.2, 132, Math.PI / 2, 0, true);      // east facade logo
+  sp(sLogo, 4.2, 4.2, X0 - 0.26, 5.2, 132, -Math.PI / 2, 0, true);     // west facade logo
+  const sEnt = sign(256, 128, (c, w, h) => { c.fillStyle = '#ffd500'; c.fillRect(0, 0, w, h); c.fillStyle = '#0a50a1'; c.font = 'bold 40px Arial'; c.textAlign = 'center'; c.fillText('ENTRANCE', w / 2, 60); c.font = 'bold 26px Arial'; c.fillText('→ ←', w / 2, 100); });
+  const sExit = sign(256, 128, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 48px Arial'; c.textAlign = 'center'; c.fillText('EXIT', w / 2, 60); c.font = 'bold 22px Arial'; c.fillText('thank you!', w / 2, 100); });
+  sp(sEnt, 1.4, 0.7, D1, 5.3, FZ - 0.27, Math.PI, 0, true); sp(sExit, 1.4, 0.7, D2, 5.3, FZ - 0.27, Math.PI, 0, true);
+
+  /* sliding doors (entrance + exit) */
+  const doorSets = [];
+  for (const dx of [D1, D2]) {
+    const leaf = s => { const g = new THREE.Group(); const gb = mkB(); for (const [w, h, x, y] of [[1.95, 0.12, 0, 2.38], [1.95, 0.12, 0, 0.06], [0.1, 2.44, -0.95, 1.22], [0.1, 2.44, 0.95, 1.22], [1.9, 0.06, 0, 1.0]]) bx(gb, w, h, 0.08, x, y, 0, 0x9aa3ab); finB(gb, matExt, g); const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 2.3), glassM); gl.position.y = 1.22; g.add(gl); g.position.set(dx + s * 0.97, 0, FZ - 0.1); ext.add(g); return g; };
+    const L = leaf(-1), R = leaf(1); bx(cbE, 4.2, 0.4, 0.4, dx, 2.65, FZ - 0.1, 0x2b2e33); bx(cbE, 0.6, 0.2, 0.25, dx, 2.65, FZ - 0.35, 0x1b1d20);
+    const d = { x: dx, L, R, k: 0 }; doorSets.push(d);
+    col(dx - 2, dx + 2, FZ - 0.25, FZ + 0.05, { active: () => VC.shutK > 0.6 || d.k < 0.45 });
+  }
+  /* roller shutters: front glazing + loading bay */
+  const shutT = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#b8bec4'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { c.fillStyle = '#9aa1a8'; c.fillRect(0, y, w, 3); c.fillStyle = '#d3d8dc'; c.fillRect(0, y + 4, w, 2); } });
+  shutT.wrapS = shutT.wrapT = THREE.RepeatWrapping; shutT.repeat.set(30, 9);
+  const shutM = new THREE.MeshLambertMaterial({ map: shutT, side: THREE.DoubleSide });
+  const shutter = new THREE.Mesh(new THREE.PlaneGeometry(90, 4.7), shutM); shutter.position.set(-15, 4.75, FZ - 0.42); shutter.scale.y = 0.001; shutter.visible = false; ext.add(shutter);
+  bx(cbE, 90.4, 0.45, 0.5, -15, 5.05, FZ - 0.45, 0x8e959c);         // shutter box housing
+  const shutTd = shutT.clone(); shutTd.needsUpdate = true; shutTd.repeat.set(2.4, 9); shutTd.wrapS = shutTd.wrapT = THREE.RepeatWrapping;
+  const dockSh = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.6), new THREE.MeshLambertMaterial({ map: shutTd, side: THREE.DoubleSide })); dockSh.rotation.y = Math.PI / 2; dockSh.position.set(X1 + 0.05, 2.3, 201); root.add(dockSh);
+  bx(cbE, 0.5, 0.5, 6.4, X1 + 0.3, 4.85, 201, 0x8e959c); bx(cbE, 0.5, 1.2, 7, X1 + 0.6, 0.6, 201, 0x3a3e44);   // housing + dock plinth
+  for (const z of [197.8, 204.2]) bx(cbE, 0.35, 0.5, 0.3, X1 + 0.6, 1.0, z, 0x111111);                      // dock bumpers
+  bx(cbE, 0.6, 4.7, 0.2, X1 + 0.15, 2.35, 197.9, YEL); bx(cbE, 0.6, 4.7, 0.2, X1 + 0.15, 2.35, 204.1, YEL);
+  // lorry at the loading bay
+  { const tx = 37.4, tz = 201; bx(cbE, 12.5, 2.9, 2.5, tx, 2.35, tz, 0xf2f2f2); bx(cbE, 12.6, 0.3, 2.55, tx, 0.85, tz, 0x2b2e33); bx(cbE, 2.4, 2.6, 2.5, tx + 7.6, 1.9, tz, BLUE); bx(cbE, 0.1, 1.0, 2.2, tx + 8.82, 2.5, tz, 0x223344); bx(cbE, 2.5, 0.5, 2.55, tx + 7.6, 3.3, tz, YEL);
+    for (const wx of [tx - 4.5, tx - 3.2, tx + 4, tx + 7.6]) for (const wz of [tz - 1.15, tz + 1.15]) cy(cbE, 0.5, 0.35, wx, 0.5, wz, 0x1a1a1a, Math.PI / 2);
+    sp(sWord, 8, 1.5, tx, 2.5, tz + 1.27, 0, 0, true); sp(sWord, 8, 1.5, tx, 2.5, tz - 1.27, Math.PI, 0, true);
+    col(tx - 6.3, tx + 8.9, tz - 1.3, tz + 1.3); }
+
+  /* ================= INTERIOR SHELL ================= */
+  const floorT = canvasTex(512, 512, (c, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const b = Math.random() * 14 - 7, warm = (i * 3 + j * 5) % 7 === 0 ? -10 : 0; c.fillStyle = `rgb(${222 + b + warm},${208 + b + warm},${188 + b + warm})`; c.fillRect(i * 64, j * 64, 64, 64); for (let k = 0; k < 40; k++) { const g = Math.random() < 0.5 ? 'rgba(120,100,80,.18)' : 'rgba(255,255,255,.18)'; c.fillStyle = g; c.fillRect(i * 64 + Math.random() * 62, j * 64 + Math.random() * 62, 2, 2); } }
+    for (let k = 0; k < 7; k++) { const gr = c.createRadialGradient(Math.random() * w, Math.random() * h, 4, Math.random() * w, Math.random() * h, 70 + Math.random() * 80); gr.addColorStop(0, 'rgba(90,75,60,.10)'); gr.addColorStop(1, 'rgba(90,75,60,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); }
+    c.strokeStyle = 'rgba(105,92,80,.85)'; c.lineWidth = 3; for (let i = 0; i <= 8; i++) { c.beginPath(); c.moveTo(i * 64, 0); c.lineTo(i * 64, h); c.moveTo(0, i * 64); c.lineTo(w, i * 64); c.stroke(); } c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = 1; for (let i = 0; i <= 8; i++) { c.beginPath(); c.moveTo(i * 64 + 2, 0); c.lineTo(i * 64 + 2, h); c.moveTo(0, i * 64 + 2); c.lineTo(w, i * 64 + 2); c.stroke(); } });
+  floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set((X1 - X0) / 4.8, (SZ - FZ) / 4.8);
+  const floorM = new THREE.MeshLambertMaterial({ map: floorT }); const fl = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, SZ - FZ), floorM); fl.rotation.x = -Math.PI / 2; fl.position.set((X0 + X1) / 2, 0.04, (FZ + SZ) / 2); inn.add(fl);
+  bx(cbW, X1 - X0, 0.04, BZ - SZ, (X0 + X1) / 2, 0.03, (SZ + BZ) / 2, 0x8c8f93);          // warehouse concrete
+  bx(cbS, X1 - X0, 0.1, SZ - FZ, (X0 + X1) / 2, CH + 0.05, (FZ + SZ) / 2, 0xe4e7ea);    // shop ceiling
+  bx(cbW, X1 - X0, 0.1, BZ - SZ, (X0 + X1) / 2, CH + 0.05, (SZ + BZ) / 2, 0xb9bdc2);    // warehouse ceiling
+  bx(cbS, 0.2, CH, SZ - FZ, X0 + 0.1, CH / 2, (FZ + SZ) / 2, 0xeef0f2); bx(cbS, 0.2, CH, SZ - FZ, X1 - 0.1, CH / 2, (FZ + SZ) / 2, 0xeef0f2);
+  bx(cbS, 40, CH, 0.2, -80, CH / 2, FZ + 0.12, 0xeef0f2); bx(cbS, 90, CH - 4.9, 0.2, -15, 4.9 + (CH - 4.9) / 2, FZ + 0.12, 0xeef0f2);
+  bx(cbW, 0.2, CH, BZ - SZ, X0 + 0.1, CH / 2, (SZ + BZ) / 2, 0xd5d8dc); bx(cbW, X1 - X0, CH, 0.2, (X0 + X1) / 2, CH / 2, BZ - 0.1, 0xd5d8dc);
+  bx(cbW, 0.2, CH, 198 - SZ, X1 - 0.1, CH / 2, (SZ + 198) / 2, 0xd5d8dc); bx(cbW, 0.2, CH, BZ - 204, X1 - 0.1, CH / 2, (204 + BZ) / 2, 0xd5d8dc); bx(cbW, 0.2, CH - 4.6, 6, X1 - 0.1, 4.6 + (CH - 4.6) / 2, 201, 0xd5d8dc);
+  // dividing wall between shop and warehouse (dark section band on the shop side), rapid-door gap x -46..-41
+  bx(cbS, 54, CH, 0.25, -73, CH / 2, SZ, 0xeef0f2); bx(cbS, 71, CH, 0.25, -5.5, CH / 2, SZ, 0xeef0f2); bx(cbS, 5, CH - 4.1, 0.25, -43.5, 4.1 + (CH - 4.1) / 2, SZ, 0xeef0f2);
+  bx(cbS, 54, 2.6, 0.05, -73, 4.3, SZ - 0.15, DARKW); bx(cbS, 71, 2.6, 0.05, -5.5, 4.3, SZ - 0.15, DARKW);
+  col(X0 - 0.4, X0 + 0.2, FZ, BZ); col(X1 - 0.2, X1 + 0.4, FZ, 198); col(X1 - 0.2, X1 + 0.4, 204, BZ); col(X0, X1, BZ - 0.2, BZ + 0.4);
+  col(X0, -46, SZ - 0.15, SZ + 0.15); col(-41, X1, SZ - 0.15, SZ + 0.15);
+  col(-46, -41, SZ - 0.15, SZ + 0.15, { active: () => VC.rdK < 0.7 });
+  col(X1 - 0.2, X1 + 0.4, 198, 204, { active: () => VC.dockK < 0.7 });
+  // ceiling: light rows, track spotlights, ducts
+  for (let z = FZ + 4; z < SZ - 2; z += 6) { bx(cbS, X1 - X0 - 4, 0.06, 0.08, (X0 + X1) / 2, CH - 0.35, z, 0x222222); for (let x = X0 + 4; x < X1 - 2; x += 3.2) { bx(lbS, 1.4, 0.05, 0.25, x, CH - 0.42, z + 1.5, 0xffffff); cy(cbS, 0.07, 0.18, x + 1.6, CH - 0.48, z, 0x1b1b1b); } }
+  for (const z of [140, 166]) cy(cbS, 0.38, X1 - X0 - 2, (X0 + X1) / 2, CH - 0.8, z, 0xb3b9bf, 0, Math.PI / 2);
+  for (let x = X0 + 6; x < X1; x += 10) for (let z = SZ + 5; z < BZ; z += 9) { cy(cbW, 0.3, 0.3, x, CH - 0.6, z, 0x6d7278); bx(lbW, 0.5, 0.04, 0.5, x, CH - 0.77, z, 0xffffff); }
+  // christmas baubles hanging over the front of the store
+  for (let x = -94; x < 28; x += 4.4) { const z = 126 + (Math.round(x) % 2) * 3, y = 4.6 + Math.random() * 0.6; bx(cbS, 0.01, CH - y, 0.01, x, (CH + y) / 2, z, 0x666666); sph(cbS, 0.32, x, y, z, [0xc0392b, 0xd4ac0d, 0xbdc3c7, 0x1e8449][Math.floor(Math.random() * 4)]); }
+
+  /* ================= INTERIOR FIXTURES ================= */
+  const LV = LOW ? 4 : 5;
+  const WOOD = 0xb07a45, WHITE = 0xf3f4f5;
+  const price = () => (Math.random() < 0.5 ? (Math.floor(rnd(39, 99))) + 'p' : '£' + rnd(1, 4.99).toFixed(2));
+  const sPrice = []; for (let i = 0; i < 8; i++) sPrice.push(sign(128, 96, (c, w, h) => { c.fillStyle = '#ff8c00'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(4, 4, w - 8, 22); c.fillStyle = '#0a50a1'; c.font = 'bold 16px Arial'; c.textAlign = 'center'; c.fillText('OFFER', w / 2, 21); c.fillStyle = '#fff'; c.font = '900 40px Arial'; c.fillText(price(), w / 2, 72); }));
+  const sTag = []; for (let i = 0; i < 6; i++) sTag.push(sign(192, 128, (c, w, h) => { c.fillStyle = '#ffd500'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e2001a'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6); c.fillStyle = '#e2001a'; c.font = '900 52px Arial'; c.textAlign = 'center'; c.fillText('£' + [4.99, 7.99, 9.99, 14.99, 2.49, 19.99][i], w / 2, 76); c.fillStyle = '#0a50a1'; c.font = 'bold 18px Arial'; c.fillText(['Snorkel set', 'Plush bear', 'Toy kitchen', 'Paddling pool', 'Bubble wand', 'Scooter'][i], w / 2, 108); }));
+  const pricePole = (x, z, ry = 0) => { bx(cbS, 0.025, 1.0, 0.025, x, 1.35, z, 0x555555); sp2(pick(sPrice), 0.36, 0.27, x, 1.95, z, ry, false); };
+
+  /* --- staffed tills (6 lanes) --- */
+  const LANES = []; const sLane = []; const GRO_ALL6 = [].concat(...GROC);
+  for (let i = 0; i < 6; i++) sLane.push(sign(128, 128, (c, w, h) => { c.fillStyle = '#16a34a'; c.fillRect(0, 0, w, h); c.fillStyle = '#eaffea'; c.font = '900 92px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i + 1), w / 2, h / 2 + 4); }));
+  const sTillScr = sign(256, 192, (c, w, h) => { c.fillStyle = '#d9dcdf'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a3d42'; c.fillRect(0, 0, w, 22); c.fillStyle = '#fff'; c.font = 'bold 16px Arial'; c.textAlign = 'right'; c.fillText('£4.60', w - 6, 17); c.font = '8px Arial'; c.textAlign = 'left'; c.fillText('look up  QMS', 6, 14); c.fillStyle = '#fff'; c.fillRect(4, 26, 122, 86); c.fillStyle = '#111'; c.font = 'bold 9px Arial'; ['Butter Croissant', 'Apple Turnover', 'Whole Milk 2L', 'Bananas 5pk'].forEach((t, k) => { c.fillText(t, 7, 38 + k * 19); c.textAlign = 'right'; c.fillText(['1.10', '1.30', '1.45', '0.89'][k], 123, 38 + k * 19); c.textAlign = 'left'; }); const fk = ['#3fae49', '#3fae49', '#e2001a', '#fff', '#fff', '#fff', '#fff', '#c9cccf', '#ef6f86', '#fff', '#c9cccf', '#fff']; fk.forEach((f, k) => { c.fillStyle = f; c.fillRect(4 + (k % 4) * 31, 116 + Math.floor(k / 4) * 24, 28, 21); }); c.fillStyle = '#fff'; c.fillRect(130, 26, 122, 18); c.fillStyle = '#e2001a'; c.fillRect(130, 48, 59, 16); c.fillRect(193, 48, 59, 16); for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) { c.fillStyle = '#cde7f7'; c.fillRect(130 + q * 30, 68 + r * 30, 27, 27); } ['#1f63c6', '#3fae49', '#3fae49', '#ffd500'].forEach((f, r) => { c.fillStyle = f; c.fillRect(221, 68 + r * 30, 31, 27); }); });
+  const sTerm = sign(64, 96, (c, w, h) => { c.fillStyle = '#1b1b1b'; c.fillRect(0, 0, w, h); c.fillStyle = '#7fdbff'; c.fillRect(6, 6, w - 12, 36); c.fillStyle = '#ccc'; for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) c.fillRect(8 + q * 17, 48 + r * 11, 13, 8); });
+  const sBag = sign(256, 160, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, 40); c.fillStyle = '#fff'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText('Strong Carrier Bag', w / 2, 28); c.fillStyle = '#e2001a'; c.font = '900 64px Arial'; c.fillText('45p', w / 2, 112); c.fillStyle = '#333'; c.font = '14px Arial'; c.fillText('reuse it again and again', w / 2, 145); });
+  const sScan = sign(512, 160, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd500'; c.font = '900 64px Arial'; c.textAlign = 'center'; c.fillText('Scan & Save', w / 2, 76); c.fillStyle = '#fff'; c.font = 'bold 28px Arial'; c.fillText('with the Lido app', w / 2, 126); });
+  for (let i = 0; i < 6; i++) {
+    const x = 1 + i * 4.6; LANES.push({ n: i + 1, x });
+    bx(cbS, 0.8, 0.82, 6.0, x, 0.45, 124.2, BLUE); bx(cbS, 0.82, 0.08, 6.02, x, 0.08, 124.2, 0x1b1d20);            // body + kick plate
+    bx(cbS, 0.86, 0.04, 6.04, x, 0.88, 124.2, STEEL); bx(cbS, 0.62, 0.02, 4.6, x, 0.905, 125.0, 0x1b1d20);         // steel top + belt
+    cy(cbS, 0.04, 0.62, x, 0.9, 122.7, 0x777777, 0, Math.PI / 2); cy(cbS, 0.04, 0.62, x, 0.9, 127.3, 0x777777, 0, Math.PI / 2);
+    bx(cbS, 0.04, 0.06, 4.6, x - 0.33, 0.95, 125.0, 0xb0b6bc); bx(cbS, 0.04, 0.06, 4.6, x + 0.33, 0.95, 125.0, 0xb0b6bc); // belt side rails
+    for (const dz of [-1.2, 0.6]) bx(cbS, 0.5, 0.04, 0.04, x, 0.94, 125 + dz, 0x2a2a2a);                         // divider bars
+    bx(cbS, 0.6, 0.03, 0.42, x, 0.9, 122.2, 0x111111); bx(cbS, 0.6, 0.32, 0.08, x, 1.06, 121.96, 0x23262b); bx(lbS, 0.3, 0.12, 0.01, x, 1.08, 122.01, 0xff3333);   // bi-optic scanner
+    glassP(glS, 0.5, 0.36, x, 0.92, 122.2, 0, -Math.PI / 2);
+    bx(cbS, 0.95, 0.05, 1.3, x, 0.78, 120.55, STEEL); for (const dx of [-0.42, 0.42]) bx(cbS, 0.05, 0.75, 1.3, x + dx, 0.39, 120.55, 0xa7adb3); // bagging shelf
+    // cashier booth: front panel, side panel, desk, monitor, chair, cash drawer
+    bx(cbS, 1.2, 1.0, 0.1, x + 1.0, 0.5, 120.55, BLUE); bx(cbS, 0.08, 1.05, 2.5, x + 1.62, 0.52, 121.8, BLUE); bx(cbS, 1.2, 0.04, 0.55, x + 1.0, 0.82, 121.0, 0xe1e4e7);
+    bx(cbS, 0.45, 0.14, 0.4, x + 0.75, 0.9, 121.2, 0x2b2e33);                                                            // cash drawer
+    bx(cbS, 0.05, 0.36, 0.48, x + 0.62, 1.3, 122.05, 0x1b1b1b); sp(sTillScr, 0.44, 0.33, x + 0.65, 1.3, 122.05, Math.PI / 2, 0, false); bx(cbS, 0.06, 0.4, 0.06, x + 0.6, 1.0, 122.05, 0x333333);
+    cy(cbS, 0.25, 0.08, x + 1.15, 0.6, 122.0, 0x1b1b1b); cy(cbS, 0.03, 0.55, x + 1.15, 0.3, 122.0, 0x777777); bx(cbS, 0.06, 0.5, 0.45, x + 1.4, 0.95, 122.0, 0x1b1b1b);
+    // card terminal on a pole (customer side) + customer display
+    bx(cbS, 0.03, 0.3, 0.03, x - 0.44, 1.05, 121.8, 0x555555); bx(cbS, 0.1, 0.03, 0.17, x - 0.44, 1.22, 121.8, 0x1b1b1b); sp(sTerm, 0.08, 0.13, x - 0.44, 1.24, 121.8, -Math.PI / 2, -0.6, false);
+    bx(cbS, 0.03, 0.5, 0.03, x - 0.3, 1.15, 122.6, 0x555555); bx(cbS, 0.04, 0.16, 0.24, x - 0.3, 1.45, 122.6, 0x1b1b1b); bx(lbS, 0.005, 0.12, 0.2, x - 0.33, 1.45, 122.6, 0x7fdbff);
+    // lane pole with a lit green number box
+    cy(cbS, 0.035, 2.5, x + 0.45, 1.25, 127.35, 0x9aa1a8); bx(cbS, 0.46, 0.46, 0.46, x + 0.45, 2.7, 127.35, 0x0f7a35);
+    for (let f = 0; f < 4; f++) sp(sLane[i], 0.42, 0.42, x + 0.45 + Math.sin(f * Math.PI / 2) * 0.235, 2.7, 127.35 + Math.cos(f * Math.PI / 2) * 0.235, f * Math.PI / 2, 0, false);
+    // chrome swing gate + bag rack + collider
+    cy(cbS, 0.03, 1.0, x - 1.55, 0.5, 119.9, 0xd8dde2); bx(cbS, 1.05, 0.03, 0.03, x - 1.03, 0.9, 119.9, 0xd8dde2); bx(cbS, 1.05, 0.03, 0.03, x - 1.03, 0.55, 119.9, 0xd8dde2);
+    bx(cbS, 0.4, 1.1, 0.25, x - 0.62, 0.55, 127.6, 0x9aa1a8); for (let k = 0; k < 3; k++) bx(cbS, 0.34, 0.3, 0.06, x - 0.62, 0.35 + k * 0.33, 127.75, [BLUE, YEL, 0xffffff][k]); sp(sBag, 0.38, 0.24, x - 0.62, 1.25, 127.74, 0, 0, false);
+    // v9.6 detail: stainless belt skirts, more dividers + goods on the belt, lit scanner window, receipt printer, impulse sweets rack
+    bx(cbS, 0.03, 0.12, 4.7, x - 0.4, 0.84, 125.0, 0xd5dade); bx(cbS, 0.03, 0.12, 4.7, x + 0.4, 0.84, 125.0, 0xd5dade);
+    for (const dz of [1.6, 2.2]) bx(cbS, 0.5, 0.05, 0.05, x, 0.945, 125 + dz, 0x3a3a3a);
+    bx(lbS, 0.36, 0.005, 0.26, x, 0.923, 122.2, 0xff5050); bx(lbS, 0.26, 0.2, 0.005, x, 1.06, 122.04, 0xff7a7a);
+    bx(cbS, 0.16, 0.12, 0.18, x + 0.95, 0.9, 121.55, 0xe8e8e8); bx(cbS, 0.1, 0.005, 0.06, x + 0.95, 0.965, 121.62, 0xffffff);
+    bx(cbS, 0.04, 0.82, 1.8, x - 0.5, 0.41, 126.3, 0x3a3e44);
+    for (let l = 0; l < 3; l++) { const y = 0.12 + l * 0.26; bx(cbS, 0.18, 0.02, 1.8, x - 0.6, y, 126.3, 0xbfc4c9); for (let z = 125.6; z < 127.1; z += 0.45) P(x - 0.62, y + 0.1, z, 0.42, 0.17, 0.14, -Math.PI / 2, pick(['sweets', 'choc', 'sweets_b', 'choc_b', 'crisps', 'sweets_c']), 'front'); }
+    col(x - 0.45, x + 0.45, 119.9, 127.3); col(x + 0.45, x + 1.68, 120.5, 123.1); col(x - 0.82, x - 0.42, 127.45, 127.75);
+  }
+  for (const x of [3.3, 12.5, 21.7]) { bx(cbS, 0.01, 2.4, 0.01, x - 1.1, 5.4, 124.5, 0x555555); bx(cbS, 0.01, 2.4, 0.01, x + 1.1, 5.4, 124.5, 0x555555); sp2(sScan, 2.6, 0.8, x, 3.9, 124.5, 0, false); }
+
+  /* --- self-checkout bank (6 blue kiosks) + attendant podium --- */
+  const SCOS = []; const sCard = []; for (let k = 0; k < 6; k++) sCard.push(sign(128, 160, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '900 70px Arial'; c.textAlign = 'center'; c.fillText(String(k + 1), w / 2, 76); c.fillStyle = '#ffd500'; c.font = 'bold 22px Arial'; c.fillText('CARD', w / 2, 116); c.fillText('ONLY', w / 2, 144); }));
+  const mkScr = (draw) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 192; draw(cv.getContext('2d'), 256, 192); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t }); };
+  const scrWelcome = mkScr((c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); logo(c, 88, 12, 80); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 34px Arial'; c.fillText('Welcome', w / 2, 128); c.font = 'bold 15px Arial'; c.fillText('Touch screen or scan an item to start', w / 2, 158); c.fillStyle = '#ffd500'; c.fillRect(60, 168, 136, 16); });
+  const scrBusy = mkScr((c, w, h) => { c.fillStyle = '#f3f6fa'; c.fillRect(0, 0, w, h); c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, 30); c.fillStyle = '#fff'; c.font = 'bold 16px Arial'; c.fillText('Scanning…', 10, 21); c.fillStyle = '#222'; c.font = '14px monospace'; ['Apples 6pk   1.29', 'Milk 2L      1.45', 'Pasta 500g   0.55'].forEach((t, k) => c.fillText(t, 12, 58 + k * 22)); c.fillStyle = '#16a34a'; c.fillRect(140, 150, 104, 32); c.fillStyle = '#fff'; c.font = 'bold 16px Arial'; c.fillText('PAY', 176, 172); });
+  const scrThanks = mkScr((c, w, h) => { c.fillStyle = '#16a34a'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 30px Arial'; c.fillText('Thank you!', w / 2, 90); c.font = 'bold 16px Arial'; c.fillText('Please take your receipt', w / 2, 126); });
+  for (let k = 0; k < 6; k++) {
+    const x = -56 + k * 3.2, z = 122.5;
+    bx(cbS, 0.64, 0.95, 0.56, x, 0.475, z, BLUE); bx(cbS, 0.66, 0.04, 0.58, x, 0.97, z, STEEL); bx(cbS, 0.5, 0.02, 0.36, x, 0.995, z + 0.02, 0x111111); glassP(glS, 0.46, 0.32, x, 1.0, z + 0.02, 0, -Math.PI / 2);
+    bx(cbS, 0.5, 0.42, 0.12, x, 1.3, z - 0.12, 0x1b1d20);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.33), scrWelcome); scr.position.set(x, 1.31, z - 0.055); scr.rotation.x = -0.35; inn.add(scr);
+    bx(cbS, 0.1, 0.05, 0.16, x + 0.25, 1.04, z + 0.15, 0x1b1b1b); bx(lbS, 0.07, 0.005, 0.07, x + 0.25, 1.067, z + 0.15, 0x7fdbff);
+    bx(cbS, 0.8, 0.8, 0.5, x + 0.78, 0.4, z, 0x1b1d20); bx(cbS, 0.82, 0.04, 0.55, x + 0.78, 0.82, z, 0x0e0f11); glassP(glS, 0.55, 0.55, x + 0.38, 1.12, z, Math.PI / 2); glassP(glS, 0.55, 0.55, x + 1.18, 1.12, z, Math.PI / 2); glassP(glS, 0.8, 0.55, x + 0.78, 1.12, z - 0.27, 0);
+    cy(cbS, 0.035, 2.3, x - 0.45, 1.15, z - 0.2, 0x2a62b8); bx(cbS, 0.36, 0.45, 0.36, x - 0.45, 2.45, z - 0.2, BLUE); for (let f = 0; f < 4; f++) sp(sCard[k], 0.32, 0.4, x - 0.45 + Math.sin(f * Math.PI / 2) * 0.185, 2.45, z - 0.2 + Math.cos(f * Math.PI / 2) * 0.185, f * Math.PI / 2, 0, false);
+    col(x - 0.5, x + 1.2, z - 0.3, z + 0.3); SCOS.push({ n: k + 1, x, z, scr, busy: false });
+  }
+  bx(cbS, 0.9, 1.05, 0.6, -47.5, 0.53, 127, BLUE); bx(cbS, 0.95, 0.04, 0.65, -47.5, 1.07, 127, STEEL); bx(cbS, 0.4, 0.3, 0.04, -47.5, 1.28, 126.85, 0x1b1b1b); sp(sTillScr, 0.36, 0.26, -47.5, 1.28, 126.82, Math.PI, 0, false);
+  cy(cbS, 0.01, 0.35, -47.15, 1.25, 127.1, 0x333333); sph(cbS, 0.05, -47.15, 1.43, 127.1, 0x111111); col(-48, -47, 126.7, 127.3);
+  const sSco = hdr('Self Checkout', '#0a50a1', '#ffffff', 'card only · quick & easy'); bx(cbS, 0.01, 2.5, 0.01, -50, 5.6, 124.5, 0x555555); bx(cbS, 0.01, 2.5, 0.01, -44, 5.6, 124.5, 0x555555); sp2(sSco, 6.2, 1.0, -47, 4.0, 124.5, 0, false);
+
+  /* --- entrance area: promo screens, coffee to go, customer services, notice board --- */
+  promoScreen(inn, -27, 121, Math.PI); promoScreen(inn, -7, 121, Math.PI);
+  bx(cbS, 0.8, 1.9, 0.6, -95, 0.95, 119.8, 0x1b1b1b); bx(cbS, 0.82, 0.3, 0.62, -95, 1.75, 119.8, RED); bx(cbS, 0.4, 0.3, 0.1, -95, 1.0, 120.12, 0x444444); col(-95.5, -94.5, 119.4, 120.2);
+  for (const x of [-90, -86, -82]) { cy(cbS, 0.35, 0.04, x, 1.08, 124, WOOD); cy(cbS, 0.04, 1.06, x, 0.53, 124, 0x555555); cy(cbS, 0.25, 0.03, x, 0.02, 124, 0x555555); col(x - 0.36, x + 0.36, 123.64, 124.36); }
+  bx(cbS, 4, 1.05, 0.8, -68, 0.53, 124, BLUE); bx(cbS, 4.1, 0.05, 0.9, -68, 1.07, 124, 0xe1e4e7); col(-70, -66, 123.6, 124.4);
+  const sServ = hdr('Customer Services', '#ffd500', '#0a50a1', 'returns · gift cards · help'); sp(sServ, 4, 0.62, -68, 2.9, 118.35, 0, 0, false);
+  const sNote = sign(512, 384, (c, w, h) => { c.fillStyle = '#c69c6d'; c.fillRect(0, 0, w, h); const cs = ['#fff', '#fff59d', '#b3e5fc', '#f8bbd0']; for (let i = 0; i < 9; i++) { const x = 20 + (i % 3) * 165, y = 20 + Math.floor(i / 3) * 120; c.fillStyle = cs[i % 4]; c.fillRect(x, y, 140, 100); c.fillStyle = '#333'; c.font = 'bold 15px Arial'; c.fillText(['Toddler group', 'Lost cat: Biscuit', 'Bake sale Sat', 'Football club', 'Piano lessons', 'Choir', 'Car boot Sun', 'Dog walker', 'Book swap'][i], x + 8, y + 26); c.fillRect(x + 8, y + 40, 110, 3); c.fillRect(x + 8, y + 52, 90, 3); } });
+  sp(sNote, 2.4, 1.8, -76, 1.8, 118.33, 0, 0, false);
+
+  /* --- bakery wall: wooden self-serve glass cabinets + bake-off oven + bakery trolley --- */
+  const sBak = [hdr('Special Guests', '#2e3136', '#ffd500', 'new bakes every week'), hdr('Delicious Doughnuts', '#d81b60', '#fff'), hdr('Bakery', '#8a5a2b', '#ffd500', 'baked in store all day'), hdr('Freshly Baked', '#8a5a2b', '#fff3d6'), hdr('Bread & Cakes', '#2e3136', '#ffffff')];
+  const BAKES = ['loaf', 'crois', 'donut', 'donut2', 'cookie', 'roll'];
+  for (let i = 0; i < 30; i++) {
+    const z = 134.6 + i * 1.2, xw = X0 + 0.2;
+    bx(cbS, 0.08, 2.1, 1.18, xw + 0.04, 1.05, z, 0xf3ece0); bx(cbS, 0.8, 2.1, 0.04, xw + 0.4, 1.05, z - 0.57, WOOD); bx(lbS, 0.6, 0.02, 1.0, xw + 0.42, 2.05, z, 0xfff4dc); bx(cbS, 0.06, 2.12, 0.08, xw + 0.82, 1.06, z - 0.56, WOOD); bx(cbS, 0.86, 0.1, 1.2, xw + 0.42, 2.12, z, WOOD); bx(cbS, 0.86, 0.3, 1.2, xw + 0.42, 0.15, z, WOOD);
+    const bk = BAKES[Math.floor(i / 5) % BAKES.length];
+    for (let s = 0; s < 4; s++) { const y = 0.45 + s * 0.42; bx(cbS, 0.7, 0.02, 1.1, xw + 0.42, y, z, 0xd9dde0); bx(cbS, 0.62, 0.03, 1.02, xw + 0.46, y + 0.025, z, 0x2b2b2b); P(xw + 0.46, y + 0.06, z, 1.0, 0.04, 0.6, 0, BAKES[(Math.floor(i / 5) + s) % BAKES.length], 'top'); P(xw + 0.3, y + 0.2, z, 1.0, 0.3, 0.3, Math.PI / 2, BAKES[(Math.floor(i / 5) + s) % BAKES.length], 'front'); }
+    glassP(glS, 1.1, 1.8, xw + 0.84, 1.1, z, Math.PI / 2); bx(cbS, 0.04, 0.3, 0.04, xw + 0.88, 1.1, z + 0.4, 0xc0c0c0);
+  }
+  col(X0, X0 + 1.05, 134, 170.6);
+  [[0, 139], [1, 146], [2, 153], [3, 160], [4, 167]].forEach(([k, z]) => sp(sBak[k], 6.6, 1.03, X0 + 0.3, 2.85, z, Math.PI / 2, 0, false));
+  { const tx = X0 + 2.3, tz = 136.0; for (const dx of [-0.3, 0.3]) for (const dz of [-0.35, 0.35]) bx(cbS, 0.03, 1.7, 0.03, tx + dx, 0.95, tz + dz, 0xb0b6bc); for (let k = 0; k < 7; k++) { const y = 0.35 + k * 0.22; bx(cbS, 0.6, 0.02, 0.7, tx, y, tz, 0x3a3a3a); P(tx, y + 0.03, tz, 0.56, 0.03, 0.64, 0, BAKES[k % BAKES.length], 'top'); } for (const dx of [-0.28, 0.28]) for (const dz of [-0.33, 0.33]) cy(cbS, 0.04, 0.05, tx + dx, 0.05, tz + dz, 0x222222, Math.PI / 2); col(tx - 0.35, tx + 0.35, tz - 0.4, tz + 0.4); }
+  // bake-off oven (interactive) – stainless stack with three glass doors
+  const OVX = X0 + 0.75, OVZ = 132.2;
+  bx(cbS, 1.3, 2.2, 2.2, OVX, 1.1, OVZ, 0xb9bfc5); for (let k = 0; k < 3; k++) { bx(cbS, 0.04, 0.5, 1.8, OVX + 0.66, 0.5 + k * 0.62, OVZ, 0x2b2e33); bx(cbS, 0.06, 0.04, 1.2, OVX + 0.7, 0.78 + k * 0.62, OVZ, 0xdddddd); }
+  const ovenGlowM = new THREE.MeshBasicMaterial({ color: 0x331a00 }); const ovenGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.6), ovenGlowM); ovenGlow.position.set(OVX + 0.69, 1.12, OVZ); ovenGlow.rotation.y = Math.PI / 2; inn.add(ovenGlow);
+  bx(cbS, 0.04, 0.3, 0.6, OVX + 0.66, 2.0, OVZ, 0x111111); bx(lbS, 0.01, 0.1, 0.3, OVX + 0.69, 2.02, OVZ, 0x00e5ff);
+  col(X0, OVX + 0.7, OVZ - 1.1, OVZ + 1.1);
+  { const tx = -95.5, tz = 172.5; for (const dx of [-0.35, 0.35]) bx(cbS, 0.04, 1.7, 0.04, tx + dx, 0.95, tz, 0x9aa1a8); for (let s = 0; s < 6; s++) { bx(cbS, 0.75, 0.02, 0.6, tx, 0.3 + s * 0.27, tz, 0xa0a6ac); P(tx, 0.38 + s * 0.27, tz, 0.7, 0.14, 0.5, 0, BAKES[s], 'front'); } col(tx - 0.4, tx + 0.4, tz - 0.32, tz + 0.32); }
+
+  /* --- fruit & veg: wooden-fronted stepped tables with green crates + 'Fresh Every Day' header --- */
+  const PRODUCE = ['apple', 'gapple', 'orange', 'lemon', 'banana', 'tomato', 'broc', 'potato', 'carrot', 'pepper', 'lime', 'grape'];
+  const BLOCKS = [[-96, -80], [-76, -61], [-57, -41]];
+  let pi = 0;
+  for (const z0 of [135, 141, 147]) for (const [a, b2] of BLOCKS) {
+    const len = b2 - a, xc = (a + b2) / 2;
+    bx(cbS, len, 0.5, 2.4, xc, 0.25, z0 + 1.2, WOOD); bx(cbS, len, 0.08, 2.42, xc, 0.04, z0 + 1.2, 0x5d3a1a);
+    for (let x = a; x <= b2; x += 0.9) bx(cbS, 0.03, 0.48, 2.42, x, 0.25, z0 + 1.2, 0x8a5a30);
+    for (const [tz, ty] of [[z0 + 0.4, 0.55], [z0 + 2.0, 0.55], [z0 + 1.2, 0.82]]) {
+      if (ty > 0.6) bx(cbS, len, 0.32, 0.8, xc, 0.66, tz, WOOD);
+      const n = Math.floor(len / 0.62);
+      for (let k = 0; k < n; k++) { const x = a + 0.31 + k * 0.62; bx(cbS, 0.58, 0.16, 0.74, x, ty + 0.08, tz, 0x2e8b3a); if (k % 2 === 0) P(x, ty + 0.17, tz, 1.16, 0.06, 0.7, 0, PRODUCE[(pi + Math.floor(k / 2)) % PRODUCE.length], 'top'); if (k % 6 === 3) pricePole(x, tz + (tz < z0 + 1.2 ? -0.32 : 0.32)); }
+    }
+    pi += 3; col(a, b2, z0, z0 + 2.4);
+  }
+  const sFresh = hdr('Fresh Promise', '#1e7d43', '#ffffff', 'fruit & veg picked for flavour');
+  for (const [a, b2] of BLOCKS) { const xc = (a + b2) / 2; bx(cbS, 0.01, 3, 0.01, xc - 3, 5.7, 141.5, 0x555555); bx(cbS, 0.01, 3, 0.01, xc + 3, 5.7, 141.5, 0x555555); sp2(sFresh, 7, 1.1, xc, 4.1, 141.5, 0, false); sp2(stripe3, 7, 0.22, xc, 4.75, 141.5, 0, false); }
+
+  /* --- the middle aisle (non-food): black mesh bays, toys, plush, pools, carton stacks, hanging price tags --- */
+  const sMid = hdr('Middle Aisle Magic', '#0a50a1', '#ffd500', 'when it’s gone, it’s gone!');
+  const MIDT = ['toys', 'plush', 'pools', 'toys', 'plush'];
+  for (const zc of [153.5, 162.5, 168.5]) for (const [a, b2] of BLOCKS) {
+    const len = b2 - a, xc = (a + b2) / 2;
+    bx(cbS, len, 2.2, 0.06, xc, 1.1, zc, 0x1b1b1b); bx(cbS, len, 0.12, 1.4, xc, 0.06, zc, 0x111111);
+    for (let x = a; x <= b2 + 0.01; x += 1.25) bx(cbS, 0.05, 2.25, 1.4, x, 1.12, zc, 0x222222);
+    for (const sd of [-1, 1]) for (let l = 0; l < 3; l++) { const y = 0.35 + l * 0.65; bx(cbS, len, 0.03, 0.62, xc, y, zc + sd * 0.36, 0x2b2b2b); for (let x = a + 0.62; x < b2 - 0.3; x += 1.25) P(x, y + 0.27, zc + sd * 0.36, 1.18, 0.5, 0.5, sd > 0 ? 0 : Math.PI, MIDT[(Math.floor(x) + l) % MIDT.length], 'front'); }
+    for (const ex of [a - 0.45, b2 + 0.45]) for (let k = 0; k < 3; k++) P(ex, 0.3 + k * 0.6, zc, 0.6, 0.58, 0.9, Math.PI / 2, 'carton', 'front');
+    for (let x = a + 2; x < b2; x += 5) { bx(cbS, 0.01, CH - 3.3, 0.01, x, (CH + 3.3) / 2, zc, 0x555555); sp2(pick(sTag), 0.9, 0.6, x, 3.0, zc, 0, false); }
+    col(a - 0.8, b2 + 0.8, zc - 0.72, zc + 0.72);
+  }
+  for (const [a, b2] of BLOCKS) sp2(sMid, 6.5, 1.0, (a + b2) / 2, 4.3, 158, 0, false);
+  for (const [px, pz] of [[-78, 158], [-59, 158]]) for (let k = 0; k < 4; k++) cy(cbS, 0.55, 0.12, px, 0.06 + k * 0.13, pz + 2.6, k % 2 ? 0x29b6f6 : 0xffca28);
+
+  /* --- chest freezers with yellow-orange 'Offers' strip and orange price cards --- */
+  const sOff = sign(1024, 64, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#ffd500'); gr.addColorStop(1, '#ff8c00'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.fillStyle = '#e2001a'; c.font = '900 40px Arial'; c.textBaseline = 'middle'; for (let x = 20; x < w; x += 250) c.fillText('OFFERS', x, h / 2 + 2); });
+  const FROZ = ['pizza', 'peas', 'icecream', 'chips'];
+  for (const zc of [175, 179.6]) for (const [a, b2] of BLOCKS) {
+    const len = b2 - a, xc = (a + b2) / 2;
+    bx(cbS, len, 0.85, 1.2, xc, 0.43, zc, WHITE); bx(cbS, len + 0.02, 0.06, 1.22, xc, 0.88, zc, 0x9aa1a8); bx(cbS, len, 0.04, 0.08, xc, 0.9, zc, 0xb0b6bc);
+    for (const sd of [-1, 1]) sp(sOff, len, 0.18, xc, 0.72, zc + sd * 0.61, sd > 0 ? 0 : Math.PI, 0, false);
+    for (let x = a + 0.62; x < b2 - 0.3; x += 1.25) for (const sd of [-0.27, 0.27]) P(x, 0.75, zc + sd, 1.18, 0.1, 0.5, 0, FROZ[(Math.floor(x * 3) + (sd > 0 ? 1 : 0)) & 3], 'top');
+    glassP(glS, len, 1.15, xc, 0.9, zc, 0, -Math.PI / 2);
+    for (let x = a + 1.5; x < b2; x += 4) pricePole(x, zc + 0.62);
+    col(a, b2, zc - 0.62, zc + 0.62);
+  }
+  /* --- upright freezers (glass doors) under a red 'Limited Offers' header + meat chiller under 'Proudly British' --- */
+  const sLim = sign(1024, 128, (c, w, h) => { c.fillStyle = '#e2001a'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.beginPath(); c.arc(70, 66, 44, 0, 7); c.fill(); c.fillStyle = '#e2001a'; c.beginPath(); c.arc(70, 66, 36, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(64, 6, 12, 14); c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.moveTo(70, 66); c.lineTo(70, 40); c.moveTo(70, 66); c.lineTo(90, 76); c.stroke(); c.font = '900 72px Arial'; c.textBaseline = 'middle'; c.fillText('Limited Offers', 140, 68); });
+  const sBrit = sign(1024, 128, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = '#012169'; c.font = '900 76px Arial'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText('Big on British', w / 2, 62); c.fillStyle = '#c8102e'; c.fillRect(0, h - 14, w, 14); });
+  const fridgeRow = (a, b2, tiles, header, glowCol) => {
+    const len = b2 - a, xc = (a + b2) / 2, zf = SZ - 1.2;
+    bx(cbS, len, 2.4, 1.1, xc, 1.2, SZ - 0.7, 0x2a2d31); bx(cbS, len, 0.25, 1.15, xc, 2.5, SZ - 0.72, 0x1b1d20); bx(cbS, len, 0.18, 1.15, xc, 0.09, SZ - 0.72, 0x1b1d20);
+    for (let x = a; x <= b2 + 0.01; x += 1.5) { bx(cbS, 0.07, 2.25, 0.08, x, 1.2, zf - 0.08, 0x111111); bx(lbS, 0.02, 2.0, 0.02, x, 1.2, zf - 0.02, glowCol); }
+    for (let l = 0; l < LV; l++) { const y = 0.35 + l * (1.9 / LV); bx(cbS, len, 0.02, 0.8, xc, y, SZ - 0.75, 0x9aa1a8); for (let x = a + 0.62; x < b2 - 0.3; x += 1.25) P(x, y + 0.16, SZ - 0.9, 1.18, 0.3, 0.42, Math.PI, tiles[(Math.floor(x) + l) % tiles.length], 'front'); }
+    glassP(glS, len, 2.2, xc, 1.2, zf - 0.1, 0); for (let x = a + 0.7; x < b2; x += 1.5) bx(cbS, 0.04, 0.6, 0.04, x, 1.25, zf - 0.16, 0xc9ced3);
+    for (let x = a; x < b2 - 0.1; x += 8) sp(header, Math.min(8, b2 - x), 1.0, x + Math.min(8, b2 - x) / 2, 3.15, SZ - 0.2, Math.PI, 0, false);
+    col(a, b2, SZ - 1.35, SZ);
+  };
+  fridgeRow(-98, -48, FROZ, sLim, 0xdfefff); fridgeRow(-38, 28, ['beef', 'chicken', 'sausage', 'bacon', 'cheese', 'milk', 'yog'], sBrit, 0xffffff);
+  sp(flagStrip, 66, 0.3, -5, 3.8, SZ - 0.2, Math.PI, 0, false);
+  const secT = t => sign(512, 96, (c, w, h) => { c.fillStyle = '#ffffff'; c.font = 'bold 64px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; fitT(c, t, w - 20, 64); c.fillText(t, w / 2, h / 2); });
+  [['Frozen', -88], ['Ice Cream & Desserts', -62], ['Fresh Meat & Poultry', -22], ['Dairy & Cheese', 8]].forEach(([t, x]) => sp(secT(t), 6, 1.1, x, 4.9, SZ - 0.2, Math.PI, 0, false));
+
+  /* --- grocery gondolas: 20 runs × 2, products on 5 levels both sides, end caps, aisle signs --- */
+  const GX = []; for (let i = 0; i < 20; i++) GX.push(-34 + i * 3.2);
+  const sEdge = []; for (let q = 0; q < 4; q++) sEdge.push(sign(1024, 24, (c, w, h) => { c.fillStyle = '#f2f3f4'; c.fillRect(0, 0, w, h); for (let x = 6; x < w; x += 46) { const off = Math.random() < 0.2; c.fillStyle = off ? '#ffd500' : '#ffffff'; c.fillRect(x, 2, 40, h - 4); c.strokeStyle = '#9aa'; c.lineWidth = 1; c.strokeRect(x, 2, 40, h - 4); c.fillStyle = off ? '#e2001a' : '#0a50a1'; c.fillRect(x + 2, 4, 7, h - 8); c.fillStyle = '#111'; c.font = 'bold 13px Arial'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText((Math.random() * 3 + 0.39).toFixed(2), x + 38, h / 2 + 1); } }));
+  const sEnd = sign(256, 96, (c, w, h) => { c.fillStyle = '#e2001a'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd500'; c.font = '900 50px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('OFFER', w / 2, h / 2 + 2); });
+  GX.forEach((x, gi) => {
+    const cat = GROC[Math.floor(gi / 3.4) % GROC.length];
+    for (const [z0, z1] of [[133.6, 156], [160, 180.5]]) {
+      const len = z1 - z0, zc = (z0 + z1) / 2;
+      bx(cbS, 1.1, 0.16, len, x, 0.08, zc, 0x3a3e44); bx(cbS, 0.08, 2.1, len, x, 1.05, zc, 0xa7adb3); bx(cbS, 1.12, 0.1, len, x, 2.15, zc, BLUE); bx(cbS, 1.13, 0.03, len, x, 2.08, zc, YEL);
+      for (const sd of [-1, 1]) {
+        for (let l = 0; l < LV; l++) {
+          const y = 0.2 + l * (1.85 / LV); bx(cbS, 0.5, 0.03, len, x + sd * 0.3, y, zc, 0xd5d9dd);
+          let run = 0, key = vK(pick(cat));
+          for (let z = z0 + 0.6; z < z1 - 0.3; z += 1.2) { if (run-- <= 0) { key = vK(pick(cat)); run = rint(1, 3); } GP(x + sd * 0.32, y + 0.17, z, 1.18, 1.85 / LV - 0.06, 0.42, sd > 0 ? Math.PI / 2 : -Math.PI / 2, key); }
+          sp(sEdge[(l + gi) % 4], len - 0.2, 0.06, x + sd * 0.555, y + 0.005, zc, sd > 0 ? Math.PI / 2 : -Math.PI / 2, 0, false);
+        }
+      }
+      for (const [ez, s] of [[z0 - 0.3, -1], [z1 + 0.3, 1]]) { bx(cbS, 1.1, 2.0, 0.5, x, 1.0, ez, 0x3a3e44); for (let l = 0; l < 4; l++) { const y = 0.25 + l * 0.45; P(x, y + 0.2, ez + s * 0.1, 1.05, 0.38, 0.32, s > 0 ? 0 : Math.PI, pick(GROC[(gi + l) % GROC.length]), 'front'); } sp(sEnd, 0.9, 0.34, x, 2.25, ez + s * 0.26, s > 0 ? 0 : Math.PI, 0, false); }
+      col(x - 0.58, x + 0.58, z0 - 0.58, z1 + 0.58);
+    }
+  });
+  const AISLE_NAMES = ['Breakfast & Snacks', 'Tins & Pasta', 'Jams, Tea & Baking', 'Drinks', 'Household', 'Health & Pets'];
+  for (let i = 0; i < 19; i++) { const x = GX[i] + 1.6, nm = AISLE_NAMES[Math.floor(i / 3.4) % 6]; const s = sign(384, 160, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd500'; c.beginPath(); c.arc(62, 80, 52, 0, 7); c.fill(); c.fillStyle = '#0a50a1'; c.font = '900 56px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i + 1), 62, 84); c.fillStyle = '#fff'; c.textAlign = 'left'; fitT(c, nm, 250, 34); c.fillText(nm, 124, 80); }); for (const z of [146, 170]) { bx(cbS, 0.01, CH - 3.7, 0.01, x, (CH + 3.7) / 2, z, 0x555555); sp2(s, 1.9, 0.8, x, 3.3, z, Math.PI / 2, false); } }
+
+  /* ================= WAREHOUSE: racking, pallets, roll cages, baler, dock ================= */
+  for (const zr of [194.6, 201.6, 208.6]) for (const [a, b2] of [[-96, -56], [-30, 8]]) {
+    const len = b2 - a, xc = (a + b2) / 2;
+    for (let x = a; x <= b2 + 0.01; x += 2.7) for (const dz of [-0.55, 0.55]) bx(cbW, 0.1, 6.2, 0.1, x, 3.1, zr + dz, 0x1f5fbf);
+    for (const y of [0.15, 2.0, 3.9, 5.8]) for (const dz of [-0.55, 0.55]) bx(cbW, len, 0.14, 0.08, xc, y, zr + dz, 0xf28c28);
+    for (const y of [0.15, 2.0, 3.9]) for (let x = a + 0.7; x < b2 - 0.5; x += 1.35) { if (Math.random() < 0.12) continue; bx(cbW, 1.2, 0.12, 1.0, x, y + 0.13, zr, 0xb08850); P(x, y + 0.8, zr, 1.15, 1.2, 0.95, Math.random() < 0.5 ? 0 : Math.PI, Math.random() < 0.55 ? 'wrap' : 'carton', 'front'); }
+    col(a - 0.1, b2 + 0.1, zr - 0.62, zr + 0.62);
+  }
+  for (const z of [191.5, 212.5]) bx(cbW, 120, 0.01, 0.12, -35, 0.06, z, YEL);
+  for (let k = 0; k < 10; k++) { const x = -53 + (k % 5) * 1.0, z = 191 + Math.floor(k / 5) * 1.2; bx(cbW, 0.8, 1.7, 0.7, x, 0.95, z, 0x9aa1a8); bx(cbW, 0.7, 1.2, 0.6, x, 0.85, z, [0xb8864b, 0x2e86c1, 0xc0392b, 0x27ae60][k % 4]); }
+  col(-53.5, -48.5, 190.6, 192.6);
+  for (let k = 0; k < 6; k++) { const x = 14 + (k % 3) * 1.5, z = 195 + Math.floor(k / 3) * 1.5; bx(cbW, 1.2, 0.14, 1.0, x, 0.07, z, 0xb08850); P(x, 0.75, z, 1.15, 1.2, 0.95, 0, k % 2 ? 'wrap' : 'carton', 'front'); }
+  col(13.3, 17.7, 194.4, 196.4 + 1.5);
+  // baler (cardboard crusher)
+  const BLX = -34.5, BLZ = 213.2; bx(cbW, 2.6, 3.2, 2.0, BLX, 1.6, BLZ, 0x7d858d); bx(cbW, 2.62, 0.25, 2.02, BLX, 2.2, BLZ, YEL); bx(cbW, 2.0, 1.2, 0.05, BLX, 1.4, BLZ - 1.02, 0x2b2e33); bx(cbW, 0.4, 0.5, 0.15, BLX + 1.0, 1.4, BLZ - 1.1, 0xdcdcdc);
+  sph(cbW, 0.06, BLX + 0.92, 1.5, BLZ - 1.18, 0x16a34a); sph(cbW, 0.06, BLX + 1.08, 1.5, BLZ - 1.18, 0xe2001a); col(BLX - 1.3, BLX + 1.3, BLZ - 1.0, BLZ + 1.0);
+  const baleM = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 0.8, 0.8), M(0xa0784a), 8); baleM.count = 0; baleM.frustumCulled = false; inn.add(baleM);
+  // dock leveller + control panel + rapid door frame
+  bx(cbW, 3, 0.05, 5.6, X1 - 1.6, 0.06, 201, 0x6d7278); for (let z = 198.4; z < 204; z += 0.8) bx(cbW, 0.4, 0.01, 0.4, X1 - 3.0, 0.09, z, z % 1.6 < 0.8 ? YEL : 0x111111);
+  bx(cbW, 0.12, 0.7, 0.45, X1 - 0.25, 1.4, 196.2, 0xdcdcdc); sph(cbW, 0.05, X1 - 0.32, 1.6, 196.08, 0x16a34a); sph(cbW, 0.05, X1 - 0.32, 1.45, 196.08, 0xe2001a); sph(cbW, 0.05, X1 - 0.32, 1.3, 196.08, 0xffc107);
+  bx(cbW, 0.12, 0.5, 0.35, X1 - 0.25, 1.4, 194.9, 0x2b2e33); sph(cbW, 0.06, X1 - 0.32, 1.4, 194.9, 0x2196f3);
+  for (const x of [-46.2, -40.8]) bx(cbS, 0.35, 4.3, 0.5, x, 2.15, SZ, YEL);
+  bx(cbS, 5.8, 0.6, 0.6, -43.5, 4.35, SZ, 0x8e959c);
+  const rdM = new THREE.MeshLambertMaterial({ color: 0x1f5fbf, side: THREE.DoubleSide }); const rdoor = new THREE.Mesh(new THREE.PlaneGeometry(5, 4.0), rdM); rdoor.position.set(-43.5, 2.05, SZ); inn.add(rdoor);
+  const rdWin = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), glassM); rdWin.position.set(0, 0.6, 0.01); rdoor.add(rdWin);
+  const sStaff = sign(384, 128, (c, w, h) => { c.fillStyle = '#ffd500'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.font = 'bold 40px Arial'; c.textAlign = 'center'; c.fillText('WAREHOUSE', w / 2, 52); c.font = 'bold 28px Arial'; c.fillText('Staff only · press button', w / 2, 98); });
+  sp(sStaff, 2.2, 0.72, -43.5, 4.95, SZ - 0.32, Math.PI, 0, false);
+  const sSafety = sign(512, 256, (c, w, h) => { c.fillStyle = '#1e7d43'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 40px Arial'; c.textAlign = 'center'; c.fillText('SAFETY FIRST', w / 2, 60); c.font = 'bold 26px Arial'; ['Hi-vis in the yard', 'Pallet trucks: walk only', 'Keep fire exits clear', '0 days since a spill 🙂'].forEach((t, k) => c.fillText(t, w / 2, 110 + k * 36)); });
+  sp(sSafety, 2.4, 1.2, -60, 2.0, SZ + 0.18, 0, 0, false);
+  const sFE = sign(256, 96, (c, w, h) => { c.fillStyle = '#16a34a'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🏃 FIRE EXIT →', w / 2, h / 2); });
+  sp(sFE, 1.2, 0.45, X0 + 0.25, 2.6, 205, Math.PI / 2, 0, false); sp(sFE, 1.2, 0.45, X0 + 0.25, 2.6, 160, Math.PI / 2, 0, false); sp(sFE, 1.2, 0.45, X1 - 0.25, 2.6, 160, -Math.PI / 2, 0, false);
+
+  /* ================= v9.6 FLOOR FILL: pallets, dump bins, trolleys, roll cages, ducts, track lights, bunting, Christmas ================= */
+  const KRAFT6 = [0xb8864b, 0xa9773f, 0xc4955a];
+  const pallet6 = (x, z, ry = 0) => { const c = Math.cos(ry), s = Math.sin(ry); const at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    bx(cbS, 1.2, 0.03, 1.0, x, 0.15, z, 0xc8a26a, ry); for (const lz of [-0.42, 0, 0.42]) { const [px, pz] = at(0, lz); bx(cbS, 1.2, 0.1, 0.12, px, 0.07, pz, 0x9c7a46, ry); } };
+
+  const cases6 = (x, z, ry, key, tiers) => { for (let t = 0; t < tiers; t++) { const y = 0.33 + t * 0.34; P(x, y, z, 1.16, 0.32, 0.96, ry, key, 'front'); P(x, y, z, 1.16, 0.32, 0.96, ry + Math.PI, key, 'front'); } };
+  const cartonStack6 = (x, z, ry, n) => { for (let t = 0; t < n; t++) { const y = 0.36 + t * 0.4; const tw = (t % 2) * 0.05; bx(cbS, 1.12 - tw, 0.38, 0.92, x, y, z, pick(KRAFT6), ry + t * 0.04); } bx(cbS, 0.4, 0.004, 0.25, x, 0.17 + n * 0.4 + 0.01, z, 0xffffff, ry); };
+  const dumpBin6 = (x, z, key) => { cy(cbS, 0.46, 0.75, x, 0.375, z, 0x2b2b2b); cy(cbS, 0.48, 0.05, x, 0.77, z, 0xffd500); P(x, 0.79, z, 0.62, 0.04, 0.62, Math.random() * 3, key, 'top'); sp2(pick(sPrice), 0.4, 0.3, x, 1.15, z, 0, false); bx(cbS, 0.02, 0.35, 0.02, x, 0.95, z, 0x555555); col(x - 0.48, x + 0.48, z - 0.48, z + 0.48); };
+  const COLS_FREE6 = x => [-97.5, -78, -59, -39].every(c => Math.abs(c - x) > 1.6);
+  // pallet6 runs in the gaps between the middle-aisle bays and the freezers
+  for (const zr of [165.5, 171.8]) for (const [a, b2] of BLOCKS) for (let x = a + 1.4; x < b2 - 0.8; x += 3.1) {
+    if (!COLS_FREE6(x)) continue; const ry = Math.random() < 0.5 ? 0 : Math.PI / 2; pallet6(x, zr, ry);
+    const r = Math.random(); if (r < 0.45) cases6(x, zr, 0, vK(pick(GRO_ALL6)), rint(2, 3)); else if (r < 0.7) cartonStack6(x, zr, ry, rint(2, 4)); else { cases6(x, zr, 0, pick(['toys', 'pools', 'plush', 'carton']), 2); }
+    pricePole(x + 0.5, zr + 0.45); col(x - 0.65, x + 0.65, zr - 0.6, zr + 0.6);
+  }
+  // front walkway promo pallets (water, Christmas tins)
+  for (let x = -94; x < -60; x += 3.6) { if (!COLS_FREE6(x)) continue; pallet6(x, 130.2); if (Math.random() < 0.6) cases6(x, 130.2, 0, vK(pick(['water', 'cola', 'juice', 'beer0', 'choc', 'biscuit'])), 3); else cartonStack6(x, 130.2, 0, 3); pricePole(x + 0.55, 129.7); col(x - 0.65, x + 0.65, 129.65, 130.75); }
+  // dump bins between fruit & veg and the middle aisle
+  for (const [a, b2] of BLOCKS) for (let x = a + 1.5; x < b2 - 0.5; x += 4.2) if (COLS_FREE6(x)) dumpBin6(x, 151.1, pick(['sweets', 'crisps', 'choc', 'apple', 'orange', 'potato']));
+  // entrance lobby: Christmas pallets + a nested trolley6 bay
+  for (const [x, z, k] of [[-30, 126.5, 'choc'], [-30, 129.6, 'sweets'], [-15.5, 126.5, 'biscuit'], [-15.5, 129.6, 'juice']]) { pallet6(x, z); cases6(x, z, 0, vK(k), 3); pricePole(x + 0.55, z - 0.5); col(x - 0.65, x + 0.65, z - 0.55, z + 0.55); }
+  const trolley6 = (x, z, ry, b = cbS) => { const c = Math.cos(ry), s = Math.sin(ry), at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    let [px, pz] = at(0, 0); bx(b, 0.56, 0.36, 0.82, px, 0.72, pz, 0xa9b0b7, ry); bx(b, 0.5, 0.02, 0.76, px, 0.55, pz, 0x8a9198, ry);
+    [px, pz] = at(0, 0.44); bx(b, 0.58, 0.05, 0.05, px, 1.0, pz, BLUE, ry); for (const lx of [-0.24, 0.24]) for (const lz of [-0.36, 0.36]) { [px, pz] = at(lx, lz); bx(b, 0.04, 0.5, 0.04, px, 0.27, pz, 0x8a9198, ry); bx(b, 0.07, 0.07, 0.04, px, 0.04, pz, 0x222222, ry); } };
+  for (let k = 0; k < 7; k++) trolley6(-7.5 + k * 0.32 * 0, 120.1 + k * 0.26, 0); col(-7.9, -7.1, 119.6, 122.2);
+  for (let k = 0; k < 6; k++) trolley6(-5.6, 120.1 + k * 0.26, 0); col(-6, -5.2, 119.6, 122);
+  sp2(sign(256, 96, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Trolleys', w / 2, h / 2); }), 1.2, 0.45, -6.5, 2.4, 119.6, 0, false);
+  // roll cages + stock in a few aisles (shelf stackers stand next to them)
+  const rollCage6 = (x, z) => { for (const dx of [-0.33, 0.33]) bx(cbS, 0.03, 1.7, 0.8, x + dx, 0.95, z, 0x9aa1a8); bx(cbS, 0.7, 1.7, 0.03, x, 0.95, z - 0.4, 0x9aa1a8); bx(cbS, 0.7, 0.06, 0.8, x, 0.14, z, 0x6d737a); for (let t = 0; t < 3; t++) bx(cbS, 0.6, 0.36, 0.7, x, 0.37 + t * 0.4, z, pick(KRAFT6)); col(x - 0.36, x + 0.36, z - 0.42, z + 0.42); };
+  const STACK_AT6 = [[3, 143], [9, 168], [14, 149], [17, 174]]; STACK_AT6.forEach(([i, z]) => rollCage6(GX[i] + 2.2, z));
+  // ceiling: big ducts, track lights, cable trays
+  for (const zd of [141, 166]) { cy(cbS, 0.42, X1 - X0 - 2, (X0 + X1) / 2, 6.35, zd, 0xc3c8cd, 0, Math.PI / 2); for (let x = X0 + 4; x < X1 - 2; x += 6) cy(cbS, 0.45, 0.08, x, 6.35, zd, 0x9aa1a8, 0, Math.PI / 2); for (let x = X0 + 6; x < X1 - 2; x += 12) bx(cbS, 0.03, 0.8, 0.03, x, 6.8, zd, 0x555555); }
+  for (const zt of [134.5, 153, 176.5]) { bx(cbS, X1 - X0 - 4, 0.05, 0.08, (X0 + X1) / 2, 5.6, zt, 0x1b1b1b); for (let x = X0 + 3; x < X1 - 3; x += 2.6) { bx(cbS, 0.12, 0.2, 0.12, x, 5.47, zt, 0x111111); bx(lbS, 0.09, 0.02, 0.09, x, 5.36, zt, 0xfff3d6); } }
+  // dark back wall band with big section names
+  bx(cbS, X1 - X0 - 0.4, 3.9, 0.04, (X0 + X1) / 2, 5.0, SZ - 0.14, 0x262a31);
+  bx(cbS, 0.04, 3.2, SZ - FZ - 14, X1 - 0.24, 5.3, (FZ + SZ) / 2 + 6, 0x262a31);
+  const bigT6 = (t, colr) => sign(768, 128, (c, w, h) => { c.fillStyle = colr; c.font = '900 92px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; fitT(c, t, w - 20, 92, '900'); c.fillText(t, w / 2, h / 2 + 4); });
+  [['Drinks', 148, '#ffd500'], ['Household', 162, '#ffffff'], ['Health & Beauty', 176, '#7fdbff']].forEach(([t, z, colr]) => sp(bigT6(t, colr), 9, 1.5, X1 - 0.3, 5.3, z, -Math.PI / 2, 0, false));
+  // bunting (two drooping halves per span) + hanging Christmas stars
+  const sBunt6 = sign(1024, 64, (c, w, h) => { c.strokeStyle = '#333'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 4); c.lineTo(w, 4); c.stroke(); const cs = ['#0a50a1', '#ffd500', '#e2001a', '#ffffff', '#16a34a']; for (let i = 0; i < 26; i++) { c.fillStyle = cs[i % 5]; c.beginPath(); c.moveTo(i * 40 + 2, 5); c.lineTo(i * 40 + 36, 5); c.lineTo(i * 40 + 19, h - 2); c.fill(); } });
+  for (const zb of [137.5, 157.3, 183]) for (let x = X0 + 1; x < X1 - 8; x += 8) for (const [hx, rz] of [[2, -0.05], [6, 0.05]]) addG(sBunt6.pg.bIn, UPLN, x + hx, 5.0 - (rz < 0 ? 0.1 : 0.1), zb, 4.02, 0.32, 1, 0, 0, null, sBunt6.uv, rz);
+  const sStar6 = sign(256, 256, (c, w, h) => { c.translate(w / 2, h / 2); c.fillStyle = '#ffd500'; c.strokeStyle = '#e2a400'; c.lineWidth = 6; c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 48 : 118, a = i * Math.PI / 5 - Math.PI / 2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#fff8c4'; c.beginPath(); c.arc(0, 0, 22, 0, 7); c.fill(); });
+  const sFlake6 = sign(256, 256, (c, w, h) => { c.translate(w / 2, h / 2); c.strokeStyle = '#e8f6ff'; c.lineWidth = 14; c.lineCap = 'round'; for (let i = 0; i < 6; i++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -112); c.moveTo(0, -70); c.lineTo(-30, -96); c.moveTo(0, -70); c.lineTo(30, -96); c.stroke(); } });
+  for (const zs of [147, 170]) for (let x = X0 + 6; x < X1 - 3; x += 9) { const s = (Math.round(x) % 2) ? sStar6 : sFlake6; bx(cbS, 0.01, 2.0, 0.01, x, 6.2, zs, 0x777777); sp2(s, 0.9, 0.9, x, 4.75, zs, 0, false); sp2(s, 0.9, 0.9, x, 4.75, zs, Math.PI / 2, false); }
+  // v9.6b: fill the entrance lobby (chest freezers, promo stand, dump bins)
+  for (const [xc, zc, len] of [[-29.5, 123.2, 5], [-6, 125.2, 4]]) { bx(cbS, len, 0.85, 1.2, xc, 0.43, zc, WHITE); bx(cbS, len + 0.02, 0.06, 1.22, xc, 0.88, zc, 0x9aa1a8); for (const sd of [-1, 1]) sp(sOff, len, 0.18, xc, 0.72, zc + sd * 0.61, sd > 0 ? 0 : Math.PI, 0, false); for (let x = xc - len / 2 + 0.62; x < xc + len / 2 - 0.3; x += 1.25) for (const sd of [-0.27, 0.27]) P(x, 0.75, zc + sd, 1.18, 0.1, 0.5, 0, pick(['pizza', 'peas', 'icecream', 'chips', 'pizza_b', 'icecream_b']), 'top'); glassP(glS, len, 1.15, xc, 0.9, zc, 0, -Math.PI / 2); pricePole(xc, zc + 0.62); col(xc - len / 2, xc + len / 2, zc - 0.62, zc + 0.62); }
+  for (const [x, z, k] of [[-25.5, 121.6, 'sweets'], [-18.5, 121.6, 'choc'], [-18.5, 124.4, 'crisps'], [-25.5, 125.6, 'biscuit']]) dumpBin6(x, z, k);
+  { const x = -11.5, z = 125.5; bx(cbS, 1.6, 0.12, 1.6, x, 0.06, z, 0x0a50a1); for (let t = 0; t < 4; t++) { const s = 1.4 - t * 0.3; bx(cbS, s, 0.32, s, x, 0.28 + t * 0.34, z, [0xc62828, 0x2e7d32, 0xc62828, 0x2e7d32][t]); P(x, 0.28 + t * 0.34, z + s / 2 + 0.01, s * 0.9, 0.28, 0.02, 0, pick(['choc', 'biscuit', 'sweets', 'choc_b']), 'front'); } cy(cbS, 0.02, 1.2, x, 2.0, z, 0x777777); sp2(sign(256, 128, (c, w, h) => { c.fillStyle = '#c62828'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '900 40px Arial'; c.textAlign = 'center'; c.fillText('Christmas', w / 2, 52); c.fillStyle = '#ffd500'; c.font = '900 34px Arial'; c.fillText('Treats', w / 2, 98); }), 1.0, 0.5, x, 2.75, z, 0, false); col(x - 0.8, x + 0.8, z - 0.8, z + 0.8); }
+  // coloured wall frieze (blue / yellow / red bands with fresh-food strip)
+  const sFrieze = sign(1024, 96, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd500'; c.fillRect(0, 0, w, 10); c.fillStyle = '#e2001a'; c.fillRect(0, h - 10, w, 10); const em = ['🍎', '🥖', '🧀', '🥦', '🍌', '🥕', '🍓', '🥛', '🍞', '🍊', '🥩', '🍇']; c.font = '52px serif'; c.textBaseline = 'middle'; for (let i = 0; i < 12; i++) c.fillText(em[i], 14 + i * 85, h / 2 + 2); });
+  for (let z = FZ + 2; z < SZ - 2; z += 6) { sp(sFrieze, 6, 0.56, X0 + 0.22, 6.5, z + 3, Math.PI / 2, 0, false); sp(sFrieze, 6, 0.56, X1 - 0.28, 6.5, z + 3, -Math.PI / 2, 0, false); }
+  for (let x = X0 + 1; x < X1 - 5; x += 6) sp(sFrieze, 6, 0.56, x + 3, 6.75, SZ - 0.18, Math.PI, 0, false);
+  // v9.6b: promo run down the wide walkway between fresh and the grocery aisles
+  for (const [z0, z1] of [[136.5, 155.5], [161, 180]]) for (let z = z0; z <= z1; z += 2.7) { const r = Math.random(); if (r < 0.35) dumpBin6(-37.2, z, pick(['sweets', 'crisps', 'choc', 'orange', 'apple'])); else { pallet6(-37.2, z, Math.PI / 2); if (r < 0.75) cases6(-37.2, z, Math.PI / 2, vK(pick(GRO_ALL6)), rint(2, 3)); else cartonStack6(-37.2, z, Math.PI / 2, rint(2, 4)); pricePole(-36.7, z - 0.55); col(-37.75, -36.65, z - 0.65, z + 0.65); } }
+
+  /* ================= PEOPLE: instanced shoppers + staff (8 draw calls total) ================= */
+  const MAXN = LOW ? 44 : 96;
+  const mkI = (geo) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), MAXN); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; ppl.add(m); return m; };
+  const BG = new THREE.BoxGeometry(1, 1, 1);
+  const legsM = mkI(BG), torsoM = mkI(BG), armsM = mkI(BG), headM = mkI(new THREE.SphereGeometry(0.5, 8, 6)), hairM = mkI(BG), trM = mkI(BG), trIn = mkI(BG), hdlM = mkI(BG);
+  const PARTS = [legsM, torsoM, armsM, headM, hairM, trM, trIn, hdlM];
+  const COLS_T = [0xc0392b, 0x2471a3, 0x27ae60, 0x7d3c98, 0xf39c12, 0x34495e, 0xe91e63, 0x16a085, 0x95a5a6, 0xd35400, 0x5d6d7e, 0xffffff];
+  const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac], HAIR = [0x2b1b0e, 0x6b4423, 0xd4a017, 0x111111, 0xa0522d, 0xbbbbbb];
+  const PPL = []; const _o = new THREE.Object3D(), _cc = new THREE.Color();
+  const CROSS = [132, 158, 183.4], COLX = [-78, -78, -59, -39, ...GX.slice(0, 19).map(x => x + 1.6), 28.4];
+  const nearestCross = z => CROSS.reduce((a, b2) => Math.abs(b2 - z) < Math.abs(a - z) ? b2 : a, CROSS[0]);
+  const addP = (o) => { const p = Object.assign({ x: 0, z: 0, yaw: 0, path: [], wait: 0, spd: rnd(0.9, 1.3), sc: rnd(0.9, 1.06), ph: Math.random() * 6, kind: rint(0, 2), stage: 'browse', stops: rint(2, 5), y: 0, hidden: false, lx: o.fixed ? 0 : rnd(-0.45, 0.45), lz: o.fixed ? 0 : rnd(-0.6, 0.6) }, o); const i = PPL.length; PPL.push(p);
+    _cc.setHex(o.staff ? 0x0a2f6b : pick([0x22313f, 0x2c3e50, 0x34495e, 0x1b2631, 0x5d4037, 0x283747])); legsM.setColorAt(i, _cc); _cc.setHex(o.staff ? 0x0a50a1 : pick(COLS_T)); torsoM.setColorAt(i, _cc); armsM.setColorAt(i, _cc);
+    _cc.setHex(pick(SKIN)); headM.setColorAt(i, _cc); _cc.setHex(pick(HAIR)); hairM.setColorAt(i, _cc); _cc.setHex(0xa9b0b7); trM.setColorAt(i, _cc); _cc.setHex(pick([0xc0392b, 0x27ae60, 0xf1c40f, 0x2980b9])); trIn.setColorAt(i, _cc); _cc.setHex(o.staff ? YEL : BLUE); hdlM.setColorAt(i, _cc); return p; };
+  const pathTo = (p, tx, tz) => { const cz = nearestCross(p.z), onCol = COLX.some(c => Math.abs(c - p.x) < 0.3); const pts = []; if (!onCol || Math.abs(cz - p.z) > 0.2) pts.push([p.x, cz]); const rz = nearestCross(tz); pts.push([tx, onCol || true ? cz : rz]); if (Math.abs(tz - cz) > 0.1) pts.push([tx, tz]); return pts; };
+  const pickCol = () => Math.random() < 0.55 ? pick([-78, -59, -39, -39, 28.4]) : pick(COLX);
+  const browse = p => { const cx = pickCol(), tz = rnd(134, 182); p.path = pathTo(p, cx, tz); p.stage = 'browse'; };
+  const checkout = p => { const useSco = Math.random() < 0.4; if (useSco) { const s = pick(SCOS); p.path = [...pathTo(p, s.x, 132), [s.x, 123.6]]; p.after = 'pay'; } else { const L = pick(LANES); const qx = L.x - 0.95; p.path = [...pathTo(p, qx, 132), [qx, rnd(124, 128)], [qx, 121.2]]; p.after = 'pay'; } p.stage = 'checkout'; };
+  const leave = p => { p.path = [[p.x, 119.4], [D2, 119.4], [D2, 112], [rnd(-90, 20), rnd(84, 110)]]; p.stage = 'leave'; };
+  const enter = p => { p.hidden = false; p.x = D1 + rnd(-0.8, 0.8); p.z = 108; p.path = [[p.x, 120], [p.x, 132]]; p.stage = 'enter'; p.stops = rint(2, 5); };
+  for (let i = 0; i < MAXN - 13; i++) { const p = addP({}); p.x = pickCol(); p.z = rnd(134, 182); if (i % 5 === 0) { p.x = rnd(-90, 20); p.z = nearestCross(rnd(130, 186)); } browse(p); p.wait = rnd(0, 4); }
+  // staff: 5 seated cashiers, SCO attendant, bakery colleague, two warehouse colleagues
+  LANES.slice(0, 5).forEach(L => addP({ staff: true, fixed: true, x: L.x + 1.15, z: 121.9, yaw: -Math.PI / 2, y: -0.42, kind: 0 }));
+  addP({ staff: true, fixed: true, x: -47.5, z: 127.7, yaw: Math.PI, kind: 0 }); addP({ staff: true, fixed: true, x: -97.4, z: 168.8, yaw: -Math.PI / 2, kind: 0 });
+  STACK_AT6.forEach(([gi, z], k) => addP({ staff: true, fixed: true, x: GX[gi] + 1.7, z: z + (k % 2 ? 0.6 : -0.6), yaw: Math.PI / 2, kind: 0 }));
+  addP({ staff: true, fixed: true, x: 18, z: 198, yaw: 0, kind: 2 }); addP({ staff: true, fixed: true, x: -45, z: 205, yaw: Math.PI / 2, kind: 0 });
+  PARTS.forEach(m => { m.count = PPL.length; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+  const part = (m, i, p, ox, oy, oz, sx, sy, sz) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); _o.position.set(p.x + p.lx + ox * c + oz * s, oy + p.y, p.z + p.lz - ox * s + oz * c); _o.rotation.set(0, p.yaw, 0); _o.scale.set(sx, sy, sz); _o.updateMatrix(); m.setMatrixAt(i, _o.matrix); };
+  const stepPeople = (dt, draw) => {
+    const evac = !!X.evac, closed = !!X.closed;
+    PPL.forEach((p, i) => {
+      if (!p.fixed) {
+        if (evac && p.stage !== 'leave' && p.stage !== 'gone') { leave(p); if (p.z > 129) p.path.unshift([p.x, nearestCross(p.z)], [-17, 132]); p.wait = 0; p.spd = 1.8; }
+        if (p.stage === 'gone') { if (!evac) { p.respawn -= dt; if (p.respawn <= 0) enter(p); } }
+        else if (p.wait > 0) p.wait -= dt;
+        else if (p.path.length) { const [tx, tz] = p.path[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < 0.08) { p.path.shift(); } else { const st = Math.min(d, p.spd * dt); p.x += dx / d * st; p.z += dz / d * st; p.yaw = Math.atan2(dx, dz); } }
+        else {
+          if (p.stage === 'browse' || p.stage === 'enter') { p.stops--; p.yaw += (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2; p.wait = rnd(2, 6); if (p.stops <= 0) checkout(p); else p.path = pathTo(p, pickCol(), rnd(134, 182)); }
+          else if (p.stage === 'checkout') { p.wait = rnd(5, 9); p.stage = 'paid'; }
+          else if (p.stage === 'paid') { VC.sales++; leave(p); }
+          else if (p.stage === 'leave') { p.stage = 'gone'; p.hidden = true; p.respawn = rnd(3, 12); }
+        }
+      }
+      if (!draw) return;
+      const walk = !p.fixed && p.wait <= 0 && p.path.length && !p.hidden, bob = walk ? Math.abs(Math.sin(VC.t * 7 + p.ph)) * 0.04 : 0, k = p.sc, hid = p.hidden ? 0.0001 : 1;
+      if (p.hidden) { PARTS.forEach(m => part(m, i, p, 0, -20, 0, 0.0001, 0.0001, 0.0001)); return; }
+      part(legsM, i, p, 0, 0.42 * k + bob, 0, 0.34 * k, 0.84 * k, 0.2 * k); part(torsoM, i, p, 0, 1.12 * k + bob, 0, 0.46 * k, 0.58 * k, 0.27 * k);
+      part(armsM, i, p, 0, 1.12 * k + bob + (walk ? Math.sin(VC.t * 7 + p.ph) * 0.03 : 0), 0.02, 0.64 * k, 0.13 * k, 0.15 * k);
+      part(headM, i, p, 0, 1.6 * k + bob, 0, 0.25 * k, 0.28 * k, 0.25 * k); part(hairM, i, p, 0, 1.7 * k + bob, -0.03, 0.26 * k, 0.12 * k, 0.26 * k);
+      if (p.kind === 2) { part(trM, i, p, 0, 0.7, 0.75, 0.55, 0.42, 0.85); part(trIn, i, p, 0, 0.84, 0.75, 0.45, 0.2, 0.7); part(hdlM, i, p, 0, 1.0, 0.33, 0.56, 0.05, 0.05); }
+      else if (p.kind === 1) { part(trM, i, p, 0.34, 0.62, 0.1, 0.34 * hid, 0.2, 0.26); part(trIn, i, p, 0.34, 0.74, 0.1, 0.27, 0.1, 0.2); part(hdlM, i, p, 0, -9, 0, 0.0001, 0.0001, 0.0001); }
+      else { part(trM, i, p, 0, -9, 0, 0.0001, 0.0001, 0.0001); part(trIn, i, p, 0, -9, 0, 0.0001, 0.0001, 0.0001); part(hdlM, i, p, 0, -9, 0, 0.0001, 0.0001, 0.0001); }
+    });
+    if (draw) PARTS.forEach(m => { m.instanceMatrix.needsUpdate = true; });
+  };
+
+  /* ================= UI helpers (modal mini-games) ================= */
+  if (!document.getElementById('css95')) { const st = document.createElement('style'); st.id = 'css95'; st.textContent = `
+    .vc95 .vcHead{display:flex;align-items:center;gap:10px;margin-bottom:8px}.vc95 .vcLogo{width:42px;height:42px;border-radius:6px;background:#0a50a1;display:flex;align-items:center;justify-content:center}.vc95 .vcLogo i{width:30px;height:30px;border-radius:50%;background:#ffd500;border:3px solid #e2001a;display:block}
+    .vc95 .vcItems{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.vc95 .vcItems button{padding:9px 6px;border:0;border-radius:10px;background:#eef3fb;font:inherit;font-weight:700;color:#0a2f6b;text-align:left}
+    .vc95 .vcItems button.done{background:#d7f5df;color:#1e7d43;text-decoration:line-through}.vc95 .vcTot{display:flex;justify-content:space-between;font-size:20px;font-weight:900;background:#0a50a1;color:#fff;border-radius:10px;padding:8px 12px}
+    .vc95 .vcBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.vc95 .vcBtns button{flex:1;min-width:120px;padding:12px;border:0;border-radius:12px;font:inherit;font-weight:800;color:#fff;background:#0a50a1}.vc95 .vcBtns .g{background:#16a34a}.vc95 .vcBtns .r{background:#e2001a}.vc95 .vcBtns .y{background:#ffd500;color:#0a2f6b}
+    .vc95 .vcRcpt{font:13px/1.35 monospace;background:#fff;border:1px dashed #999;padding:10px;white-space:pre;color:#111;max-height:240px;overflow:auto}.vc95 .vcScr{background:#0a50a1;color:#fff;border-radius:12px;padding:14px;text-align:center}`; document.head.appendChild(st); }
+  const ITEMS = [['Bananas 5pk', 89], ['Whole Milk 2L', 145], ['Corn Flakes 500g', 119], ['Sliced Loaf 800g', 75], ['Free Range Eggs 6', 139], ['Mature Cheddar 400g', 249], ['Baked Beans 4pk', 199], ['Spring Water 6x1.5L', 135], ['Fizz Cola 2L', 99], ['Croissant', 35], ['Pink Doughnut', 45], ['Garden Peas 1kg', 109], ['Stonebake Pizza', 179], ['Chicken Breast 600g', 349], ['Beef Mince 500g', 299], ['Crunchies 6pk', 129], ['Jelly Bears', 79], ['Kitchen Towel 2pk', 165], ['Soft Rolls 9pk', 349], ['Strawberries 400g', 129], ['Apples 6pk', 129], ['Plush Bear', 799], ['Snorkel Set', 499], ['Vanilla Tub 2L', 149], ['Basmati Rice 1kg', 125], ['Tea Bags 80', 109], ['Mince Pies 6pk', 109], ['Washing Gel', 399]];
+  const SECTION_ITEMS = { produce: [['Bananas 5pk', 89], ['Apples 6pk', 129], ['Strawberries 400g', 129], ['Broccoli', 49], ['Lemons 4pk', 69]], bakery: [['Croissant', 35], ['Pink Doughnut', 45], ['Sliced Loaf 800g', 75], ['Choc Cookie', 39], ['Bread Rolls 6pk', 85]], middle: [['Plush Bear', 799], ['Snorkel Set', 499], ['Paddling Pool', 1499], ['Bubble Wand', 249], ['Toy Kitchen', 999]], frozen: [['Stonebake Pizza', 179], ['Garden Peas 1kg', 109], ['Vanilla Tub 2L', 149], ['Oven Chips 1.5kg', 159]], chilled: [['Chicken Breast 600g', 349], ['Beef Mince 500g', 299], ['Mature Cheddar 400g', 249], ['Whole Milk 2L', 145]], grocery: [['Corn Flakes 500g', 119], ['Baked Beans 4pk', 199], ['Fusilli 500g', 55], ['Fizz Cola 2L', 99], ['Tea Bags 80', 109], ['Kitchen Towel 2pk', 165]] };
+  const head = sub => `<div class="vcHead"><div class="vcLogo"><i></i></div><div><b>Lido</b><br><small>${sub}</small></div></div>`;
+  const beep = () => { try { tone(1850, 0.07, 'square', 0.06); } catch (e) {} };
+  const rcpt = (items, how, extra) => { const L = ['      LIDO', '   across from the Aldi', '  ' + new Date().toLocaleString('en-GB'), '--------------------------']; let t = 0; for (const [n, p] of items) { t += p; L.push(n.slice(0, 18).padEnd(19) + (p / 100).toFixed(2).padStart(7)); } L.push('--------------------------', 'TOTAL'.padEnd(19) + (t / 100).toFixed(2).padStart(7), how.padEnd(19) + (t / 100).toFixed(2).padStart(7)); if (extra) L.push(extra); L.push('', ' Thank you for shopping', '   at Lido!'); return L.join('\n'); };
+  const B$ = () => document.getElementById('infoB');
+  const bind = (map) => { const b = B$(); if (!b) return; for (const [id, fn] of Object.entries(map)) { const el = b.querySelector('#' + id); if (el) el.onclick = fn; } };
+
+  /* --- staffed till: Lido POS screen (look up / QMS bar, receipt list, function keys, keypad) --- */
+  if (!document.getElementById('cssPos')) { const st = document.createElement('style'); st.id = 'cssPos'; st.textContent = `
+    .card.lidoPosCard{max-width:100%;padding:6px;border-radius:12px;background:#d9dcdf}.card.lidoPosCard>h2{font-size:14px;margin:0 0 4px}
+    .lpos{font:11px/1.2 Arial,Helvetica,sans-serif;color:#111;user-select:none}.lpos button{font:inherit;border:0;border-radius:6px;padding:0;cursor:pointer;color:#111;box-shadow:0 1px 0 rgba(0,0,0,.25)}
+    .lpos .lpTop{display:flex;align-items:center;background:#3a3d42;color:#fff;border-radius:6px;padding:4px 8px;gap:12px}.lpos .lpTop .lpIc{display:flex;flex-direction:column;align-items:center;font-size:9px;color:#d6d9dc}.lpos .lpTop .lpIc b{font-size:15px}.lpos .lpTop .lpTot{margin-left:auto;font-size:26px;font-weight:700}
+    .lpos .lpBelt{display:flex;gap:4px;overflow-x:auto;padding:4px 0}.lpos .lpBelt button{flex:0 0 auto;background:#fff;padding:4px 6px;font-size:10px;text-align:left}.lpos .lpBelt button.lpDone{opacity:.35}.lpos .lpBelt small{color:#555}
+    .lpos .lpMain{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}.lpos .lpRc{background:#fff;border-radius:6px;height:150px;overflow:auto}.lpos .lpRc .lpH{display:flex;justify-content:flex-end;padding:3px 6px;border-bottom:1px solid #ccc;color:#555;font-weight:700}
+    .lpos .lpLn{display:flex;justify-content:space-between;padding:3px 6px;border-bottom:1px solid #eee}.lpos .lpLn.lpSel{background:#cfe4ff}.lpos .lpLn b{display:block;font-size:11px}.lpos .lpLn small{color:#555}.lpos .lpLn .lpV{font-weight:700;align-self:center}.lpos .lpLn.lpNeg .lpV{color:#c00}
+    .lpos .lpFk{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:34px;gap:3px;margin-top:5px}.lpos .lpFk button{font-size:9px;line-height:1.05;padding:2px}.lpos .lpG{background:#3fae49;color:#fff!important}.lpos .lpR{background:#e2001a;color:#fff!important}.lpos .lpW{background:#fff}.lpos .lpX{background:#c9cccf;color:#888!important}.lpos .lpPk{background:#ef6f86;color:#fff!important}.lpos .lpTall{grid-row:span 2}
+    .lpos .lpTabs{display:flex;gap:3px;margin-top:5px}.lpos .lpTabs button{flex:1;background:#b9bdc1;padding:6px 2px;font-size:10px}.lpos .lpTabs button.lpOn{background:#fff;font-weight:700}
+    .lpos .lpSi{display:flex;gap:3px}.lpos .lpSi input{flex:1;min-width:0;border:1px solid #888;border-radius:6px;padding:6px;font:13px Arial;background:#fff}.lpos .lpSi button{width:30px;background:#fff;font-size:14px}
+    .lpos .lpVd{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:4px 0}.lpos .lpVd button{padding:8px 2px}
+    .lpos .lpKp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr);grid-auto-rows:34px;gap:3px}.lpos .lpKp .lpN{background:#cde7f7;font-size:16px}.lpos .lpKp .lpQ{background:#1f63c6;color:#fff!important}.lpos .lpKp .lpS{background:#ffd500;font-weight:700}
+    .lpos .lpMsg{background:#fff8c4;border-radius:6px;padding:4px 6px;margin-top:4px;min-height:14px;font-size:10px}.lpos .lpPay{background:#fff;border-radius:6px;padding:10px;text-align:center}.lpos .lpPay .lpBig{font-size:30px;font-weight:700;margin:4px 0}
+    .lpos .lpPay .lpRow{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}.lpos .lpPay button{padding:12px 4px;font-size:13px;font-weight:700}.lpos .lpPlu{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}.lpos .lpPlu button{background:#fff;padding:6px 3px;font-size:10px}`; document.head.appendChild(st); }
+  const CODES = ITEMS.map((it, i) => ({ name: it[0], p: it[1], ean: String(5012340 + i * 7), plu: String(100 + i) }));
+  const PLU_SHOW = CODES.filter(c => /Croissant|Doughnut|Loaf|Bananas|Apples|Strawberr|Rolls|Mince Pies|Cookie/.test(c.name));
+  const TILL = { lane: null, belt: [], lines: [], sel: -1, inp: '', mul: 1, stage: 'scan', tab: 'sales', served: 0, mgr: false, pinMode: false, msg: '', staff: false, last: '' };
+  const newTillCust = () => { TILL.belt = []; const n = rint(4, 8); for (let i = 0; i < n; i++) { const c = pick(CODES); TILL.belt.push({ c, done: false, q: Math.random() < 0.25 ? 2 : 1 }); } TILL.lines = []; TILL.sel = -1; TILL.inp = ''; TILL.mul = 1; TILL.stage = 'scan'; TILL.mgr = false; TILL.staff = false; TILL.msg = `${pick(['🙂', '😀', '👵', '👨‍🦰', '👩', '🧔', '👦'])} New customer – scan the ${n} items on the belt (tap them, or type the EAN/PLU).`; };
+  const addLine = (name, unit, qty = 1) => { const ex = TILL.lines.findIndex(l => l.name === name && l.unit === unit && unit > 0); if (ex >= 0 && TILL.mul === 1) { TILL.lines[ex].qty += qty; TILL.sel = ex; } else { TILL.lines.push({ name, unit, qty: qty * TILL.mul }); TILL.sel = TILL.lines.length - 1; } TILL.mul = 1; beep(); };
+  const tillTotal = () => { let t = TILL.lines.reduce((a, l) => a + l.unit * l.qty, 0); if (TILL.staff) t -= Math.round(t * 0.1); return t; };
+  const p2 = v => (v < 0 ? '-' : '') + (Math.abs(v) / 100).toFixed(2);
+  const scanCode = (kind) => { const v = TILL.inp.trim(); if (!v) { TILL.msg = `Type a ${kind} first.`; return; } const c = CODES.find(c => c[kind.toLowerCase()] === v); TILL.inp = ''; if (!c) { try { tone(220, 0.25, 'square', 0.06); } catch (e) {} TILL.msg = `❌ ${kind} ${v} not found`; return; } addLine(c.name, c.p); const b = TILL.belt.find(b => b.c === c && !b.done); if (b) b.done = true; TILL.msg = `${kind} ${v} → ${c.name}`; };
+  const renderTill = () => {
+    const b = B$(); if (!b) return; const card = b.closest('.card'); if (card) card.classList.add('lidoPosCard');
+    const tot = tillTotal(); let h = `<div class="lpos"><div class="lpTop"><div class="lpIc"><b>🔍</b>look up</div><div class="lpIc"><b>👥</b>QMS</div><div style="font-size:10px;color:#bbb">Till ${TILL.lane.n} · Lido</div><div class="lpTot">£${p2(tot)}</div></div>`;
+    if (TILL.stage === 'pay') {
+      h += `<div class="lpPay"><div>Subtotal – choose payment</div><div class="lpBig">£${p2(tot)}</div><div class="lpRow"><button id="vcCard" class="lpG">💳 Card</button><button id="vcExact" class="lpW">💷 Exact cash</button><button id="vcC10" class="lpW">£10 note</button><button id="vcC20" class="lpW">£20 note</button></div><div class="lpRow"><button id="vcBack" class="lpX">← Back to sale</button></div></div>`;
+    } else if (TILL.stage === 'card') h += `<div class="lpPay"><div>💳 Customer taps card…</div><div class="lpBig">£${p2(tot)}</div><div id="vcAppr">Waiting for terminal…</div></div>`;
+    else if (TILL.stage === 'done') h += `<div class="lpPay"><div>✅ Paid – receipt printed</div><div class="vcRcpt" style="text-align:left;margin-top:6px;font:11px/1.3 monospace;white-space:pre;max-height:230px;overflow:auto;border:1px dashed #999;padding:6px">${TILL.last}</div><div class="lpRow"><button id="vcNext" class="lpG">➡️ Next customer</button><button id="vcCopy" class="lpW">Receipt Copy</button></div></div>`;
+    else {
+      h += `<div class="lpBelt">${TILL.belt.map((x, i) => `<button data-i="${i}" class="${x.done ? 'lpDone' : ''}">${x.q > 1 ? x.q + ' × ' : ''}<b>${x.c.name}</b><br><small>EAN ${x.c.ean} · PLU ${x.c.plu}</small></button>`).join('')}</div><div class="lpMain"><div>`;
+      if (TILL.tab === 'sales') {
+        h += `<div class="lpRc"><div class="lpH">£</div>${TILL.lines.map((l, i) => `<div class="lpLn ${i === TILL.sel ? 'lpSel' : ''} ${l.unit < 0 ? 'lpNeg' : ''}" data-l="${i}"><div><b>${l.name}</b><small>${l.qty} x £${p2(l.unit)}</small></div><div class="lpV">${p2(l.unit * l.qty)}</div></div>`).join('')}${TILL.staff ? `<div class="lpLn lpNeg"><div><b>Staff discount 10%</b></div><div class="lpV">-${p2(Math.round(TILL.lines.reduce((a, l) => a + l.unit * l.qty, 0) * 0.1))}</div></div>` : ''}</div>`;
+        const d = TILL.mgr ? 'lpW' : 'lpX';
+        h += `<div class="lpFk"><button class="lpG" data-f="bag">Plastic Carrier Bag</button><button class="lpG" data-f="hd">Heavy Duty Bag</button><button class="lpR" data-f="mgr">Manager's Code</button><button class="lpW" data-f="lay">Lay Away</button><button class="lpW" data-f="cs">CS Voucher or Gift card Balance</button><button class="lpW lpTall" data-f="staff">Staff Sale</button><button class="lpW" data-f="prt">Receipt Print</button><button class="${d}" data-f="d30">Discount 30%</button><button class="lpPk" data-f="dep">Manual Deposit</button><button class="lpW" data-f="copy">Receipt Copy</button><button class="${d}" data-f="d60">Discount 60%</button></div>`;
+      } else if (TILL.tab === 'plu') h += `<div class="lpRc" style="height:auto;padding:4px"><div class="lpPlu">${PLU_SHOW.map(c => `<button data-plu="${c.plu}"><b>${c.plu}</b><br>${c.name}</button>`).join('')}</div></div>`;
+      else h += `<div class="lpRc" style="height:auto;padding:6px;font-size:10px;line-height:1.4"><b>Till procedures</b><br>• Greet the customer and scan every item.<br>• Ask “Do you need a bag?” – carrier 10p, heavy duty 45p.<br>• Void needs the line selected; Receipt Void clears the sale.<br>• Discounts and refunds need a Manager's Code.<br>• Press Subtotal, then take card or cash.<br>• Count your float at the start and end of the shift.</div>`;
+      h += `<div class="lpTabs"><button data-t="sales" class="${TILL.tab === 'sales' ? 'lpOn' : ''}">Sales</button><button data-t="plu" class="${TILL.tab === 'plu' ? 'lpOn' : ''}">PLU Overview</button><button data-t="proc" class="${TILL.tab === 'proc' ? 'lpOn' : ''}">Till Procedures</button></div></div>`;
+      h += `<div><div class="lpSi"><input id="vcInp" readonly placeholder="${TILL.pinMode ? 'Manager PIN' : 'Scan Item'}" value="${TILL.pinMode ? '•'.repeat(TILL.inp.length) : TILL.inp}"><button data-k="bs">←</button><button data-k="c">C</button></div>${TILL.mul > 1 ? `<div style="font-size:10px;margin-top:2px">Next item × ${TILL.mul}</div>` : ''}<div class="lpVd"><button class="lpR" data-f="void">Void</button><button class="lpR" data-f="rvoid">Receipt Void</button></div>`;
+      h += `<div class="lpKp"><button class="lpN" data-k="7">7</button><button class="lpN" data-k="8">8</button><button class="lpN" data-k="9">9</button><button class="lpQ" data-f="qty">Quantity</button><button class="lpN" data-k="4">4</button><button class="lpN" data-k="5">5</button><button class="lpN" data-k="6">6</button><button class="lpG" data-f="ean">${TILL.pinMode ? 'OK' : 'EAN'}</button><button class="lpN" data-k="1">1</button><button class="lpN" data-k="2">2</button><button class="lpN" data-k="3">3</button><button class="lpG" data-f="plu">PLU</button><button class="lpN" data-k="0">0</button><button class="lpN" data-k="00">00</button><button class="lpN" data-k=".">.</button><button class="lpS" id="vcSub" data-f="sub">Subtotal</button></div><div class="lpMsg">${TILL.msg}</div></div></div>`;
+    }
+    h += '</div>'; b.innerHTML = h;
+    b.querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const x = TILL.belt[+el.dataset.i]; if (!x || x.done) return; x.done = true; const m = TILL.mul; TILL.mul = 1; addLine(x.c.name, x.c.p, x.q * m); TILL.msg = `Scanned ${x.c.name}`; renderTill(); });
+    b.querySelectorAll('[data-l]').forEach(el => el.onclick = () => { TILL.sel = +el.dataset.l; renderTill(); });
+    b.querySelectorAll('[data-t]').forEach(el => el.onclick = () => { TILL.tab = el.dataset.t; renderTill(); });
+    b.querySelectorAll('[data-plu]').forEach(el => el.onclick = () => { TILL.inp = el.dataset.plu; scanCode('PLU'); TILL.tab = 'sales'; renderTill(); });
+    b.querySelectorAll('[data-k]').forEach(el => el.onclick = () => { const k = el.dataset.k; if (k === 'bs') TILL.inp = TILL.inp.slice(0, -1); else if (k === 'c') { TILL.inp = ''; TILL.mul = 1; } else if (TILL.inp.length < 14) TILL.inp += k; try { tone(1200, 0.03, 'square', 0.03); } catch (e) {} renderTill(); });
+    b.querySelectorAll('[data-f]').forEach(el => el.onclick = () => { fn(el.dataset.f); renderTill(); });
+    bind({ vcCard: () => { TILL.stage = 'card'; renderTill(); setTimeout(() => { if (TILL.stage !== 'card') return; try { tone(1400, 0.12, 'sine', 0.08); tone(1900, 0.15, 'sine', 0.08, 0.13); } catch (e) {} finishSale('CARD', 'Contactless APPROVED'); renderTill(); }, 1300); },
+      vcExact: () => { finishSale('CASH £' + p2(tillTotal()), 'CHANGE £0.00'); renderTill(); }, vcC10: () => cash(1000), vcC20: () => cash(2000),
+      vcBack: () => { TILL.stage = 'scan'; renderTill(); }, vcNext: () => { newTillCust(); renderTill(); }, vcCopy: () => { TILL.msg = 'Receipt copy printed'; try { tone(900, 0.2, 'sawtooth', 0.03); } catch (e) {} } });
+  };
+  const cash = given => { const t = tillTotal(); if (given < t) { TILL.msg = `£${p2(given)} isn't enough – ask for more`; TILL.stage = 'scan'; renderTill(); return; } try { tone(880, 0.1, 'triangle', 0.08); tone(660, 0.12, 'triangle', 0.08, 0.1); } catch (e) {} finishSale('CASH £' + p2(given), 'CHANGE £' + p2(given - t)); renderTill(); };
+  const fn = f => {
+    const sel = TILL.lines[TILL.sel];
+    if (f === 'bag') { addLine('Plastic Carrier Bag', 10); TILL.msg = 'Carrier bag 10p'; }
+    else if (f === 'hd') { addLine('Heavy Duty Bag', 45); TILL.msg = 'Heavy duty bag 45p'; }
+    else if (f === 'mgr') { TILL.pinMode = true; TILL.inp = ''; TILL.msg = '🔐 Manager: type the 4-digit PIN, then OK (hint: 1234)'; }
+    else if (f === 'ean' && TILL.pinMode) { const ok = TILL.inp === '1234'; TILL.pinMode = false; TILL.inp = ''; TILL.mgr = ok; TILL.msg = ok ? '✅ Manager approved – discounts unlocked' : '❌ Wrong PIN'; try { tone(ok ? 1500 : 220, 0.2, 'sine', 0.06); } catch (e) {} }
+    else if (f === 'ean') scanCode('EAN');
+    else if (f === 'plu') scanCode('PLU');
+    else if (f === 'qty') { const n = parseInt(TILL.inp, 10); TILL.inp = ''; if (!(n > 0 && n < 100)) { TILL.msg = 'Type a quantity, then press Quantity'; return; } if (sel && sel.unit > 0) { sel.qty = n; TILL.msg = `${sel.name} × ${n}`; } else { TILL.mul = n; TILL.msg = `Next item × ${n}`; } }
+    else if (f === 'void') { if (!sel) { TILL.msg = 'Select a line to void'; return; } TILL.lines.splice(TILL.sel, 1); TILL.sel = TILL.lines.length - 1; TILL.msg = `Voided ${sel.name}`; try { tone(330, 0.15, 'square', 0.05); } catch (e) {} }
+    else if (f === 'rvoid') { TILL.lines = []; TILL.sel = -1; TILL.belt.forEach(b => b.done = false); TILL.msg = 'Receipt voided – start again'; }
+    else if (f === 'lay') TILL.msg = '⏸️ Sale parked (Lay Away) – carry on with this customer';
+    else if (f === 'cs') TILL.msg = `🎁 Gift card balance: £${p2(rint(0, 5000))}`;
+    else if (f === 'staff') { TILL.staff = !TILL.staff; TILL.msg = TILL.staff ? 'Staff sale – 10% off' : 'Staff sale off'; }
+    else if (f === 'prt' || f === 'copy') TILL.msg = TILL.last ? 'Last receipt reprinted' : 'No receipt yet';
+    else if (f === 'd30' || f === 'd60') { if (!TILL.mgr) { TILL.msg = 'Needs Manager\'s Code first'; return; } if (!sel || sel.unit <= 0) { TILL.msg = 'Select an item line'; return; } const pc = f === 'd30' ? 30 : 60; TILL.lines.push({ name: `Discount ${pc}% ${sel.name}`, unit: -Math.round(sel.unit * sel.qty * pc / 100), qty: 1 }); TILL.msg = `${pc}% off ${sel.name}`; }
+    else if (f === 'dep') { const n = parseInt(TILL.inp, 10); TILL.inp = ''; if (!(n > 0 && n < 5000)) { TILL.msg = 'Type the deposit in pence, then Manual Deposit'; return; } TILL.lines.push({ name: 'Bottle Deposit Return', unit: -n, qty: 1 }); TILL.msg = `Deposit -£${p2(n)}`; }
+    else if (f === 'sub') { if (!TILL.lines.length) { TILL.msg = 'Nothing scanned yet'; return; } const left = TILL.belt.filter(b => !b.done).length; TILL.stage = 'pay'; TILL.msg = left ? `${left} item(s) still on the belt!` : ''; }
+  };
+  const finishSale = (how, extra) => { const items = TILL.lines.map(l => [(l.qty > 1 ? l.qty + 'x ' : '') + l.name, l.unit * l.qty]); if (TILL.staff) items.push(['Staff discount 10%', -Math.round(TILL.lines.reduce((a, l) => a + l.unit * l.qty, 0) * 0.1)]); TILL.last = rcpt(items, how, extra); TILL.stage = 'done'; TILL.served++; VC.sales++; VC.tillServed = (VC.tillServed || 0) + 1; try { addXP(4, 'Lido till'); } catch (e) {} };
+  try { if (!window.__lidoSI) { window.__lidoSI = 1; const _si = showInfo; showInfo = function () { const c = document.getElementById('infoB'); const cd = c && c.closest('.card'); if (cd) cd.classList.remove('lidoPosCard'); return _si.apply(this, arguments); }; } } catch (e) {}
+  const openTill = L => enterSeat(L);   // v9.6: 3D seated till (see v95f)
+
+  /* --- self-checkout (shop) --- */
+  const SC = { k: null, items: [], scanned: new Set(), stage: 'welcome' };
+  const scTotal = () => [...SC.scanned].reduce((a, i) => a + SC.items[i][1], 0);
+  const renderSco = () => {
+    const b = B$(); if (!b) return; const all = SC.items.length && SC.scanned.size === SC.items.length;
+    let h = `<div class="vc95">${head(`Self-checkout ${SC.k.n} · card only`)}`;
+    if (SC.stage === 'welcome') h += `<div class="vcScr"><div style="font-size:30px;font-weight:900">Welcome</div>Touch the screen to start<br><small>${VC.basket.length ? `You have ${VC.basket.length} item(s) in your basket` : 'Your basket is empty – we picked a few things for you'}</small></div><div class="vcBtns"><button id="vcStart" class="g">👆 Start</button></div>`;
+    else if (SC.stage === 'scan') { h += `<p>Scan each item, then press Pay.</p><div class="vcItems">${SC.items.map((it, i) => `<button data-i="${i}" class="${SC.scanned.has(i) ? 'done' : ''}">${it[0]}<br><small>${money(it[1])}</small></button>`).join('')}</div><div class="vcTot"><span>To pay</span><span>${money(scTotal())}</span></div>`; if (all) h += `<div class="vcBtns"><button id="vcPay" class="g">💳 Pay</button></div>`; }
+    else if (SC.stage === 'pay') h += `<div class="vcScr">Please tap your card on the reader<br><b style="font-size:26px">${money(scTotal())}</b></div><div class="vcBtns"><button id="vcTap" class="y">💳 Tap card</button></div>`;
+    else h += `<p>✅ Payment approved – thank you!</p><div class="vcRcpt">${rcpt(SC.items, 'CARD', 'Contactless APPROVED')}</div><div class="vcBtns"><button id="vcDone" class="g">👋 Finish</button></div>`;
+    h += '</div>'; b.innerHTML = h;
+    b.querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const i = +el.dataset.i; if (SC.scanned.has(i)) return; SC.scanned.add(i); beep(); renderSco(); });
+    bind({ vcStart: () => { SC.items = VC.basket.length ? VC.basket.slice() : [pick(ITEMS), pick(ITEMS), pick(ITEMS)]; SC.scanned = new Set(); SC.stage = 'scan'; SC.k.scr.material = scrBusy; renderSco(); },
+      vcPay: () => { SC.stage = 'pay'; renderSco(); },
+      vcTap: () => { try { tone(1400, 0.12, 'sine', 0.08); tone(1900, 0.15, 'sine', 0.08, 0.13); } catch (e) {} SC.stage = 'done'; VC.basket = []; VC.sales++; VC.scoPaid = (VC.scoPaid || 0) + 1; SC.k.scr.material = scrThanks; const k = SC.k; setTimeout(() => { k.scr.material = scrWelcome; }, 6000); try { addXP(2, 'Shopped at Lido'); } catch (e) {} renderSco(); },
+      vcDone: () => { closeModal(); S.paused = false; } });
+  };
+  const openSco = k => { SC.k = k; SC.stage = 'welcome'; showInfo(`🛍️ Lido – Self-checkout ${k.n}`, '', 'Close'); renderSco(); };
+
+  /* --- PA / tannoy --- */
+  const PA_LINES = [['🛒 Tills', 'Could another colleague come to the tills please. Thank you.'], ['🥐 Bakery', 'Customers, fresh croissants are now available in our bakery. Get them while they are warm!'], ['🧹 Spill', 'Could a colleague please bring a mop to aisle seven. Thank you.'], ['🕙 Closing', 'Customer announcement. The store will be closing in fifteen minutes. Please make your way to the checkouts.'], ['🎄 Offers', 'Don’t miss this week’s Middle Aisle Magic specials. When they’re gone, they’re gone!'], ['🚚 Delivery', 'Delivery driver to the loading bay please. Delivery driver to the loading bay.']];
+  const chime = () => { try { tone(784, 0.3, 'sine', 0.12); tone(659, 0.3, 'sine', 0.12, 0.32); tone(523, 0.5, 'sine', 0.12, 0.64); } catch (e) {} };
+  const openPA = where => { showInfo(`📢 Tannoy – ${where}`, `<div class="vc95"><p>Press a button to make an announcement over the speakers.</p><div class="vcBtns">${PA_LINES.map((l, i) => `<button data-pa="${i}">${l[0]}</button>`).join('')}</div></div>`, 'Hang up'); B$().querySelectorAll('[data-pa]').forEach(el => el.onclick = () => { const l = PA_LINES[+el.dataset.pa]; chime(); setTimeout(() => { try { speak(l[1]); } catch (e) {} }, 1000); say('📢 “' + l[1] + '”', 4500); VC.paCount = (VC.paCount || 0) + 1; }); };
+  VC.openPA = openPA;
+
+  /* ================= INTERACTIVE BUTTONS ================= */
+  const inV = () => VC.vis;
+  const I = (x, z, r, label, use, prio = 2) => addI({ pos: V(x, 1, z), r, prio, label: () => (VC.near ? label() : null), use });
+  // staffed tills + self-checkouts
+  LANES.forEach(L => I(L.x + 1.15, 122.6, 1.9, () => X.evac || VC.sit ? null : `🧾 Work Till ${L.n} (Lido)`, () => openTill(L), 4));
+  SCOS.forEach(k => I(k.x, 123.7, 1.5, () => X.evac ? null : `🛍️ Use self-checkout ${k.n} (Lido)`, () => openSco(k), 4));
+  // shopping: pick up items around the store
+  const pickUp = (sec, x, z, name) => I(x, z, 1.8, () => `🧺 Pick up ${name}${VC.basket.length ? ` (basket: ${VC.basket.length})` : ''}`, () => { const it = pick(SECTION_ITEMS[sec]); VC.basket.push(it); try { tone(660, 0.06, 'sine', 0.05); } catch (e) {} say(`🧺 ${it[0]} – ${money(it[1])} added. Pay at the self-checkouts!`, 2500); }, 1);
+  pickUp('produce', -88, 134.2, 'fruit & veg'); pickUp('produce', -68, 140.4, 'fruit & veg'); pickUp('bakery', -97.6, 145, 'bakery treats'); pickUp('bakery', -97.6, 160, 'fresh bread');
+  pickUp('middle', -88, 157.8, 'Middle Aisle Magic goodies'); pickUp('middle', -49, 157.8, 'toys'); pickUp('frozen', -70, 177.3, 'frozen food'); pickUp('frozen', -75, 185.6, 'Limited Offers'); pickUp('chilled', -10, 185.6, 'meat & dairy');
+  for (const gi of [1, 5, 9, 13, 17]) pickUp('grocery', GX[gi] + 1.6, 146, 'groceries');
+  // front shutters: key switch inside + outside
+  const shutLabel = () => VC.shutK > 0.5 ? '⬆️ Raise the front shutters' : '⬇️ Lower the front shutters';
+  const shutUse = () => { const down = VC.shutK <= 0.5; VC.shutManual = down ? 1 : 0; try { tone(down ? 220 : 330, 0.4, 'sawtooth', 0.04); } catch (e) {} say(down ? '⬇️ Shutters coming down… (rrrrrr)' : '⬆️ Shutters going up!', 2200); };
+  bx(cbS, 0.25, 1.4, 0.12, -27, 0.7, FZ + 0.3, 0x9aa1a8); bx(cbS, 0.2, 0.3, 0.06, -27, 1.35, FZ + 0.38, 0xeeeeee); sph(cbS, 0.04, -27.05, 1.4, FZ + 0.42, 0x16a34a); sph(cbS, 0.04, -26.95, 1.4, FZ + 0.42, 0xe2001a);
+  bx(cbE, 0.25, 1.4, 0.12, -27, 0.7, FZ - 0.75, 0x9aa1a8); bx(cbE, 0.2, 0.3, 0.06, -27, 1.35, FZ - 0.83, 0xeeeeee); sph(cbE, 0.04, -27, 1.4, FZ - 0.87, 0xffc107);
+  addI({ pos: V(-27, 1, FZ + 0.9), r: 1.5, prio: 3, label: () => VC.near ? shutLabel() : null, use: shutUse });
+  addI({ pos: V(-27, 1, FZ - 1.3), r: 1.5, prio: 3, label: () => VC.near ? '🔑 ' + shutLabel() : null, use: shutUse });
+  // rapid roll door to the warehouse (buttons both sides)
+  const rdUse = () => { VC.rdT = 9; try { tone(500, 0.08, 'square', 0.05); } catch (e) {} say('🟢 Warehouse door opening…', 1500); };
+  for (const [z, sd] of [[SZ - 0.15, -1], [SZ + 0.15, 1]]) { const b = sd < 0 ? cbS : cbW; bx(b, 0.18, 0.28, 0.08, -47.2, 1.35, z + sd * 0.06, 0xdcdcdc); sph(b, 0.05, -47.2, 1.38, z + sd * 0.12, 0x16a34a); addI({ pos: V(-47.2, 1, z + sd * 0.9), r: 1.5, prio: 3, label: () => VC.near ? (VC.rdK > 0.5 ? '🟢 Warehouse door is open' : '🟢 Press: open warehouse door') : null, use: rdUse }); }
+  // loading bay control panel
+  addI({ pos: V(X1 - 1.0, 1, 196.2), r: 1.3, prio: 3, label: () => VC.near ? (VC.dockWant ? '🔴 Dock shutter DOWN' : '🟢 Dock shutter UP') : null, use: () => { VC.dockWant = VC.dockWant ? 0 : 1; try { tone(240, 0.5, 'sawtooth', 0.04); } catch (e) {} say(VC.dockWant ? '🟢 Loading bay shutter going up – the lorry is ready to unload!' : '🔴 Loading bay shutter closing', 2500); } });
+  addI({ pos: V(X1 - 1.0, 1, 194.9), r: 1.1, prio: 3, label: () => VC.near ? '🔵 Dock leveller + call driver' : null, use: () => { try { tone(150, 0.3, 'square', 0.08); tone(190, 0.3, 'square', 0.08, 0.35); } catch (e) {} VC.dockCalls = (VC.dockCalls || 0) + 1; say('🔵 Leveller down · 📯 “Ready to unload, mate!”', 2500); } });
+  // light switches by the warehouse door (warehouse side)
+  bx(cbW, 0.5, 0.3, 0.05, -49.2, 1.4, SZ + 0.16, 0xf5f5f5); for (const dx of [-0.12, 0.12]) bx(cbW, 0.08, 0.14, 0.04, -49.2 + dx, 1.4, SZ + 0.2, 0xdddddd);
+  addI({ pos: V(-49.5, 1, SZ + 1), r: 1.2, prio: 3, label: () => VC.near ? `💡 Shop floor lights ${VC.lightsShop ? 'OFF' : 'ON'}` : null, use: () => { VC.lightsShop = !VC.lightsShop; try { tone(1200, 0.03, 'square', 0.05); } catch (e) {} applyLights(); } });
+  addI({ pos: V(-48.9, 1, SZ + 1), r: 1.2, prio: 3, label: () => VC.near ? `💡 Warehouse lights ${VC.lightsWh ? 'OFF' : 'ON'}` : null, use: () => { VC.lightsWh = !VC.lightsWh; try { tone(1200, 0.03, 'square', 0.05); } catch (e) {} applyLights(); } });
+  const applyLights = () => { const s = VC.lightsShop ? 1 : 0.32, w = VC.lightsWh ? 1 : 0.3; matShop.color.setScalar(s); prodMat.color.setScalar(s); floorM.color.setScalar(s); lightShopM.color.setScalar(VC.lightsShop ? 1 : 0.15); matWh.color.setScalar(w); lightWhM.color.setScalar(VC.lightsWh ? 1 : 0.15); };
+  // PA / tannoy mic at the SCO podium + in the warehouse
+  addI({ pos: V(-47.5, 1, 128), r: 1.4, prio: 3, label: () => VC.near ? '📢 Tannoy: make an announcement' : null, use: () => openPA('Lido') });
+  bx(cbW, 0.3, 0.4, 0.1, -52, 1.5, SZ + 0.17, 0x2b2e33); addI({ pos: V(-52, 1, SZ + 1), r: 1.2, prio: 3, label: () => VC.near ? '📢 Warehouse tannoy' : null, use: () => openPA('Lido warehouse') });
+  // bake-off oven
+  addI({ pos: V(OVX + 1.6, 1, OVZ), r: 1.8, prio: 3, label: () => VC.near ? (VC.oven > 0 ? `🔥 Baking… ${Math.ceil(VC.oven)}s` : '🥐 Bakery oven: bake a fresh batch') : null, use: () => { if (VC.oven > 0) return say('🔥 Still baking – smells amazing!'); VC.oven = 10; try { tone(300, 0.2, 'sine', 0.06); } catch (e) {} say('🥐 Oven on! Croissants ready in 10 seconds…', 2500); } });
+  // baler
+  addI({ pos: V(BLX + 1.0, 1, BLZ - 2.0), r: 1.6, prio: 3, label: () => VC.near ? `♻️ Baler: crush cardboard (${VC.bales} bales)` : null, use: () => { try { for (let k = 0; k < 4; k++) tone(90 + k * 15, 0.2, 'sawtooth', 0.06, k * 0.18); } catch (e) {} VC.bales = Math.min(8, VC.bales + 1); const i = VC.bales - 1; _o.position.set(BLX - 2.4 - (i % 4) * 1.2, 0.45 + Math.floor(i / 4) * 0.82, BLZ + 0.2); _o.rotation.set(0, 0, 0); _o.scale.set(1, 1, 1); _o.updateMatrix(); baleM.setMatrixAt(i, _o.matrix); baleM.count = VC.bales; baleM.instanceMatrix.needsUpdate = true; say('♻️ CRUNCH! A new cardboard bale.', 2000); } });
+  // promo screen remote at customer services
+  addI({ pos: V(-68, 1, 125.2), r: 1.6, prio: 2, label: () => VC.near ? '📺 Change the promo screens' : null, use: () => { promoI++; drawPromo(); say('📺 New offer on the screens!'); } });
+
+  /* ================= FIRE ALARMS (both stores) ================= */
+  const strobeMat = new THREE.MeshBasicMaterial({ color: 0x550000 });
+  const fireLabel = () => X.evac ? '🔕 Reset the fire alarm' : '🔥 Break glass – FIRE ALARM';
+  const fireUse = () => { if (X.evac) { resetAlarm(); VC.alarmResets = (VC.alarmResets || 0) + 1; } else { fireAlarm(); VC.alarms = (VC.alarms || 0) + 1; } };
+  const sFire = sign(256, 96, (c, w, h) => { c.fillStyle = '#e2001a'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 40px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('FIRE ALARM', w / 2, h / 2); });
+  const callPoint = (b, x, z, ry, outside) => { const sx = Math.sin(ry), sz = Math.cos(ry); bx(b, 0.15, 0.15, 0.06, x + sx * 0.03, 1.4, z + sz * 0.03, 0xd50000, ry); bx(b, 0.1, 0.1, 0.01, x + sx * 0.065, 1.4, z + sz * 0.065, 0xffffff, ry); sp(sFire, 0.32, 0.12, x + sx * 0.02, 1.62, z + sz * 0.02, ry, 0, !!outside); addI({ pos: V(x + sx * 0.8, 1.4, z + sz * 0.8), r: 1.4, prio: 5, label: () => VC.near ? fireLabel() : null, use: fireUse }); };
+  callPoint(cbS, X0 + 0.22, 126, Math.PI / 2); callPoint(cbS, X1 - 0.22, 130, -Math.PI / 2); callPoint(cbS, -64, FZ + 0.23, 0); callPoint(cbS, X0 + 0.22, 178, Math.PI / 2); callPoint(cbS, X1 - 0.22, 176, -Math.PI / 2); callPoint(cbS, -52, SZ - 0.2, Math.PI);
+  callPoint(cbW, X0 + 0.22, 200, Math.PI / 2); callPoint(cbW, X1 - 0.22, 210, -Math.PI / 2); callPoint(cbW, -20, BZ - 0.22, Math.PI); callPoint(cbW, -38, SZ + 0.2, 0);
+  // fire panel by customer services
+  bx(cbS, 0.6, 0.8, 0.12, -61.5, 1.6, FZ + 0.25, 0xd50000); bx(cbS, 0.4, 0.25, 0.02, -61.5, 1.75, FZ + 0.32, 0x111111);
+  const panelLed = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.2), new THREE.MeshBasicMaterial({ color: 0x0b3d0b })); panelLed.position.set(-61.5, 1.75, FZ + 0.335); inn.add(panelLed);
+  addI({ pos: V(-61.5, 1.4, FZ + 1.0), r: 1.4, prio: 5, label: () => VC.near ? (X.evac ? '🔕 Fire panel: SILENCE & RESET' : '🧯 Fire panel: test the alarm') : null, use: fireUse });
+  const vcStrobes = []; for (let x = X0 + 8; x < X1; x += 14) for (const z of [125, 150, 175, 200]) vcStrobes.push([x, CH - 0.25, z]);
+  const strobeG = new THREE.SphereGeometry(0.16, 8, 6); const mkStrobes = (list, parent) => { const m = new THREE.InstancedMesh(strobeG, strobeMat, list.length); list.forEach(([x, y, z], i) => { _o.position.set(x, y, z); _o.rotation.set(0, 0, 0); _o.scale.set(1, 1, 1); _o.updateMatrix(); m.setMatrixAt(i, _o.matrix); }); m.frustumCulled = false; parent.add(m); return m; };
+  mkStrobes(vcStrobes, inn);
+  // extinguishers by the call points
+  for (const [x, z] of [[X0 + 0.45, 127], [X1 - 0.45, 131], [X0 + 0.45, 201], [X1 - 0.45, 211]]) { cy(z > SZ ? cbW : cbS, 0.1, 0.55, x, 0.3, z, 0xd50000); cy(z > SZ ? cbW : cbS, 0.02, 0.1, x, 0.62, z, 0x111111); }
+
+  /* --- HOME SAVERS: fire points, strobes, tannoy, shutter key switch, help bell --- */
+  const HSv = window.__game.HS;
+  if (HSv) {
+    const hsB = mkB(); const hsFree = (wx, wz, r = 0.6) => !colliders.some(c => !c.active && wx > c.x0 - r && wx < c.x1 + r && wz > c.z0 - r && wz < c.z1 + r);
+    const fp = (lx, lz) => { // free-standing fire point post (local coords inside HS root)
+      const [wx, wz] = HSv.L2W(lx, lz); if (!hsFree(wx, wz)) return false;
+      bx(hsB, 0.12, 1.7, 0.12, lx, 0.85, lz, 0xd50000); bx(hsB, 0.2, 0.2, 0.08, lx, 1.45, lz + 0.08, 0xd50000); bx(hsB, 0.13, 0.13, 0.01, lx, 1.45, lz + 0.125, 0xffffff); bx(hsB, 0.2, 0.2, 0.08, lx, 1.45, lz - 0.08, 0xd50000); bx(hsB, 0.13, 0.13, 0.01, lx, 1.45, lz - 0.125, 0xffffff);
+      cy(hsB, 0.1, 0.55, lx + 0.25, 0.28, lz, 0xd50000); sp2(sFire, 0.4, 0.15, lx, 1.78, lz, 0, false);
+      addI({ pos: V(wx, 1.4, wz), r: 1.6, prio: 5, label: () => HSv.vis ? fireLabel() : null, use: fireUse }); col(wx - 0.15, wx + 0.15, wz - 0.15, wz + 0.15); VC.hsFirePts = (VC.hsFirePts || 0) + 1; return true;
+    };
+    const cands = [[34, -3], [3, -3], [40, -18], [40, -44], [20, -63], [-10, -63], [-40, -40], [-70, -20], [-60, -8], [15, -75], [-20, -80], [30, -86], [0, -30], [-25, -10]];
+    let placed = 0; for (const [lx, lz] of cands) { if (placed >= 8) break; if (fp(lx, lz)) placed++; }
+    const hsStr = []; for (let x = -72; x <= 40; x += 16) for (const z of [-8, -28, -48, -78]) hsStr.push([x, 7.0, z]);
+    mkStrobes(hsStr, HSv.inn);
+    // tannoy + help bell posts inside, shutter key switch outside + inside
+    const post = (lx, lz, col1, lab, use) => { const [wx, wz] = HSv.L2W(lx, lz); if (!hsFree(wx, wz, 0.4)) return false; bx(hsB, 0.1, 1.3, 0.1, lx, 0.65, lz, 0x9aa1a8); bx(hsB, 0.26, 0.3, 0.12, lx, 1.35, lz, 0xeeeeee); sph(hsB, 0.06, lx, 1.36, lz + 0.07, col1); sph(hsB, 0.06, lx, 1.36, lz - 0.07, col1); addI({ pos: V(wx, 1, wz), r: 1.5, prio: 4, label: () => (HSv.vis || HSv.ext.visible) ? lab() : null, use }); col(wx - 0.1, wx + 0.1, wz - 0.1, wz + 0.1); return true; };
+    const hsShutLab = () => HSv.shutK > 0.5 ? '⬆️ Raise Home Savers shutters' : '⬇️ Lower Home Savers shutters';
+    const hsShutUse = () => { const down = HSv.shutK <= 0.5; HSv.manualShut = down ? 1 : 0; try { tone(down ? 220 : 330, 0.4, 'sawtooth', 0.04); } catch (e) {} say(down ? '⬇️ Home Savers shutters coming down…' : '⬆️ Home Savers shutters going up!', 2200); VC.hsShutUses = (VC.hsShutUses || 0) + 1; };
+    for (const [lx, lz] of [[29, 2.2], [29.5, 3], [47, 2.5]]) if (post(lx, lz, 0xffc107, () => '🔑 ' + hsShutLab(), hsShutUse)) break;
+    for (const [lx, lz] of [[29, -2.2], [26, -2.5], [46, -3]]) if (post(lx, lz, 0x16a34a, hsShutLab, hsShutUse)) break;
+    for (const [lx, lz] of [[22, -3], [18, -4], [12, -3]]) if (post(lx, lz, 0x2196f3, () => '📢 Home Savers tannoy', () => openPA('Home Savers'))) break;
+    for (const [lx, lz] of [[-2, -3], [-6, -4], [8, -6]]) if (post(lx, lz, 0xffc107, () => '🔔 Ring the checkout help bell', () => { try { tone(1320, 0.15, 'sine', 0.1); tone(990, 0.25, 'sine', 0.1, 0.18); } catch (e) {} setTimeout(() => { try { speak('Customer assistance to the checkouts please.'); } catch (e) {} }, 500); say('🔔 Ding-dong! “Customer assistance to the checkouts please.”', 3000); VC.bells = (VC.bells || 0) + 1; })) break;
+    const hsMesh = finB(hsB, new THREE.MeshLambertMaterial({ vertexColors: true }), HSv.inn); if (hsMesh) HSv.inn.remove(hsMesh), HSv.root.add(hsMesh);   // posts outside the doors must show from the car park too
+    // crowd leaves during the fire alarm: hide the instanced crowd after a few seconds, bring it back on reset
+    const crowdMs = []; HSv.agentsG.children.forEach(o => { if (o.isInstancedMesh) crowdMs.push(o); });
+    let evT = 0, saved = null; VC.hsEvac = dt => { if (X.evac) { evT += dt; if (evT > 4 && !saved) { saved = crowdMs.map(m => m.count); crowdMs.forEach(m => m.count = 0); } } else { evT = 0; if (saved) { crowdMs.forEach((m, i) => m.count = saved[i]); saved = null; } } };
+  }
+
+  /* ================= WORLD UPDATE (culling, doors, shutters, alarms, people) ================= */
+  const inBox = (x, z, a, b2, c, d) => x > a && x < b2 && z > c && z < d;
+  let last = now(), promoT2 = 0, pplT = 0, hsT = 0;
+  const update = () => {
+    const t = now(), dt = Math.min(0.1, (t - last) / 1000); last = t; if (dt <= 0) return; VC.t += dt;
+    const cx = camera.position.x, cz = camera.position.z, px = player.pos.x, pz = player.pos.z;
+    VC.inside = inBox(px, pz, X0, X1, FZ, BZ);
+    const near = inBox(cx, cz, X0 - 40, X1 + 40, FZ - 45, BZ + 20);
+    VC.near = inBox(px, pz, X0 - 30, X1 + 30, FZ - 40, BZ + 20);
+    VC.vis = inBox(cx, cz, X0 - 2, X1 + 2, FZ - 32, BZ + 1);          // interior only when inside or looking in from the forecourt
+    ext.visible = Math.hypot(cx - (X0 + X1) / 2, cz - (FZ + BZ) / 2) < 200; inn.visible = VC.vis; ppl.visible = VC.vis;
+    if (near) {
+      // doors
+      doorSets.forEach((d, i) => { let want = inBox(px, pz, d.x - 3, d.x + 3, FZ - 4, FZ + 4) && VC.shutK < 0.1; if (!want && VC.vis) for (const p of PPL) if (!p.hidden && Math.abs(p.x - d.x) < 2.5 && Math.abs(p.z - FZ) < 3.5) { want = VC.shutK < 0.1; break; } d.k += ((want ? 1 : 0) - d.k) * Math.min(1, dt * 4); d.L.position.x = d.x - 0.97 - 1.8 * d.k; d.R.position.x = d.x + 0.97 + 1.8 * d.k; });
+      // front shutters
+      if (!X.closed && VC.wasClosed) VC.shutManual = null; VC.wasClosed = !!X.closed;
+      const target = VC.shutManual != null ? VC.shutManual : 0;
+      VC.shutK += Math.sign(target - VC.shutK) * Math.min(Math.abs(target - VC.shutK), dt * 0.4);
+      shutter.visible = VC.shutK > 0.005; shutter.scale.y = Math.max(0.001, VC.shutK); shutter.position.y = 4.85 - 2.35 * VC.shutK;
+      // loading bay shutter + rapid door
+      VC.dockK += Math.sign(VC.dockWant - VC.dockK) * Math.min(Math.abs(VC.dockWant - VC.dockK), dt * 0.35); dockSh.scale.y = Math.max(0.02, 1 - VC.dockK); dockSh.position.y = 4.6 - 2.3 * dockSh.scale.y;
+      if (VC.rdT > 0) VC.rdT -= dt; const rw = VC.rdT > 0 ? 1 : 0; VC.rdK += Math.sign(rw - VC.rdK) * Math.min(Math.abs(rw - VC.rdK), dt * 1.6); rdoor.scale.y = Math.max(0.03, 1 - VC.rdK); rdoor.position.y = 4.05 - 2.0 * rdoor.scale.y;
+      // oven
+      if (VC.oven > 0) { VC.oven -= dt; ovenGlowM.color.setRGB(1, 0.45 + Math.sin(VC.t * 6) * 0.08, 0.05); if (VC.oven <= 0) { VC.oven = 0; VC.bakes = (VC.bakes || 0) + 1; try { tone(1568, 0.25, 'sine', 0.12); tone(2093, 0.4, 'sine', 0.12, 0.28); } catch (e) {} say('🔔 Ding! Fresh croissants are out – the bakery smells amazing 🥐', 3000); setTimeout(() => { try { speak('Fresh croissants are now available in our bakery.'); } catch (e) {} }, 600); } } else ovenGlowM.color.setHex(0x331a00);
+      promoT2 += dt; if (promoT2 > 5) { promoT2 = 0; promoI++; drawPromo(); }
+      // people: full rate when visible, slow tick when not
+      pplT += dt; const step = VC.vis ? (LOW ? 1 / 20 : 1 / 30) : 0.5; if (pplT >= step) { stepPeople(pplT, VC.vis); pplT = 0; }
+    }
+    // fire alarm strobes + panel (both stores)
+    const fl = X.evac && Math.floor(VC.t * 3) % 2 === 0; strobeMat.color.setHex(X.evac ? (fl ? 0xff2020 : 0x330000) : 0x550000); panelLed.material.color.setHex(X.evac ? (fl ? 0xff3030 : 0x550000) : 0x0b3d0b);
+    if (VC.hsEvac) VC.hsEvac(dt);
+  };
+  const _rend95 = renderer.render;
+  renderer.render = function (s, c) { if (c === camera) { try { update(); } catch (e) { if (!window.__v95err) { window.__v95err = e; console.warn('[v9.5]', e); } } } return _rend95.call(this, s, c); };
+
+  /* ================= walking room south of the road + map/fast travel ================= */
+  const _col0 = collide;
+  collide = function (p, r = 0.3) {
+    if (p.z <= 99) return _col0(p, r);
+    for (const c of colliders) { if (c.active && !c.active()) continue; if (c.lvl !== undefined && c.lvl !== (p.lvl || 0)) continue; const nx = clamp(p.x, c.x0, c.x1), nz = clamp(p.z, c.z0, c.z1), dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz; if (d2 < r * r) { if (d2 > 1e-6) { const d = Math.sqrt(d2); p.x = nx + dx / d * r; p.z = nz + dz / d * r; } else { const o = [[c.x0 - r - p.x, 0], [c.x1 + r - p.x, 0], [0, c.z0 - r - p.z], [0, c.z1 + r - p.z]]; o.sort((a, b2) => Math.abs(a[0] + a[1]) - Math.abs(b2[0] + b2[1])); p.x += o[0][0]; p.z += o[0][1]; } } }
+    p.x = clamp(p.x, -205, 205); p.z = clamp(p.z, -140, 228);
+  };
+  window.__game.collide = collide;
+  try { const _cc0 = collideCar; collideCar = function (p, r) { if (p.z <= 99) return _cc0(p, r); const z = p.z; p.z = 99; _cc0(p, r); const dx = p.x; p.z = Math.min(228, z); p.x = dx; }; } catch (e) {}
+  try {
+    MAP.z1 = 225; area('LIDO', X0, FZ, X1, SZ, '#ffe98a'); area('LIDO WAREHOUSE', X0, SZ, X1, BZ, '#c9d3dc'); area('LIDO CAR PARK', X0, 81, X1, 113, '#8d9399');
+    dest('Lido – car park', -17, 100, 0, Math.PI, 'Outside'); dest('Lido – tills', -5, 131, 0, Math.PI, 'Outside'); dest('Lido – bakery', -96, 150, 0, -Math.PI / 2, 'Outside'); dest('Lido – warehouse', -43.5, 195, 0, Math.PI, 'Outside');
+    buildMapCanvas();
+  } catch (e) { console.warn('[v9.5] map', e); }
+  Object.assign(VC, { PPL, LANES, SCOS, openTill, openSco, TILL, SC, update, applyLights, stepPeople });
+
+  /* ================= v9.6: Lido 3D till – seated camera, POS on the in-world monitor (canvas texture), raycast taps ================= */
+  const PW = 1024, PH = 700, posC = document.createElement('canvas'); posC.width = PW; posC.height = PH; const pg2 = posC.getContext('2d');
+  const posT = new THREE.CanvasTexture(posC); posT.colorSpace = THREE.SRGBColorSpace; posT.anisotropy = 4;
+  const monM = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.356), new THREE.MeshBasicMaterial({ map: posT })); monM.visible = false; inn.add(monM);
+  const monBack = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.39, 0.56), new THREE.MeshLambertMaterial({ color: 0x15171a })); monBack.visible = false; inn.add(monBack);
+  const beltG = new THREE.Group(); inn.add(beltG); let beltMeshes = [], anims = [];
+  let HIT = [];
+  const rrF = (x, y, w, h, r, fill) => { pg2.fillStyle = fill; pg2.beginPath(); pg2.moveTo(x + r, y); pg2.arcTo(x + w, y, x + w, y + h, r); pg2.arcTo(x + w, y + h, x, y + h, r); pg2.arcTo(x, y + h, x, y, r); pg2.arcTo(x, y, x + w, y, r); pg2.closePath(); pg2.fill(); };
+  const wrapT = (t, x, y, maxW, lh, maxL = 3) => { const words = String(t).split(' '); let line = '', n = 0; const out = []; for (const w of words) { const tt = line ? line + ' ' + w : w; if (pg2.measureText(tt).width > maxW && line) { out.push(line); line = w; } else line = tt; } out.push(line); const L = out.slice(0, maxL); const y0 = y - (L.length - 1) * lh / 2; L.forEach((s, i) => pg2.fillText(s, x, y0 + i * lh)); };
+  const key = (x, y, w, h, label, bg, fg, act, fs = 24) => { rrF(x + 1, y + 3, w, h, 10, 'rgba(0,0,0,.25)'); rrF(x, y, w, h, 10, bg); pg2.fillStyle = fg; pg2.font = `bold ${fs}px Arial`; pg2.textAlign = 'center'; pg2.textBaseline = 'middle'; wrapT(label, x + w / 2, y + h / 2, w - 10, fs + 2); if (act) HIT.push([x, y, w, h, act]); };
+  const COLB = { g: '#3fae49', r: '#e2001a', w: '#ffffff', x: '#c9cccf', pk: '#ef6f86' };
+  const drawPos3 = () => {
+    HIT = []; const c = pg2, tot = tillTotal(); c.fillStyle = '#d9dcdf'; c.fillRect(0, 0, PW, PH);
+    c.fillStyle = '#3a3d42'; c.fillRect(0, 0, PW, 76); c.fillStyle = '#d6d9dc'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = 'bold 30px Arial'; c.fillText('🔍', 46, 28); c.fillText('👥', 136, 28); c.font = '18px Arial'; c.fillText('look up', 46, 60); c.fillText('QMS', 136, 60); HIT.push([0, 0, 90, 76, 'look'], [92, 0, 90, 76, 'qms']);
+    c.textAlign = 'left'; c.font = '18px Arial'; c.fillStyle = '#9aa0a6'; c.fillText(`Till ${TILL.lane ? TILL.lane.n : ''} · Lido`, 200, 38);
+    c.textAlign = 'right'; c.fillStyle = '#fff'; c.font = 'bold 54px Arial'; c.fillText('£' + p2(tot), PW - 18, 40);
+    const LX = 10, LW = 500, RX = 520, RW = 494;
+    if (TILL.stage === 'pay' || TILL.stage === 'card' || TILL.stage === 'done') {
+      rrF(LX, 86, LW, 604, 10, '#fff'); c.fillStyle = '#111'; c.textAlign = 'left'; c.textBaseline = 'top'; c.font = '22px monospace';
+      const txt = TILL.stage === 'done' ? TILL.last.split('\n') : TILL.lines.map(l => (l.qty > 1 ? l.qty + 'x ' : '') + l.name.slice(0, 20).padEnd(22) + p2(l.unit * l.qty).padStart(7)); txt.slice(0, 22).forEach((s, i) => c.fillText(s, LX + 14, 98 + i * 26));
+      rrF(RX, 86, RW, 604, 10, '#eef0f2'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#111';
+      if (TILL.stage === 'pay') { c.font = 'bold 28px Arial'; c.fillText('Subtotal – take payment', RX + RW / 2, 130); c.font = 'bold 64px Arial'; c.fillText('£' + p2(tot), RX + RW / 2, 210); key(RX + 20, 280, 220, 110, '💳 Card', COLB.g, '#fff', 'pay:card', 30); key(RX + 254, 280, 220, 110, '💷 Exact cash', COLB.w, '#111', 'pay:exact', 28); key(RX + 20, 404, 220, 110, '£10 note', COLB.w, '#111', 'pay:1000', 30); key(RX + 254, 404, 220, 110, '£20 note', COLB.w, '#111', 'pay:2000', 30); key(RX + 20, 560, 454, 90, '← Back to sale', COLB.x, '#333', 'pay:back', 26); }
+      else if (TILL.stage === 'card') { c.font = 'bold 34px Arial'; c.fillText('💳 Customer taps card…', RX + RW / 2, 260); c.font = 'bold 64px Arial'; c.fillText('£' + p2(tot), RX + RW / 2, 350); c.font = '26px Arial'; c.fillText('Waiting for terminal', RX + RW / 2, 430); }
+      else { c.font = 'bold 34px Arial'; c.fillStyle = '#1e7d43'; c.fillText('✅ Paid – receipt printed', RX + RW / 2, 200); key(RX + 20, 300, 454, 120, '➡️ Next customer', COLB.g, '#fff', 'next', 34); key(RX + 20, 440, 454, 100, 'Receipt Copy', COLB.w, '#111', 'copy', 28); }
+      posT.needsUpdate = true; return;
+    }
+    // LEFT: receipt list / PLU overview / procedures
+    rrF(LX, 86, LW, 300, 10, '#fff');
+    if (TILL.tab === 'sales') {
+      c.fillStyle = '#555'; c.font = 'bold 22px Arial'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText('£', LX + LW - 16, 106); c.fillStyle = '#ccc'; c.fillRect(LX, 124, LW, 2);
+      const n = TILL.lines.length, show = 4, start = Math.max(0, Math.min(n - show, (TILL.sel >= 0 ? TILL.sel : n) - show + 1));
+      TILL.lines.slice(start, start + show).forEach((l, k) => { const i = start + k, y = 128 + k * 64; if (i === TILL.sel) { c.fillStyle = '#cfe4ff'; c.fillRect(LX + 2, y, LW - 4, 62); } c.textAlign = 'left'; c.fillStyle = '#111'; c.font = 'bold 26px Arial'; c.fillText(l.name.slice(0, 26), LX + 14, y + 20); c.fillStyle = '#555'; c.font = '20px Arial'; c.fillText(`${l.qty} x £${p2(l.unit)}`, LX + 14, y + 47); c.textAlign = 'right'; c.fillStyle = l.unit < 0 ? '#c00' : '#111'; c.font = 'bold 26px Arial'; c.fillText(p2(l.unit * l.qty), LX + LW - 14, y + 32); c.fillStyle = '#eee'; c.fillRect(LX, y + 62, LW, 1); HIT.push([LX, y, LW, 62, 'l:' + i]); });
+      if (TILL.staff) { c.textAlign = 'left'; c.fillStyle = '#c00'; c.font = 'bold 20px Arial'; c.fillText('Staff discount 10% applied', LX + 14, 372); }
+      if (!n) { c.textAlign = 'center'; c.fillStyle = '#888'; c.font = '22px Arial'; c.fillText('Tap items on the belt to scan them', LX + LW / 2, 250); }
+      const d = TILL.mgr ? 'w' : 'x', fx = LX, fy = 394, cw = 121, ch = 70, gp = 5, K = (col, row, label, b, act, h = 1) => key(fx + col * (cw + gp), fy + row * (ch + gp), cw, ch * h + gp * (h - 1), label, COLB[b], b === 'g' || b === 'r' || b === 'pk' ? '#fff' : (b === 'x' ? '#888' : '#111'), act, 19);
+      K(0, 0, 'Plastic Carrier Bag', 'g', 'f:bag'); K(1, 0, 'Heavy Duty Bag', 'g', 'f:hd'); K(2, 0, "Manager's Code", 'r', 'f:mgr'); K(3, 0, 'Lay Away', 'w', 'f:lay');
+      K(0, 1, 'CS Voucher or Gift card Balance', 'w', 'f:cs'); K(1, 1, 'Staff Sale', 'w', 'f:staff', 2); K(2, 1, 'Receipt Print', 'w', 'f:prt'); K(3, 1, 'Discount 30%', d, 'f:d30');
+      K(0, 2, 'Manual Deposit', 'pk', 'f:dep'); K(2, 2, 'Receipt Copy', 'w', 'f:copy'); K(3, 2, 'Discount 60%', d, 'f:d60');
+    } else if (TILL.tab === 'plu') { c.fillStyle = '#111'; c.textAlign = 'left'; c.font = 'bold 20px Arial'; c.fillText('PLU Overview – tap to ring up', LX + 12, 104); PLU_SHOW.slice(0, 9).forEach((p, k) => key(LX + 8 + (k % 3) * 162, 122 + Math.floor(k / 3) * 86, 154, 78, `${p.plu} ${p.name}`, '#f4f5f6', '#111', 'plu:' + p.plu, 18)); c.font = '17px Arial'; c.fillStyle = '#333'; c.textAlign = 'left'; TILL.belt.filter(b => !b.done).slice(0, 4).forEach((b, k) => c.fillText(`Belt: ${b.c.name} · EAN ${b.c.ean} · PLU ${b.c.plu}`, LX + 12, 400 + k * 24)); }
+    else { c.fillStyle = '#111'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = 'bold 24px Arial'; c.fillText('Till Procedures', LX + 14, 110); c.font = '20px Arial'; ['Greet the customer, scan every item.', 'Ask about bags: carrier 10p, heavy duty 45p.', 'Void: select a line, press Void.', 'Discounts need a Manager\'s Code (1234).', 'Press Subtotal, then card or cash.', 'Count your float at start and end.'].forEach((t, k) => c.fillText('• ' + t, LX + 14, 150 + k * 36)); }
+    ['sales', 'plu', 'proc'].forEach((t, k) => key(LX + k * 168, 628, 162, 62, ['Sales', 'PLU Overview', 'Till Procedures'][k], TILL.tab === t ? '#ffffff' : '#b9bdc1', '#111', 't:' + t, 20));
+    // RIGHT: scan item, void keys, keypad, function column, message
+    rrF(RX, 86, RW - 132, 62, 8, '#fff'); c.strokeStyle = '#888'; c.lineWidth = 2; c.strokeRect(RX + 1, 87, RW - 134, 60); c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '28px Arial'; c.fillStyle = TILL.inp ? '#111' : '#999'; c.fillText(TILL.pinMode ? ('•'.repeat(TILL.inp.length) || 'Manager PIN') : (TILL.inp || 'Scan Item'), RX + 14, 118);
+    key(RX + RW - 126, 86, 60, 62, '←', '#fff', '#111', 'k:bs', 30); key(RX + RW - 60, 86, 60, 62, 'C', '#fff', '#111', 'k:c', 28);
+    key(RX, 158, RW / 2 - 4, 64, 'Void', COLB.r, '#fff', 'f:void', 26); key(RX + RW / 2 + 4, 158, RW / 2 - 4, 64, 'Receipt Void', COLB.r, '#fff', 'f:rvoid', 24);
+    const KS = [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], ['0', '00', '.']], kw = 106, kh = 84, kg = 6, ky = 232;
+    KS.forEach((row, r) => row.forEach((d, q) => key(RX + q * (kw + kg), ky + r * (kh + kg), kw, kh, d, '#cde7f7', '#0b2a4a', 'k:' + d, 36)));
+    const fx2 = RX + 3 * (kw + kg), fw = RW - 3 * (kw + kg);
+    [['Quantity', '#1f63c6', '#fff', 'f:qty'], [TILL.pinMode ? 'OK' : 'EAN', COLB.g, '#fff', 'f:ean'], ['PLU', COLB.g, '#fff', 'f:plu'], ['Subtotal', '#ffd500', '#111', 'f:sub']].forEach(([l, b, f, a], r) => key(fx2, ky + r * (kh + kg), fw, kh, l, b, f, a, 24));
+    rrF(RX, 594, RW, 96, 8, '#fff8c4'); c.fillStyle = '#333'; c.font = '21px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; wrapT((TILL.mul > 1 ? `Next item × ${TILL.mul}. ` : '') + (TILL.msg || ''), RX + RW / 2, 642, RW - 24, 24, 3);
+    posT.needsUpdate = true;
+  };
+  /* belt items in 3D */
+  const SIZES = { box: [0.2, 0.28, 0.08], bag: [0.22, 0.26, 0.07], bottle: [0.09, 0.3, 0.09], tin: [0.09, 0.12, 0.09], jar: [0.1, 0.14, 0.1], pack: [0.2, 0.06, 0.14], tray: [0.22, 0.06, 0.16], roll: [0.24, 0.2, 0.24] };
+  const spawnBelt = () => { beltMeshes.forEach(m => { beltG.remove(m); m.geometry.dispose(); }); beltMeshes = []; anims = []; const L = TILL.lane; if (!L) return;
+    TILL.belt.forEach((b, i) => { const k = (KIND[Object.keys(KIND).find(k => b.c.name.toLowerCase().includes(k)) || ''] || pick(['box', 'bag', 'bottle', 'tin', 'pack'])), s = SIZES[k] || SIZES.box; const geo = k === 'bottle' || k === 'tin' || k === 'jar' ? new THREE.CylinderGeometry(s[0] / 2, s[0] / 2, s[1], 10) : new THREE.BoxGeometry(s[0], s[1], s[2]); const col = new THREE.Color(pick(['#e53935', '#1e88e5', '#fdd835', '#43a047', '#ff7043', '#8e24aa', '#00acc1', '#f06292', '#6d4c41', '#fafafa'])); const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col })); m.position.set(L.x + rnd(-0.12, 0.12), 0.93 + s[1] / 2, 123.0 + i * 0.5); m.rotation.y = rnd(-0.4, 0.4); m.userData.bi = i; m.userData.h = s[1]; beltG.add(m); beltMeshes.push(m);
+      const lab = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.06, s[0] * 0.8), s[1] * 0.45), new THREE.MeshBasicMaterial({ color: 0xffffff })); lab.position.set(s[0] / 2 + 0.002, 0, 0); lab.rotation.y = Math.PI / 2; if (k !== 'bottle' && k !== 'tin' && k !== 'jar') m.add(lab); }); };
+  const scanBelt = i => { const x = TILL.belt[i]; if (!x || x.done || TILL.stage !== 'scan') return; x.done = true; const m0 = TILL.mul; TILL.mul = 1; addLine(x.c.name, x.c.p, x.q * m0); TILL.msg = `Scanned ${x.c.name}`; const m = beltMeshes[i], L = TILL.lane; if (m) { const n = TILL.belt.filter(b => b.done).length; anims.push({ m, t: 0, a: m.position.clone(), b: new THREE.Vector3(L.x, 0.95 + m.userData.h / 2, 122.2), c: new THREE.Vector3(L.x + rnd(-0.3, 0.3), 0.81 + m.userData.h / 2, 120.2 + (n % 4) * 0.25) }); } drawPos3(); };
+  /* seat / camera */
+  const seatUI = document.createElement('div'); seatUI.style.cssText = 'position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));z-index:55;display:none;justify-content:center;gap:8px;pointer-events:none';
+  const sb = (t, bg, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = `pointer-events:auto;background:${bg};color:#fff;border:0;border-radius:20px;padding:11px 16px;font:800 15px Arial;touch-action:manipulation;box-shadow:0 3px 10px rgba(0,0,0,.35)`; b.onclick = e => { e.stopPropagation(); f(); }; seatUI.appendChild(b); return b; };
+  sb('📦 Belt', '#0a50a1', () => { if (VC.sit) VC.sit.view = 'belt'; }); sb('🖥 Screen', '#0a50a1', () => { if (VC.sit) VC.sit.view = 'screen'; }); sb('✕ Stand up', '#e2001a', () => exitSeat()); document.body.appendChild(seatUI);
+  const SEAT = L => ({ belt: { p: [L.x + 1.5, 1.85, 121.5], t: [L.x + 0.05, 0.95, 124.0], fov: 72 }, screen: { p: [L.x + 1.62, 1.33, 122.05], t: [L.x + 0.66, 1.3, 122.05], fov: Math.min(95, Math.max(40, 2 * Math.atan(Math.max(0.6 / (2 * 0.954 * (innerWidth / innerHeight)), 0.42 / (2 * 0.954))) * 180 / Math.PI)) } });
+  let hiddenStaff = null;
+  const enterSeat = L => {
+    if (VC.sit) return; if (X.evac) return say('🔥 Fire alarm – everyone out!');
+    TILL.lane = L; TILL.tab = 'sales'; newTillCust(); TILL.msg = '🙂 New customer! Tap the items on the belt to scan them, then Subtotal.';
+    monM.position.set(L.x + 0.668, 1.3, 122.05); monM.rotation.set(0, Math.PI / 2, 0); monM.visible = true; monBack.position.set(L.x + 0.64, 1.3, 122.05); monBack.visible = true;
+    hiddenStaff = PPL.find(p => p.staff && p.fixed && Math.abs(p.x - (L.x + 1.15)) < 0.1 && Math.abs(p.z - 121.9) < 0.2) || null; if (hiddenStaff) hiddenStaff.hidden = true;
+    VC.sit = { L, view: 'belt', cur: null }; VC.spot = player.pos.clone(); if (!S.modal) S.modal = 'lidoTill'; try { joy.style.visibility = 'hidden'; } catch (e) {} seatUI.style.display = 'flex';
+    spawnBelt(); drawPos3(); try { tone(1850, 0.07, 'square', 0.06); } catch (e) {} say(`🪑 Lido Till ${L.n} – tap items on the belt, then use the screen`, 3000);
+  };
+  const exitSeat = () => { if (!VC.sit) return; const L = VC.sit.L; VC.sit = null; seatUI.style.display = 'none'; try { joy.style.visibility = ''; } catch (e) {} if (S.modal === 'lidoTill') S.modal = null; if (hiddenStaff) hiddenStaff.hidden = false; hiddenStaff = null; monM.visible = false; monBack.visible = false; beltMeshes.forEach(m => beltG.remove(m)); beltMeshes = []; camera.fov = player.baseFov || 70; camera.updateProjectionMatrix(); if (VC.spot) player.pos.copy(VC.spot); player.yaw = 0; };
+  const _cv = new THREE.Vector3(), _ct = new THREE.Vector3();
+  const seatCam = () => { const st = VC.sit; if (!st) return; const A = SEAT(st.L)[st.view]; if (!st.cur) st.cur = { p: new THREE.Vector3().fromArray(SEAT(st.L).belt.p), t: new THREE.Vector3().fromArray(SEAT(st.L).belt.t), fov: 72 };
+    const tn = now(), dt = Math.min(0.5, (tn - (st.lt || tn)) / 1000); st.lt = tn; const k = 1 - Math.exp(-dt * 8); st.cur.p.lerp(_cv.fromArray(A.p), k); st.cur.t.lerp(_ct.fromArray(A.t), k); st.cur.fov += (A.fov - st.cur.fov) * k;
+    camera.position.copy(st.cur.p); camera.lookAt(st.cur.t); if (Math.abs(camera.fov - st.cur.fov) > 0.01) { camera.fov = st.cur.fov; camera.updateProjectionMatrix(); }
+    for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt * 2.2; const t = Math.min(1, a.t); if (t < 0.5) a.m.position.lerpVectors(a.a, a.b, t * 2); else a.m.position.lerpVectors(a.b, a.c, (t - 0.5) * 2); if (t >= 1) anims.splice(i, 1); } };
+  const _r95f = renderer.render; renderer.render = function (s, c) { if (c === camera && VC.sit) { try { seatCam(); } catch (e) { if (!window.__v95ferr) { window.__v95ferr = e; console.warn('[v9.6 till]', e); } } } return _r95f.call(this, s, c); };
+  /* actions + raycast taps */
+  const act = a => {
+    const [k, v] = [a.split(':')[0], a.slice(a.indexOf(':') + 1)];
+    if (k === 'f') fn(v);
+    else if (k === 'k') { if (v === 'bs') TILL.inp = TILL.inp.slice(0, -1); else if (v === 'c') { TILL.inp = ''; TILL.mul = 1; } else if (TILL.inp.length < 14) TILL.inp += v; try { tone(1200, 0.03, 'square', 0.03); } catch (e) {} }
+    else if (k === 'l') TILL.sel = +v;
+    else if (k === 't') TILL.tab = v;
+    else if (k === 'plu') { TILL.inp = v; scanCode('PLU'); TILL.tab = 'sales'; }
+    else if (k === 'look') TILL.msg = '🔍 Look up: type a PLU and press PLU, or open PLU Overview';
+    else if (k === 'qms') TILL.msg = '👥 QMS: queue is ' + rint(1, 4) + ' customers – call for help if more than 3';
+    else if (a === 'pay:card') { TILL.stage = 'card'; setTimeout(() => { if (TILL.stage !== 'card') return; try { tone(1400, 0.12, 'sine', 0.08); tone(1900, 0.15, 'sine', 0.08, 0.13); } catch (e) {} finishSale('CARD', 'Contactless APPROVED'); drawPos3(); }, 1300); }
+    else if (a === 'pay:exact') finishSale('CASH £' + p2(tillTotal()), 'CHANGE £0.00');
+    else if (a === 'pay:1000' || a === 'pay:2000') { const g = +v, t = tillTotal(); if (g < t) { TILL.msg = `£${p2(g)} isn't enough`; TILL.stage = 'scan'; } else finishSale('CASH £' + p2(g), 'CHANGE £' + p2(g - t)); }
+    else if (a === 'pay:back') TILL.stage = 'scan';
+    else if (k === 'next') { newTillCust(); TILL.msg = '🙂 Next customer – tap the belt items to scan.'; spawnBelt(); }
+    else if (k === 'copy') TILL.msg = 'Receipt copy printed';
+    drawPos3();
+  };
+  const rc = new THREE.Raycaster(), nd = new THREE.Vector2();
+  const tap = e => { if (!VC.sit) return; const t = e.target; if (t && t.closest && t.closest('button,.modal,#hud,.hud')) return; nd.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); rc.setFromCamera(nd, camera);
+    const hits = rc.intersectObjects([monM, ...beltMeshes], false); if (!hits.length) return; e.preventDefault(); e.stopPropagation(); const h = hits[0];
+    if (h.object === monM) { const x = h.uv.x * PW, y = (1 - h.uv.y) * PH; for (const r of HIT) if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) { act(r[4]); break; } } else scanBelt(h.object.userData.bi); };
+  renderer.domElement.addEventListener('pointerdown', tap, true);
+  // screen-space centre of a POS button (for tests / tutorials)
+  const screenPt = a => { const r = HIT.find(h => h[4] === a); if (!r) return null; const u = (r[0] + r[2] / 2) / PW, v = 1 - (r[1] + r[3] / 2) / PH; const p = new THREE.Vector3((u - 0.5) * 0.52, (v - 0.5) * 0.356, 0); monM.updateMatrixWorld(); p.applyMatrix4(monM.matrixWorld).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
+  const itemPt = i => { const m = beltMeshes[i]; if (!m) return null; const p = m.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
+  VC.till3d = { enterSeat, exitSeat, act, scanBelt, screenPt, itemPt, drawPos3, get HIT() { return HIT; } };
+  try { const H0 = window.__game.HS; if (H0 && !H0.dl) H0.dl = { push() {} }; } catch (e) {}   // base debug log was undefined (pointer errors on every tap)
+
+  /* ================= finalize batches ================= */
+  finB(cbS, matShop, inn); finB(cbW, matWh, inn); finB(cbE, matExt, ext); finB(glS, glassM, inn); finB(glE, glassM, ext);
+  const lightShopM = new THREE.MeshBasicMaterial({ vertexColors: true }), lightWhM = new THREE.MeshBasicMaterial({ vertexColors: true });
+  finB(lbS, lightShopM, inn); finB(lbW, lightWhM, inn);
+  for (const pg of pages) { const t = new THREE.CanvasTexture(pg.cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 1 : 4; const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }); pg.mat = m; finB(pg.bIn, m, inn); finB(pg.bEx, m, ext); }
+  finProd('front', inn); finProd('top', inn); finShapes(inn);
+  Object.assign(VC, { root, ext, inn, ppl, doorSets, shutter, dockSh, lightShopM, lightWhM, matShop, matWh, prodMat });
+  console.log('[v9.5] Lido built');
+})();
+
+/* ===================================================================== */
+/* v9.6 — smoother on phones: no shadows, pixel ratio ≤1.5, distance +   */
+/*   building culling, throttled crowds, automatic smooth mode           */
+/* ===================================================================== */
+(function v96Perf() {
+  const G = window.__game, HS = G.HS, VC = G.VC, qs = new URLSearchParams(location.search);
+  const P = { stage: 0, fps: 60, R: LOW ? 110 : 150, items: [], seen: new WeakSet(), lastCull: 0, lastScan: 0, win: [], frames: 0, t0: now(), culled: 0, noAuto: qs.has('noauto') || qs.has('hq') };
+  G.PERF96 = P;
+  const killShadows = () => { try { if (renderer.shadowMap.enabled) renderer.shadowMap.enabled = false; if (typeof sun !== 'undefined' && sun && sun.castShadow) sun.castShadow = false; } catch (e) {} };
+  killShadows(); scene.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  const skip = new Set([HS && HS.root, VC && VC.root].filter(Boolean));
+  const _b = new THREE.Box3(), _sp = new THREE.Sphere(), _v = new THREE.Vector3();
+  const scan = () => {
+    for (const o of scene.children) {
+      if (P.seen.has(o) || skip.has(o) || o.isLight || o.isCamera || (typeof world !== 'undefined' && (o === world.sky)) || (typeof WX !== 'undefined' && o === WX.overcast)) continue;
+      P.seen.add(o); _b.makeEmpty(); const meshes = []; o.updateMatrixWorld(true);
+      o.traverse(m => { if (!(m.isMesh || m.isLine || m.isPoints || m.isSprite)) return; meshes.push(m); try { if (m.isInstancedMesh) { if (m.count === 0) return; m.computeBoundingSphere(); _sp.copy(m.boundingSphere).applyMatrix4(m.matrixWorld); } else { const g = m.geometry; if (!g) return; if (!g.boundingSphere) g.computeBoundingSphere(); _sp.copy(g.boundingSphere).applyMatrix4(m.matrixWorld); } if (!isFinite(_sp.radius)) return; _b.expandByPoint(_v.copy(_sp.center).addScalar(_sp.radius)); _b.expandByPoint(_v.copy(_sp.center).addScalar(-_sp.radius)); } catch (e) {} });
+      if (!meshes.length || _b.isEmpty()) continue;
+      const c = _b.getCenter(new THREE.Vector3()), r = _b.getSize(_v).length() / 2;
+      if (r > 75) continue;                               // ground, roads, sky-size things always draw
+      P.items.push({ o, off: c.sub(o.position), r, meshes, culled: false });
+    }
+  };
+  const aldiIn = (x, z) => x > -162 && x < 40 && z > -92 && z < 0.3;
+  const hsIn = (x, z) => { if (!HS) return false; const [lx, lz] = HS.W2L(x, z); return lx > -82 && lx < 46 && lz > -92 && lz < -0.4; };
+  const vcIn = (x, z) => VC && x > VC.X0 && x < VC.X1 && z > VC.FZ + 0.4 && z < VC.BZ;
+  const cull = () => {
+    const cx = camera.position.x, cz = camera.position.z, drone = typeof X !== 'undefined' && X.drone;
+    const inA = aldiIn(cx, cz), inO = hsIn(cx, cz) || vcIn(cx, cz); let n = 0;
+    for (const it of P.items) {
+      const x = it.o.position.x + it.off.x, z = it.o.position.z + it.off.z, d = Math.hypot(cx - x, cz - z) - it.r;
+      let hide = !drone && d > P.R;
+      if (!hide && !drone && inO) hide = aldiIn(x, z) ? d > 12 : d > 80;          // inside Home Savers / Lido: the Aldi interior is behind walls
+      if (!hide && !drone && inA && !aldiIn(x, z)) hide = d > 70;                   // inside the Aldi: far outside stuff is behind walls
+      if (hide !== it.culled) { it.culled = hide; for (const m of it.meshes) m.layers.set(hide ? 1 : 0); }
+      if (hide) n++;
+    }
+    P.culled = n;
+  };
+  // throttle the Home Savers ambient crowd (was every frame)
+  if (HS && HS.stepCrowd) { const step0 = HS.stepCrowd; let acc = 0; HS.stepCrowd = dt => { acc += dt; if (acc < (P.stage ? 1 / 12 : 1 / 24)) return; step0(acc); acc = 0; }; }
+  const smooth = st => {
+    P.stage = st; window.__prMax = st >= 1 ? 1 : 1.5; P.R = st >= 2 ? 80 : st >= 1 ? 105 : (LOW ? 110 : 150);
+    P.lastCull = 0; try { say(st === 1 ? '⚡ Smooth mode on – the game turned a few things down to stop the lag' : '⚡ Extra-smooth mode on', 3200); } catch (e) {}
+  };
+  G.setSmooth = smooth;
+  const _r96 = renderer.render;
+  renderer.render = function (s, c) {
+    if (c === camera) {
+      try {
+        const t = now(); killShadows();
+        if (t - P.lastScan > 4000) { P.lastScan = t; scan(); }
+        if (t - P.lastCull > 250) { P.lastCull = t; cull(); }
+        // FPS monitor -> automatic smooth mode (only while actually playing)
+        if (!P.noAuto && S.started && !S.paused && !S.modal && !document.hidden) {
+          P.frames++; const el = t - P.t0;
+          if (el > 2000) { const f = P.frames * 1000 / el; P.fps = f; P.frames = 0; P.t0 = t; P.win.push(f); if (P.win.length > 3) P.win.shift();
+            if (P.win.length === 3 && Math.max(...P.win) < (P.stage === 0 ? 26 : 18) && P.stage < 2) { smooth(P.stage + 1); P.win = []; } }
+        } else { P.frames = 0; P.t0 = t; }
+      } catch (e) { if (!window.__v96err) { window.__v96err = e; console.warn('[v9.6]', e); } }
+    }
+    return _r96.call(this, s, c);
+  };
+  if (qs.has('smooth')) smooth(1);
+  console.log('[v9.6] perf active');
 })();
