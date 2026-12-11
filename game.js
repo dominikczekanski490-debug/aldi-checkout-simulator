@@ -89,7 +89,7 @@ const SCAN = { x: -0.42, z: -0.70, r: 0.19 };
 const PAY_SPOT = new THREE.Vector3(-1.08, 0, -1.25);
 const LOAD_SPOT = new THREE.Vector3(-1.08, 0, -3.75);
 const TILL_NO = 3;
-const CEIL = 5.4;
+const CEIL = 6.4;
 
 // ---------- till number sign ----------
 const signs = [];
@@ -3456,7 +3456,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v9.6 · Lido + smoother · 6 Dec 2026';
+const VERSION = 'v9.7 · bigger + detailed shops · 11 Dec 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -5929,7 +5929,7 @@ function buildMegaOutside() {
   area('PETROL STATION', -197, 22, -179, 34, '#bdbdbd'); dest('Petrol station', -188, 18.5, 0, Math.PI, 'Outside');
   // next-door units: Coffee House + Greggz (own-made names, lettering & logos)
   const unit = (x0, x1, name, sub, wallC, sT, awnC, icon, menu) => {
-    const cx = (x0 + x1) / 2, w = x1 - x0, zb = -12, zf = 6;
+    const cx = (x0 + x1) / 2, w = x1 - x0, zb = -12, zf = name === 'Greggz' ? 13 : 6;
     box(w, 5, 0.3, M(wallC), cx, 2.5, zb, ot.m); box(0.3, 5, zf - zb, M(wallC), x0, 2.5, (zb + zf) / 2, ot.m); box(0.3, 5, zf - zb, M(wallC), x1, 2.5, (zb + zf) / 2, ot.m); box(w, 0.3, zf - zb, M(0x5a5f66), cx, 5.1, (zb + zf) / 2, ot.m);
     addCol(cx, zb, w, 0.3); addCol(x0, (zb + zf) / 2, 0.3, zf - zb); addCol(x1, (zb + zf) / 2, 0.3, zf - zb); addCol(cx - 1.6, zf, w - 3.2, 0.3);
     const gl = box(w - 3.4, 3, 0.05, world.glassM, cx - 1.6, 1.5, zf, scene); gl.castShadow = false; box(w, 2, 0.3, M(wallC), cx, 4, zf, ot.m);
@@ -19899,7 +19899,7 @@ Object.assign(window.__game || (window.__game = {}), {
 /*   staffed tills + self-checkouts, buttons + fire alarms in BOTH stores */
 /* ===================================================================== */
 (function v95Lido() {
-  const X0 = -100, X1 = 30, FZ = 118, SZ = 188, BZ = 216, CH = 7.2;
+  const X0 = -120, X1 = 30, FZ = 118, SZ = 188, BZ = 216, CH = 8.8;
   const D1 = -22, D2 = -12;                      // entrance / exit door centres (x)
   const BLUE = 0x0a50a1, YEL = 0xffd500, RED = 0xe2001a, STEEL = 0xc9ced3, DARKW = 0x2e3136;
   const VC = { X0, X1, FZ, SZ, BZ, shutK: 0, shutManual: null, doorK: [0, 0], dockK: 0, dockWant: 0, rdK: 0, rdT: 0, lightsShop: true, lightsWh: true, oven: 0, bales: 0, basket: [], sales: 0, t: 0, vis: false, inside: false };
@@ -20111,8 +20111,8 @@ Object.assign(window.__game || (window.__game = {}), {
   cladT.wrapS = cladT.wrapT = THREE.RepeatWrapping;
   const cladM = (w, h) => { const t = cladT.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 5, h / 2.6); return new THREE.MeshLambertMaterial({ map: t }); };
   const wallP = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cladM(w, h)); m.position.set(x, y, z); m.rotation.y = ry; ext.add(m); return m; };
-  const WH = 7.8;
-  wallP(40, WH, -80, WH / 2, FZ - 0.21, Math.PI);                 // solid front (west part)
+  const WH = 9.4;
+  wallP(60, WH, -90, WH / 2, FZ - 0.21, Math.PI);                 // solid front (west part)
   wallP(90, WH - 4.9, -15, 4.9 + (WH - 4.9) / 2, FZ - 0.21, Math.PI); // band above the glazing
   wallP(BZ - FZ, WH, X0 - 0.21, WH / 2, (FZ + BZ) / 2, -Math.PI / 2);
   wallP(BZ - FZ, WH, X1 + 0.21, WH / 2, (FZ + BZ) / 2, Math.PI / 2);
@@ -20776,7 +20776,7 @@ Object.assign(window.__game || (window.__game = {}), {
   try { const _cc0 = collideCar; collideCar = function (p, r) { if (p.z <= 99) return _cc0(p, r); const z = p.z; p.z = 99; _cc0(p, r); const dx = p.x; p.z = Math.min(228, z); p.x = dx; }; } catch (e) {}
   try {
     MAP.z1 = 225; area('LIDO', X0, FZ, X1, SZ, '#ffe98a'); area('LIDO WAREHOUSE', X0, SZ, X1, BZ, '#c9d3dc'); area('LIDO CAR PARK', X0, 81, X1, 113, '#8d9399');
-    dest('Lido – car park', -17, 100, 0, Math.PI, 'Outside'); dest('Lido – tills', -5, 131, 0, Math.PI, 'Outside'); dest('Lido – bakery', -96, 150, 0, -Math.PI / 2, 'Outside'); dest('Lido – warehouse', -43.5, 195, 0, Math.PI, 'Outside');
+    dest('Lido – car park', -17, 100, 0, Math.PI, 'Outside'); dest('Lido – tills', -5, 131, 0, Math.PI, 'Outside'); dest('Lido – bakery', -114, 150, 0, -Math.PI / 2, 'Outside'); dest('Lido – warehouse', -43.5, 195, 0, Math.PI, 'Outside');
     buildMapCanvas();
   } catch (e) { console.warn('[v9.5] map', e); }
   Object.assign(VC, { PPL, LANES, SCOS, openTill, openSco, TILL, SC, update, applyLights, stepPeople });
@@ -20965,4 +20965,268 @@ Object.assign(window.__game || (window.__game = {}), {
   };
   if (qs.has('smooth')) smooth(1);
   console.log('[v9.6] perf active');
+})();
+
+/* ===================================================================== */
+/* v9.7 — bigger + much more detailed shops (Lido, Home Savers, Aldi,    */
+/*   Greggz): architecture, ceilings, packed stock, photo-matched signs. */
+/*   Everything is merged into a few batched meshes per store.           */
+/* ===================================================================== */
+(function v97Upgrade() {
+  const G = window.__game; if (!G) return;
+  const UB = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), UC = new THREE.CylinderGeometry(0.5, 0.5, 1, 8).toNonIndexed(), UP = new THREE.PlaneGeometry(1, 1).toNonIndexed();
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), v = new THREE.Vector3(), nn = new THREE.Vector3(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), n3 = new THREE.Matrix3(), cc = new THREE.Color();
+  const R = (a, b) => a + Math.random() * (b - a), pk = a => a[(Math.random() * a.length) | 0];
+  const mkB = () => ({ p: [], n: [], c: [], u: [] });
+  const add = (b, g, x, y, z, sx, sy, sz, col, ry = 0, rx = 0, rz = 0, uv = null) => {
+    m4.compose(ps.set(x, y, z), q.setFromEuler(eu.set(rx, ry, rz, 'YXZ')), sc.set(sx, sy, sz)); n3.getNormalMatrix(m4); cc.setHex(col == null ? 0xffffff : col);
+    const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(m4); b.p.push(v.x, v.y, v.z); nn.fromBufferAttribute(N, i).applyMatrix3(n3).normalize(); b.n.push(nn.x, nn.y, nn.z); b.c.push(cc.r, cc.g, cc.b);
+      const u = U.getX(i), w = U.getY(i); if (uv) b.u.push(uv.u0 + u * (uv.u1 - uv.u0), uv.v0 + w * (uv.v1 - uv.v0)); else b.u.push(u, w);
+    }
+  };
+  const bx = (b, sx, sy, sz, x, y, z, col, ry = 0, rx = 0, rz = 0) => add(b, UB, x, y, z, sx, sy, sz, col, ry, rx, rz);
+  const cy = (b, r, h, x, y, z, col, rx = 0, rz = 0) => add(b, UC, x, y, z, r * 2, h, r * 2, col, 0, rx, rz);
+  const fin = (b, mat, parent, name) => {
+    if (!b.p.length) return null; const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+    g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.name = name || 'v97'; m.matrixAutoUpdate = false; m.updateMatrix(); parent.add(m); b.p = b.n = b.c = b.u = null; return m;
+  };
+  const litM = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const lightM = new THREE.MeshBasicMaterial({ vertexColors: true });
+  /* ---- one sign atlas for every printed sign in v9.7 ---- */
+  let AW, AH, atl, ac, ax, ay, rowH, atlT, signM; const ATLS = [];
+  const newAtlas = (w, h) => { AW = w; AH = h; atl = document.createElement('canvas'); atl.width = w; atl.height = h; ac = atl.getContext('2d'); ax = 0; ay = 0; rowH = 0;
+    atlT = new THREE.CanvasTexture(atl); atlT.colorSpace = THREE.SRGBColorSpace; atlT.anisotropy = 4; ATLS.push(atlT);
+    signM = new THREE.MeshBasicMaterial({ map: atlT, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5 }); };
+  newAtlas(2048, 2048);
+  const sign = (w, h, draw) => {
+    if (ax + w + 4 > AW) { ax = 0; ay += rowH + 4; rowH = 0; }
+    if (ay + h > AH) { console.warn('[v9.7] atlas full'); return { u0: 0, u1: 0.001, v0: 0, v1: 0.001 }; }
+    const x = ax, y = ay; ax += w + 4; rowH = Math.max(rowH, h);
+    ac.save(); ac.beginPath(); ac.rect(x, y, w, h); ac.clip(); ac.translate(x, y); draw(ac, w, h); ac.restore();
+    return { u0: (x + 0.5) / AW, u1: (x + w - 0.5) / AW, v0: 1 - (y + h - 0.5) / AH, v1: 1 - (y + 0.5) / AH };
+  };
+  const sp = (b, s, w, h, x, y, z, ry = 0, rx = 0) => add(b, UP, x, y, z, w, h, 1, 0xffffff, ry, rx, 0, s);
+  const fit = (c, t, maxW, size, wt = 'bold', fam = 'Arial') => { let s = size; do { c.font = wt + ' ' + s + 'px ' + fam; s--; } while (c.measureText(t).width > maxW && s > 6); };
+  const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+  const txt = (c, t, x, y, maxW, size, col, wt = 'bold', align = 'center') => { fit(c, t, maxW, size, wt); c.fillStyle = col; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y); };
+  const board = (w, h, bg, fg, t, sub, sCol) => sign(w, h, (c) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); if (sub) { txt(c, t, w / 2, h * 0.38, w - 20, h * 0.5, fg, '900'); txt(c, sub, w / 2, h * 0.8, w - 20, h * 0.24, sCol || fg); } else txt(c, t, w / 2, h / 2 + 2, w - 24, h * 0.62, fg, '900'); });
+  const colliders = G.colliders;
+  const col = (x0, x1, z0, z1) => { const c = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), v97: 1 }; colliders.push(c); return c; };
+  const STATS = { meshes: 0 };
+  const PAL = { food: [0xe53935, 0xfdd835, 0x1e88e5, 0x43a047, 0xfb8c00, 0x8e24aa, 0xffffff, 0x6d4c41, 0x00897b, 0xf06292, 0x3949ab, 0xc0ca33, 0xd84315, 0x26c6da],
+    drink: [0x2e7d32, 0x8d1b1b, 0xf9a825, 0x1565c0, 0xb0bec5, 0x4e342e, 0xd32f2f, 0x00838f, 0x6a1b9a, 0xeeeeee],
+    house: [0x29b6f6, 0xab47bc, 0x66bb6a, 0xffffff, 0xff7043, 0x26a69a, 0xec407a, 0x5c6bc0, 0xffca28] };
+  /* stocked gondola running along z (sides face -x/+x). Optional local frame via tf(x,z)->{x,z,ry} handled by callers */
+  const gondola = (b, x, z0, z1, pal, opt = {}) => {
+    const len = z1 - z0, zc = (z0 + z1) / 2, LV = opt.lv || 5, H = opt.h || 2.1, top = opt.top == null ? 0x0a50a1 : opt.top, line = opt.line == null ? 0xffd500 : opt.line, bottles = !!opt.bottles;
+    bx(b, 1.15, 0.16, len, x, 0.08, zc, 0x34383e); bx(b, 0.06, H, len, x, H / 2, zc, opt.back || 0xb8bec4);
+    bx(b, 1.17, 0.12, len + 0.04, x, H + 0.06, zc, top); bx(b, 1.18, 0.035, len + 0.05, x, H - 0.02, zc, line);
+    for (let zz = z0; zz <= z1 + 0.01; zz += 1.25) bx(b, 0.08, H, 0.05, x, H / 2, zz, 0x8e959c);
+    for (const sd of [-1, 1]) for (let l = 0; l < LV; l++) {
+      const y = 0.22 + l * ((H - 0.35) / LV), gap = (H - 0.35) / LV - 0.06; bx(b, 0.5, 0.025, len, x + sd * 0.3, y, zc, 0xd5d9dd);
+      bx(b, 0.012, 0.05, len, x + sd * 0.56, y - 0.01, zc, 0xffffff);                                   // shelf-edge ticket strip
+      let z = z0 + 0.06; const block = pk(pal);
+      while (z < z1 - 0.2) {
+        const w = R(0.14, 0.3), c = Math.random() < 0.35 ? block : pk(pal), cnt = 1 + ((Math.random() * 3) | 0);
+        for (let k = 0; k < cnt && z < z1 - 0.2; k++) {
+          if (bottles) { const hh = Math.min(gap, R(0.22, 0.32)); bx(b, 0.09, hh * 0.72, 0.09, x + sd * 0.38, y + hh * 0.36 + 0.01, z + 0.06, c); bx(b, 0.035, hh * 0.28, 0.035, x + sd * 0.38, y + hh * 0.86, z + 0.06, 0x222222); bx(b, 0.09, hh * 0.72, 0.09, x + sd * 0.26, y + hh * 0.36 + 0.01, z + 0.06, c); z += 0.13; }
+          else { const hh = Math.min(gap, R(0.16, 0.34)); bx(b, 0.4, hh, w * 0.92, x + sd * 0.33, y + hh / 2 + 0.013, z + w / 2, c); z += w; }
+        }
+        if (Math.random() < 0.18) bx(b, 0.01, 0.05, 0.09, x + sd * 0.565, y - 0.01, z - 0.05, Math.random() < 0.6 ? 0xffd500 : 0xe2001a);
+      }
+    }
+    if (opt.cap !== false) for (const [ez, s] of [[z0 - 0.55, -1], [z1 + 0.55, 1]]) {           // end caps with promo stock
+      bx(b, 1.15, 0.14, 0.9, x, 0.07, ez, 0x34383e); for (let l = 0; l < 4; l++) { const y = 0.25 + l * 0.42; bx(b, 1.1, 0.025, 0.85, x, y, ez, 0xd5d9dd); const c = pk(pal); for (let k = -2; k <= 2; k++) bx(b, 0.2, 0.3, 0.36, x + k * 0.21, y + 0.165, ez + s * 0.12, c); }
+      bx(b, 1.15, 0.3, 0.05, x, H + 0.3, ez + s * 0.45, opt.capCol || 0xe2001a);
+    }
+  };
+  const truss = (b, x0, x1, y, z, col) => {                                                            // steel lattice truss along x
+    const L = x1 - x0, xc = (x0 + x1) / 2; bx(b, L, 0.12, 0.12, xc, y, z, col); bx(b, L, 0.12, 0.12, xc, y - 1.0, z, col);
+    for (let x = x0; x < x1 - 0.5; x += 1.6) { bx(b, 0.06, 1.0, 0.06, x, y - 0.5, z, col); bx(b, 0.06, 1.28, 0.06, x + 0.8, y - 0.5, z, col, 0, 0, (Math.floor(x / 1.6) % 2 ? 1 : -1) * 0.67); }
+  };
+
+  /* =============================== LIDO =============================== */
+  try {
+    const VC = G.VC, ext = scene.getObjectByName('vc-ext'), inn = scene.getObjectByName('vc-inn');
+    if (VC && ext && inn) {
+      const X0 = VC.X0, X1 = VC.X1, FZ = VC.FZ, SZ = VC.SZ, CH = 8.8, WH = 9.4, BLUE = 0x0a50a1, YEL = 0xffd500, RED = 0xe2001a;
+      const logo = (c, x, y, s) => { c.fillStyle = '#0a50a1'; c.fillRect(x, y, s, s); c.fillStyle = '#ffd500'; c.beginPath(); c.arc(x + s / 2, y + s / 2, s * 0.42, 0, 7); c.fill(); c.strokeStyle = '#e2001a'; c.lineWidth = s * 0.05; c.beginPath(); c.arc(x + s / 2, y + s / 2, s * 0.43, 0, 7); c.stroke(); c.fillStyle = '#0a50a1'; c.font = '900 ' + Math.round(s * 0.3) + 'px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(x + s / 2, y + s / 2); c.rotate(-0.12); c.fillText('Lido', 0, 2); c.restore(); };
+      const sLogo = sign(256, 256, (c) => logo(c, 0, 0, 256));
+      const sGlass = sign(128, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, w * 0.4, h); g.addColorStop(0, '#9fb8cc'); g.addColorStop(0.45, '#4d6a82'); g.addColorStop(0.55, '#6e8aa1'); g.addColorStop(1, '#2c3e50'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.moveTo(0, h * 0.2); c.lineTo(w, 0); c.lineTo(w, h * 0.12); c.lineTo(0, h * 0.32); c.fill(); });
+      const E = mkB(), EL = mkB(), ES = mkB();
+      // cantilevered roof overhang with recessed soffit lights + angled fascia edge
+      bx(E, X1 - X0 + 2, 0.5, 4.6, (X0 + X1) / 2, WH + 0.05, FZ - 2.2, 0x3b4046);
+      bx(E, X1 - X0 + 2.1, 1.0, 0.16, (X0 + X1) / 2, WH - 0.05, FZ - 4.55, 0x2a2e33, 0, 0.28);
+      bx(E, X1 - X0 + 2.1, 0.08, 0.18, (X0 + X1) / 2, WH - 0.5, FZ - 4.62, 0xb8c0c8);
+      for (let x = X0 + 1; x < X1; x += 3) bx(EL, 0.9, 0.03, 0.22, x, WH - 0.21, FZ - 2.4, 0xfff6dc);
+      // upper glass curtain wall (reflective panels + slim mullions) over the glazed shop front
+      for (let x = -60; x < 30; x += 2.25) sp(ES, sGlass, 2.2, WH - 5.1, x + 1.125, 4.95 + (WH - 5.1) / 2, FZ - 0.27, Math.PI);
+      for (let x = -60; x <= 30.01; x += 2.25) bx(E, 0.1, WH - 5.0, 0.14, x, 4.95 + (WH - 5.0) / 2, FZ - 0.3, 0x2b2f34);
+      bx(E, 90, 0.12, 0.16, -15, 7.0, FZ - 0.3, 0x2b2f34);
+      // dark grey / silver cladding panels on the solid west front (seams + bands)
+      for (let x = X0; x <= -60; x += 2.5) bx(E, 0.06, WH, 0.06, x, WH / 2, FZ - 0.25, 0x5d636a);
+      for (const y of [3.2, 6.4]) bx(E, -60 - X0, 0.1, 0.07, (X0 - 60) / 2, y, FZ - 0.25, 0xc4c9ce);
+      bx(E, -60 - X0 - 0.2, 1.3, 0.1, (X0 - 60) / 2, WH - 0.65, FZ - 0.28, BLUE);                              // blue fascia band
+      sp(ES, sLogo, 6.0, 6.0, -105, 4.6, FZ - 0.32, Math.PI);                                                   // big logo on the new wing
+      // side + back cladding seams so the long walls are not flat
+      for (let z = FZ; z <= 216; z += 2.5) { bx(E, 0.06, WH, 0.06, X0 - 0.25, WH / 2, z, 0x5d636a); bx(E, 0.06, WH, 0.06, X1 + 0.25, WH / 2, z, 0x5d636a); }
+      bx(E, 0.1, 1.2, 216 - FZ, X0 - 0.3, WH - 0.6, (FZ + 216) / 2, BLUE); bx(E, 0.1, 1.2, 216 - FZ, X1 + 0.3, WH - 0.6, (FZ + 216) / 2, BLUE);
+      // paved forecourt for the wider front + yellow-topped bollards
+      bx(E, -60 - X0 + 2, 0.04, 5.2, (X0 - 60) / 2 - 1, 0.02, FZ - 2.6, 0xb9b6ae);
+      for (let x = X0 + 1.5; x < X1; x += 2.6) { if (Math.abs(x + 22) < 3.2 || Math.abs(x + 12) < 3.2 || (x > -40.6 && x < 0.6 && Math.abs((x + 40) % 8) < 0.7)) continue; cy(E, 0.12, 1.0, x, 0.5, FZ - 4.1, 0x6c7278); cy(E, 0.125, 0.16, x, 0.88, FZ - 4.1, YEL); col(x - 0.14, x + 0.14, FZ - 4.24, FZ - 3.96); }
+      // tall road pylon for the new wing
+      { const px = -114, pz = 104; for (const dx of [-1.4, 1.4]) { bx(E, 0.42, 14, 0.42, px + dx, 7, pz, 0x4a5058); col(px + dx - 0.25, px + dx + 0.25, pz - 0.25, pz + 0.25); } bx(E, 5.2, 5.2, 0.6, px, 15.6, pz, BLUE); sp(ES, sLogo, 5.0, 5.0, px, 15.6, pz - 0.31, Math.PI); sp(ES, sLogo, 5.0, 5.0, px, 15.6, pz + 0.31, 0); bx(E, 3.6, 0.5, 1.1, px, 0.25, pz, 0x8d939a); }
+      fin(E, litM, ext, 'v97-lido-ext'); fin(EL, lightM, ext, 'v97-lido-extL'); fin(ES, signM, ext, 'v97-lido-extS');
+
+      /* ---------- interior ---------- */
+      const I = mkB(), IL = mkB(), IS = mkB();
+      // steel trusses + purlins under the taller roof
+      for (let z = FZ + 4; z < SZ - 1; z += 8) truss(I, X0 + 0.3, X1 - 0.3, CH - 0.25, z, 0x7b848d);
+      for (let x = X0 + 5; x < X1; x += 10) bx(I, 0.14, 0.2, SZ - FZ, x, CH - 0.15, (FZ + SZ) / 2, 0x6a737c);
+      // suspended LED strip rows (with hangers) – long continuous runs like the photos
+      for (let x = X0 + 3; x < X1 - 1; x += 3.2) { bx(IL, 0.14, 0.05, SZ - FZ - 6, x, CH - 2.0, (FZ + SZ) / 2, 0xffffff); for (let z = FZ + 6; z < SZ - 3; z += 12) bx(I, 0.015, 1.9, 0.015, x, CH - 1.05, z, 0x555a60); bx(I, 0.2, 0.06, SZ - FZ - 6, x, CH - 1.95, (FZ + SZ) / 2, 0x9aa1a8); }
+      // wood-slat bakery wall above the self-serve cabinets + 'Freshly Baked' header
+      for (let z = 132.6; z < 171.6; z += 0.17) bx(I, 0.06, 3.6, 0.1, X0 + 0.16, 5.6, z, ((z * 6) | 0) % 2 ? 0xb07a45 : 0x9c6a3a);
+      const sFresh = sign(1024, 160, (c, w, h) => { c.fillStyle = '#3a2618'; c.fillRect(0, 0, w, h); txt(c, 'Freshly Baked', w / 2, h * 0.42, w - 40, 96, '#ffd500', '900', 'center'); txt(c, 'baked in store throughout the day', w / 2, h * 0.82, w - 60, 34, '#ffffff', 'bold'); });
+      sp(IS, sFresh, 11, 1.7, X0 + 0.3, 5.0, 152, Math.PI / 2);
+      // bakery side tables with baskets of bread, tongs + bag dispensers
+      for (const z of [140, 148, 156, 164]) {
+        bx(I, 1.6, 0.85, 2.4, -114.2, 0.43, z, 0x9c6a3a); bx(I, 1.66, 0.05, 2.46, -114.2, 0.88, z, 0xc28c55); col(-115.05, -113.35, z - 1.25, z + 1.25);
+        for (const [dx, dz] of [[-0.4, -0.6], [0.4, -0.6], [-0.4, 0.6], [0.4, 0.6]]) { bx(I, 0.7, 0.18, 1.0, -114.2 + dx, 0.99, z + dz, 0x8a5a2b); const bread = pk([0xd9a05b, 0xc8873e, 0xe8c07a, 0xb5651d]); for (let k = 0; k < 6; k++) bx(I, 0.13, 0.11, 0.42, -114.2 + dx + R(-0.25, 0.25), 1.12, z + dz + R(-0.25, 0.25), bread, R(-0.4, 0.4)); }
+        bx(I, 0.3, 0.45, 0.2, -114.2, 1.15, z + 1.15, 0xffffff);
+      }
+      // two new drinks / wine aisles in the extra 20 m (packed shelves, end caps, offers)
+      gondola(I, -109.5, 135, 169, PAL.drink, { bottles: true, capCol: RED }); col(-110.1, -108.9, 134.4, 169.6);
+      gondola(I, -104.5, 135, 169, PAL.food, {}); col(-105.1, -103.9, 134.4, 169.6);
+      // 'Middle of Lido' wire bins + pallets at the back of the new wing
+      for (const x of [-116, -112, -108, -104]) {
+        bx(I, 1.7, 0.08, 1.0, x, 0.3, 181, 0x2b2f34); for (const sx of [-0.85, 0.85]) bx(I, 0.03, 0.9, 1.0, x + sx, 0.65, 181, 0x2b2f34); for (const sz of [-0.5, 0.5]) bx(I, 1.7, 0.9, 0.03, x, 0.65, 181 + sz, 0x2b2f34);
+        for (let k = 0; k < 14; k++) bx(I, R(0.2, 0.45), R(0.15, 0.35), R(0.2, 0.4), x + R(-0.6, 0.6), R(0.5, 1.0), 181 + R(-0.3, 0.3), pk(PAL.house), R(-0.5, 0.5));
+        col(x - 0.9, x + 0.9, 180.45, 181.55);
+      }
+      for (const [x, c] of [[-114, 0x1e88e5], [-108, 0xe53935], [-102, 0x43a047]]) { bx(I, 1.2, 0.15, 1.0, x, 0.08, 126, 0xc2a36b); bx(I, 1.18, 1.2, 0.98, x, 0.75, 126, c); bx(I, 1.2, 0.04, 1.0, x, 1.37, 126, 0xffffff); col(x - 0.65, x + 0.65, 125.45, 126.55); }
+      // hanging category + aisle boards (blue with yellow lettering, double sided)
+      const cats = ['Wine, Beer & Spirits', 'Soft Drinks', 'Freshly Baked', 'Fruit & Veg', 'Middle of Lido', 'Frozen', 'Chilled', 'Household', 'Breakfast', 'Tins & Jars', 'Snacks & Crisps', 'Health & Beauty'];
+      const sCat = {}; cats.forEach(t => sCat[t] = sign(512, 112, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd500'; c.fillRect(0, h - 10, w, 10); txt(c, t, w / 2, h / 2 - 3, w - 30, 64, '#ffffff', '900'); }));
+      const hang = (t, x, z, w = 4.6, h = 1.0, ry = 0) => { sp(IS, sCat[t], w, h, x, 4.9, z, ry); sp(IS, sCat[t], w, h, x - Math.sin(ry) * 0.02, 4.9, z - Math.cos(ry) * 0.02, ry + Math.PI); bx(I, 0.015, CH - 5.4, 0.015, x - w * 0.4 * Math.cos(ry), (CH + 5.4) / 2 - 0.25, z + w * 0.4 * Math.sin(ry), 0x555a60); bx(I, 0.015, CH - 5.4, 0.015, x + w * 0.4 * Math.cos(ry), (CH + 5.4) / 2 - 0.25, z - w * 0.4 * Math.sin(ry), 0x555a60); };
+      hang('Freshly Baked', -116.5, 136, 4.6, 1.0, Math.PI / 2); hang('Wine, Beer & Spirits', -107, 133, 4.4); hang('Soft Drinks', -102.5, 133, 3.6); hang('Middle of Lido', -110, 178.6, 5.2);
+      const AC = ['Tins & Jars', 'Breakfast', 'Snacks & Crisps', 'Household', 'Health & Beauty', 'Soft Drinks', 'Chilled', 'Frozen'];
+      const sAis = []; for (let i = 0; i < 20; i++) sAis.push(sign(256, 160, (c, w, h) => { c.fillStyle = '#ffd500'; c.fillRect(0, 0, w, h); c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, 64); txt(c, 'Aisle ' + (i + 1), w / 2, 34, w - 16, 46, '#ffffff', '900'); txt(c, AC[i % AC.length], w / 2, 112, w - 20, 38, '#0a50a1', '900'); }));
+      for (let i = 0; i < 19; i++) { const x = -34 + i * 3.2 + 1.6; for (const z of [132.2, 181.5]) { sp(IS, sAis[i], 1.5, 0.94, x, 3.4, z, 0); sp(IS, sAis[i], 1.5, 0.94, x, 3.4, z - 0.02, Math.PI); } bx(I, 0.015, CH - 3.9, 0.015, x, (CH + 3.9) / 2, 132.2, 0x555a60); }
+      // entrance mats + floor arrows
+      for (const dx of [-22, -12]) bx(I, 3.6, 0.012, 2.6, dx, 0.008, FZ + 1.6, 0x2b2f34);
+      const sArrow = sign(128, 128, (c, w, h) => { c.fillStyle = '#ffd500'; c.beginPath(); c.moveTo(w / 2, 6); c.lineTo(w - 10, h / 2); c.lineTo(w * 0.66, h / 2); c.lineTo(w * 0.66, h - 6); c.lineTo(w * 0.34, h - 6); c.lineTo(w * 0.34, h / 2); c.lineTo(10, h / 2); c.closePath(); c.fill(); });
+      for (const z of [123, 127]) sp(IS, sArrow, 0.8, 0.8, -22, 0.015, z, Math.PI, -Math.PI / 2);
+      // till upgrades: sweet / impulse racks at every lane + lane light poles
+      for (let i = 0; i < 6; i++) { const x = 1 + i * 4.6; bx(I, 0.28, 1.3, 1.5, x - 0.62, 0.65, 126.6, 0x2b2f34); for (let l = 0; l < 4; l++) for (let k = 0; k < 6; k++) bx(I, 0.1, 0.18, 0.2, x - 0.7, 0.25 + l * 0.32, 126.0 + k * 0.24, pk(PAL.food)); col(x - 0.78, x - 0.46, 125.85, 127.35);
+        cy(I, 0.05, 3.2, x + 1.6, 1.6, 123.6, 0x8e959c); bx(IL, 0.42, 0.42, 0.06, x + 1.6, 3.3, 123.6, 0x22c55e); }
+      fin(I, litM, inn, 'v97-lido-in'); fin(IL, lightM, inn, 'v97-lido-inL'); fin(IS, signM, inn, 'v97-lido-inS');
+    }
+  } catch (e) { console.warn('[v9.7] lido', e); }
+
+  /* =============================== HOME SAVERS (store-local frame) =============================== */
+  try {
+    const HS = G.HS; newAtlas(2048, 1536);
+    if (HS && HS.ext && HS.inn) {
+      const FX = HS.FX, CZ = HS.CZ, H = 7.4;
+      const hcol = (lx0, lx1, lz0, lz1) => col(FX - Math.max(lz0, lz1), FX - Math.min(lz0, lz1), CZ + Math.min(lx0, lx1), CZ + Math.max(lx0, lx1));
+      const E = mkB(), EL = mkB(), ES = mkB();
+      // taller parapet with crisp grey cladding (bigger building) across the main front
+      bx(E, 90, 2.8, 0.35, 0, H + 1.4, -0.1, 0xb9bec4); for (let x = -45; x <= 45; x += 3) bx(E, 0.05, 2.8, 0.06, x, H + 1.4, 0.1, 0x80868d); bx(E, 90.4, 0.25, 0.6, 0, H + 2.9, -0.1, 0x3a3f45);
+      // steel portal frame canopy in front (photo: white steel posts + deep roof) with downlights
+      const PX = [-42, -32, -22, -11, 8, 17, 27, 44];
+      for (const x of PX) { cy(E, 0.17, H + 0.9, x, (H + 0.9) / 2, 5.2, 0xe9ecef); hcol(x - 0.2, x + 0.2, 5.0, 5.4); }
+      bx(E, 88, 0.55, 0.45, 0, H + 0.95, 5.2, 0xe9ecef); bx(E, 88, 0.18, 5.4, 0, H + 1.15, 2.6, 0xcfd4d9, 0, -0.05);
+      for (let x = -43; x <= 43; x += 4.3) bx(E, 0.16, 0.3, 5.4, x, H + 0.95, 2.6, 0xe9ecef);
+      for (let x = -42; x <= 42; x += 3.5) bx(EL, 0.5, 0.03, 0.5, x, H + 0.98, 2.4, 0xfff9e6);
+      // big bold fascia on the canopy: blue 'HOME' + red 'SAVERS' + tagline (Home Bargains-style, own brand)
+      const sHS = sign(1024, 256, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = '#58c6e8'; rr(c, 10, 14, 380, 170, 20); c.fill(); c.fillStyle = '#e5233a'; rr(c, 380, 14, w - 390, 170, 20); c.fill(); txt(c, 'home', 200, 100, 340, 130, '#ffffff', '900'); txt(c, 'savers', 380 + (w - 390) / 2, 100, w - 430, 130, '#ffffff', '900'); txt(c, 'TOP BRANDS · BOTTOM PRICES', w / 2 + 180, 222, 560, 40, '#e5233a', '900'); });
+      sp(ES, sHS, 22, 5.5, 18, H + 3.6, 5.5, 0); bx(E, 22.4, 5.8, 0.3, 18, H + 3.6, 5.3, 0x2c3138); bx(EL, 22.4, 0.08, 0.2, 18, H + 0.72, 5.6, 0xffffff);
+      for (const dx of [-8, 8]) bx(E, 0.3, 2.2, 0.3, 18 + dx, H + 1.1, 5.25, 0x4a5058);
+      // bollards (photo: black posts along the walkway) – gaps for doors
+      for (let x = -43; x <= 43; x += 2.2) { if (Math.abs(x) < 4.5 || Math.abs(x - 37) < 4.5 || PX.some(p => Math.abs(p - x) < 0.6)) continue; cy(E, 0.1, 1.0, x, 0.5, 6.6, 0x1b1d20); cy(E, 0.105, 0.06, x, 0.82, 6.6, 0xffffff); hcol(x - 0.12, x + 0.12, 6.48, 6.72); }
+      fin(E, litM, HS.ext, 'v97-hs-ext'); fin(EL, lightM, HS.ext, 'v97-hs-extL'); fin(ES, signM, HS.ext, 'v97-hs-extS');
+      // interior: square LED ceiling panels grid + red hanging promo boards + navy dept band
+      const I = mkB(), IL = mkB(), IS = mkB();
+      for (let x = -41; x <= 41; x += 5.5) for (let z = -4; z >= -63; z -= 5.5) { bx(IL, 1.2, 0.03, 1.2, x, H - 0.06, z, 0xffffff); bx(I, 1.3, 0.02, 1.3, x, H - 0.045, z, 0xb8bec4); }
+      const promo = ['WOW!', 'BARGAIN', '£1', '99p', 'STAR BUYS', 'HALF PRICE', '2 FOR £3', 'NEW IN'];
+      const sPro = promo.map(t => sign(256, 256, (c, w, h) => { c.fillStyle = '#e5233a'; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 4, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 8; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 16, 0, 7); c.stroke(); txt(c, t, w / 2, h / 2 + 3, w - 60, 86, '#ffffff', '900'); }));
+      let k = 0; for (let x = -36; x <= 36; x += 12) for (let z = -10; z >= -58; z -= 12) { const s = sPro[k++ % sPro.length]; sp(IS, s, 1.3, 1.3, x, 4.7, z, 0); sp(IS, s, 1.3, 1.3, x, 4.7, z - 0.02, Math.PI); bx(I, 0.012, H - 5.35, 0.012, x, (H + 5.35) / 2, z - 0.01, 0x666b72); }
+      fin(I, litM, HS.inn, 'v97-hs-in'); fin(IL, lightM, HS.inn, 'v97-hs-inL'); fin(IS, signM, HS.inn, 'v97-hs-inS');
+    }
+  } catch (e) { console.warn('[v9.7] hs', e); }
+
+  /* =============================== GREGGZ (bigger glazed unit, packed counter) =============================== */
+  try {
+    const gz = new THREE.Group(); gz.name = 'v97-greggz'; scene.add(gz);
+    const x0 = -184.6, x1 = -169.6, cx = (x0 + x1) / 2, zb = -12, zf = 13;
+    const B = mkB(), BL = mkB(), BS = mkB();
+    const sTile = sign(256, 256, (c, w, h) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { c.fillStyle = (i + j) % 2 ? '#d9d4cc' : '#c9c2b8'; c.fillRect(i * 64, j * 64, 64, 64); } c.strokeStyle = '#9b948a'; c.lineWidth = 2; for (let i = 0; i <= 4; i++) { c.beginPath(); c.moveTo(i * 64, 0); c.lineTo(i * 64, h); c.moveTo(0, i * 64); c.lineTo(w, i * 64); c.stroke(); } });
+      for (let x = x0 + 0.15; x < x1 - 0.15; x += 2.4) for (let z = zb + 0.15; z < zf - 0.15; z += 2.4) sp(BS, sTile, Math.min(2.4, x1 - 0.15 - x), Math.min(2.4, zf - 0.15 - z), x + Math.min(2.4, x1 - 0.15 - x) / 2, 0.012, z + Math.min(2.4, zf - 0.15 - z) / 2, 0, -Math.PI / 2);
+    // big glowing fascia + parapet (taller unit) + projecting blade sign
+    const sGz = sign(1024, 192, (c, w, h) => { c.fillStyle = '#0a4ea2'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd200'; c.fillRect(0, h - 16, w, 16); c.save(); c.translate(70, 128); c.transform(1, 0, -0.18, 1, 0, 0); c.font = '900 128px "Trebuchet MS", Verdana, sans-serif'; c.lineWidth = 12; c.strokeStyle = '#06306a'; c.strokeText('Greggz', 0, 0); c.fillStyle = '#ffd200'; c.fillText('Greggz', 0, 0); c.restore(); txt(c, 'BAKERS OF THE BEST BAKES', 790, 64, 420, 34, '#ffffff', 'bold'); txt(c, 'HOT · FRESH · TO GO', 790, 116, 420, 34, '#ffd200', 'bold'); });
+    bx(B, x1 - x0 + 0.4, 2.6, 0.4, cx, 6.3, zf + 0.1, 0x0a4ea2); sp(BS, sGz, x1 - x0 - 0.6, 2.2, cx, 6.3, zf + 0.32, 0); bx(BL, x1 - x0 + 0.4, 0.12, 0.3, cx, 5.0, zf + 0.25, 0xffd200);
+    bx(B, x1 - x0 + 0.3, 0.3, zf - zb, cx, 5.3, (zb + zf) / 2, 0x5a5f66);
+    const sBlade = sign(256, 256, (c, w, h) => { c.fillStyle = '#0a4ea2'; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 4, 0, 7); c.fill(); c.strokeStyle = '#ffd200'; c.lineWidth = 12; c.stroke(); c.save(); c.translate(w / 2, h / 2 + 18); c.transform(1, 0, -0.18, 1, 0, 0); txt(c, 'Greggz', 0, 0, w - 50, 64, '#ffd200', '900'); c.restore(); });
+    bx(B, 0.1, 0.1, 1.4, x1 + 0.1, 4.6, zf + 0.6, 0x333333); sp(BS, sBlade, 1.3, 1.3, x1 + 0.12, 3.9, zf + 0.9, Math.PI / 2);
+    // shopfront mullions on the new glass
+    for (let x = x0 + 0.3; x < x1 - 3.0; x += 2.2) bx(B, 0.08, 3.0, 0.1, x, 1.5, zf + 0.05, 0x1b2f55);
+    // back counter, coffee machines, drinks fridge, digital menu boards
+    bx(B, x1 - x0 - 1, 0.95, 0.65, cx, 0.48, zb + 0.6, 0x2a3f6b); bx(B, x1 - x0 - 1, 0.05, 0.7, cx, 0.98, zb + 0.6, 0xdfe3e8); col(x0 + 0.3, x1 - 0.3, zb, zb + 1.0);
+    for (const x of [-173, -175.2]) { bx(B, 1.0, 0.7, 0.55, x, 1.36, zb + 0.6, 0x1c1c1c); bx(B, 0.9, 0.12, 0.5, x, 1.76, zb + 0.6, 0xc0c4c8); bx(B, 0.3, 0.2, 0.2, x - 0.2, 1.15, zb + 0.95, 0x888c90); }
+    bx(B, 1.3, 2.1, 0.7, x0 + 1.0, 1.05, zb + 0.6, 0x222a35); for (let l = 0; l < 4; l++) for (let k = 0; k < 6; k++) bx(B, 0.12, 0.26, 0.12, x0 + 0.55 + k * 0.18, 0.4 + l * 0.48, zb + 0.95, pk([0xd32f2f, 0x1565c0, 0xf9a825, 0x2e7d32, 0xeeeeee]));
+    bx(BL, 1.2, 1.9, 0.02, x0 + 1.0, 1.1, zb + 0.96, 0xd8eefc);
+    const sMenu = [['Sausage roll', '£1.25', '#ffd200'], ['Steak bake', '£2.15', '#ffd200'], ['Festive bake', '£2.35', '#ffd200'], ['Coffee', '£1.90', '#ffffff']].map(([t, p]) => sign(384, 216, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0d5bbf'); g.addColorStop(1, '#06306a'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#e0a040'; rr(c, 30, 60, 150, 80, 30); c.fill(); c.strokeStyle = '#b5651d'; c.lineWidth = 5; for (const dx of [60, 95, 130]) { c.beginPath(); c.moveTo(dx, 70); c.lineTo(dx - 12, 130); c.stroke(); } txt(c, t, 280, 80, 190, 40, '#ffffff', '900'); txt(c, p, 280, 145, 190, 64, '#ffd200', '900'); txt(c, 'Hot · fresh · to go', w / 2, h - 22, w - 40, 24, '#ffffff', 'bold'); }));
+    sMenu.forEach((s, i) => { sp(BS, s, 2.7, 1.52, x0 + 3.3 + i * 3.0, 3.05, zb + 0.3, 0); bx(B, 2.8, 1.62, 0.08, x0 + 3.3 + i * 3.0, 3.05, zb + 0.15, 0x111111); });
+    // glass pastry display on the front counter – packed with bakes
+    const dz = zb + 2.5; bx(B, x1 - x0 - 3, 0.05, 0.85, cx, 1.02, dz, 0xdfe3e8);
+    for (const y of [1.36, 1.7]) bx(B, x1 - x0 - 3.2, 0.03, 0.6, cx, y, dz - 0.05, 0xcfd6dc);
+    bx(B, x1 - x0 - 3, 0.06, 0.85, cx, 2.02, dz, 0xffd200); for (const x of [x0 + 1.55, cx, x1 - 1.55]) bx(B, 0.05, 0.98, 0.05, x, 1.52, dz + 0.4, 0xbfc5ca);
+    bx(BL, x1 - x0 - 3.1, 0.02, 0.5, cx, 1.98, dz, 0xfff3c8);
+    for (const y of [1.08, 1.4, 1.74]) for (let x = x0 + 1.75; x < x1 - 1.75; x += 0.26) {
+      const t = Math.random();
+      if (t < 0.45) bx(B, 0.22, 0.07, 0.12, x, y, dz - 0.1 + R(-0.05, 0.05), 0xd8963b);                     // sausage rolls
+      else if (t < 0.7) bx(B, 0.18, 0.08, 0.15, x, y + 0.005, dz - 0.1, 0xc07a2c);                           // steak bakes
+      else cy(B, 0.08, 0.05, x, y, dz - 0.1, pk([0xf48fb1, 0x6d4c41, 0xffe082, 0xffffff]));               // doughnuts
+      if (Math.random() < 0.5) bx(B, 0.2, 0.06, 0.12, x, y, dz + 0.12, pk([0xd8963b, 0xe0a040, 0xf48fb1]));
+    }
+    // window bar + stools and extra tables in the new front seating area
+    bx(B, 10.5, 0.06, 0.55, x0 + 5.6, 1.05, zf - 0.55, 0xc28c55); bx(B, 10.5, 1.0, 0.1, x0 + 5.6, 0.5, zf - 0.75, 0x0a4ea2); col(x0 + 0.35, x0 + 10.85, zf - 0.85, zf - 0.25);
+    for (let x = x0 + 1; x < x0 + 10.5; x += 1.3) { cy(B, 0.04, 0.75, x, 0.38, zf - 1.3, 0x333333); cy(B, 0.18, 0.06, x, 0.77, zf - 1.3, 0xffd200); }
+    for (const [x, z] of [[-182, 6.5], [-178, 6.5], [-174, 6.5], [-180, 9.6], [-176, 9.6]]) {
+      cy(B, 0.4, 0.04, x, 0.74, z, 0xffffff); cy(B, 0.05, 0.72, x, 0.36, z, 0x333333); col(x - 0.42, x + 0.42, z - 0.42, z + 0.42);
+      for (const [cx2, cz2] of [[-0.75, 0], [0.75, 0]]) { bx(B, 0.42, 0.05, 0.42, x + cx2, 0.46, z + cz2, 0x0a4ea2); bx(B, 0.05, 0.45, 0.42, x + cx2 * 1.25, 0.7, z + cz2, 0x0a4ea2); }
+    }
+    // wall graphics: yellow band with blue text + ceiling downlights
+    const sWall = sign(1024, 128, (c, w, h) => { c.fillStyle = '#ffd200'; c.fillRect(0, 0, w, h); txt(c, 'FRESHLY BAKED IN OUR SHOPS EVERY DAY', w / 2, h / 2, w - 40, 64, '#0a4ea2', '900'); });
+    sp(BS, sWall, zf - zb - 1, 0.9, x0 + 0.2, 4.3, (zb + zf) / 2, Math.PI / 2); sp(BS, sWall, zf - zb - 1, 0.9, x1 - 0.2, 4.3, (zb + zf) / 2, -Math.PI / 2);
+    bx(B, x1 - x0 - 0.3, 0.02, zf - zb - 0.3, cx, 4.93, (zb + zf) / 2, 0xf2f2ee); for (let x = x0 + 2; x < x1 - 1; x += 3) for (let z = zb + 3; z < zf - 1; z += 4) bx(BL, 0.45, 0.02, 0.45, x, 4.91, z, 0xfffbe8);
+    fin(B, litM, gz, 'v97-gz'); fin(BL, lightM, gz, 'v97-gzL'); fin(BS, signM, gz, 'v97-gzS');
+    G.v97gz = gz;
+  } catch (e) { console.warn('[v9.7] greggz', e); }
+
+  /* =============================== ALDI (Manchester City Centre) =============================== */
+  try {
+    const al = new THREE.Group(); al.name = 'v97-aldi'; scene.add(al);
+    const B = mkB(), BL = mkB(), BS = mkB();
+    const WT = CEIL + 0.5;
+    // taller parapet: navy/grey cladding band + wood-slat accents along the main front (z = 5)
+    bx(B, 76.6, 1.8, 0.3, 0, WT + 0.9, 5.25, 0x2f3a4a); for (let x = -38; x <= 38; x += 2.4) bx(B, 0.05, 1.8, 0.06, x, WT + 0.9, 5.42, 0x55606e); bx(B, 76.8, 0.2, 0.5, 0, WT + 1.85, 5.25, 0x1b2330);
+    for (const xc of [-31, 30]) for (let x = xc - 3.5; x <= xc + 3.5; x += 0.22) bx(B, 0.1, WT - 0.4, 0.08, x, (WT - 0.4) / 2 + 0.2, 5.38, ((x * 5) | 0) % 2 ? 0xb07a45 : 0x9a6838);
+    for (let x = -37; x <= 37; x += 3) bx(BL, 0.5, 0.03, 0.5, x, WT + 0.02, 6.6, 0xfff9e6);
+    G.v97aldi = al;
+    fin(B, litM, al, 'v97-aldi-ext'); fin(BL, lightM, al, 'v97-aldi-extL'); fin(BS, signM, al, 'v97-aldi-extS');
+  } catch (e) { console.warn('[v9.7] aldi', e); }
+
+  ATLS.forEach(t => t.needsUpdate = true);
+  /* cull Greggz / Aldi extras by distance (cheap) */
+  const _r97 = renderer.render;
+  renderer.render = function (s, c) {
+    if (c === camera) { const p = camera.position; if (G.v97gz) G.v97gz.visible = Math.hypot(p.x + 177, p.z) < 140; if (G.v97aldi) G.v97aldi.visible = Math.hypot(p.x, p.z) < 230; }
+    return _r97.call(this, s, c);
+  };
+  window.__v97 = { ok: true, atlasRow: ay, atlases: ATLS.length };
 })();
