@@ -3185,12 +3185,12 @@ function buildStackers() {
 // car park traffic + people walking to the doors
 const traffic = [], walkers = [];
 function buildTraffic() {
-  const loops = [[[-46, 31.3], [46, 31.3], [46, 35.7], [-46, 35.7]], [[46, 44.4], [-46, 44.4], [-46, 48.6], [46, 48.6]]];
+  const loops = [[[-50.5, 20.5], [50.5, 20.5], [50.5, 33.5], [-50.5, 33.5]]];
   const n = LOW ? 1 : 4;
   for (let i = 0; i < n; i++) {
-    const loop = loops[i % 2]; const car = buildCar(pick([0xc62828, 0x1565c0, 0xeeeeee, 0x212121, 0xf9a825, 0x2e7d32])); scene.add(car);
-    const k = i < 2 ? 0 : 2; car.position.set(loop[k][0], 0, loop[k][1]);
-    traffic.push({ car, loop, i: (k + 1) % 4, sp: rand(4, 6) });
+    const loop = loops[0]; const car = buildCar(pick([0xc62828, 0x1565c0, 0xeeeeee, 0x212121, 0xf9a825, 0x2e7d32])); scene.add(car);
+    const k = i % 4; car.position.set(loop[k][0], 0, loop[k][1]);
+    traffic.push({ car, loop, i: (k + 1) % 4, sp: 5 });
   }
   for (let i = 0; i < (LOW ? 2 : 8); i++) { const p = buildPerson(); p.userData.ph = Math.random() * 100; scene.add(p); const w = { mesh: p, path: [] }; walkers.push(w); planWalker(w, true); }
 }
@@ -3456,7 +3456,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v9.7 · bigger + detailed shops · 11 Dec 2026';
+const VERSION = 'v9.8 · bigger floors + packed shops · 11 Dec 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -5115,7 +5115,7 @@ function buildExtension() {
   const roof = box(W + 0.6, 0.4, D + 0.6, M(0x5a5f66), CX, WH, CZ, scene); roof.userData.housing = true;
   // shell walls
   const wall = (cx, cz, w, d, h = WH) => { box(w, h, d, wallM, cx, h / 2, cz, scene); addCol(cx, cz, w, d); };
-  wall(EX.x1 + T / 2, CZ, T, D + 0.6); wall(CX, EX.z0 - T / 2, W + 0.6, T);
+  wall(EX.x1 + T / 2, CZ, T, D + 0.6); wall((EX.x0 - 0.3 + 53) / 2, EX.z0 - T / 2, 53 - EX.x0 + 0.3, T); wall((59 + EX.x1 + 0.3) / 2, EX.z0 - T / 2, EX.x1 + 0.3 - 59, T); box(6, WH - 2.9, T, wallM, 56, 2.9 + (WH - 2.9) / 2, EX.z0 - T / 2, scene);
   // front wall with a fire exit door gap at x 44.4–46
   wall((EX.x0 + 44.4) / 2, EX.z1 + T / 2, 44.4 - EX.x0, T); wall((46 + EX.x1 + T) / 2, EX.z1 + T / 2, EX.x1 + T - 46, T);
   box(1.6, WH - 2.2, T, wallM, 45.2, 2.2 + (WH - 2.2) / 2, EX.z1 + T / 2, scene);
@@ -5160,7 +5160,7 @@ function buildExtension() {
   for (let z = fz0 + 1.5; z < fz1; z += LOW ? 6 : 3) { addPickPoint(V(FX - 1.0, 1.0, z), ['frozen'], -1); if (!LOW) addPickPoint(V(FX + 1.0, 1.0, z), ['frozen'], 1); }
   hangSign(textPanel(1.9, 0.6, 'FROZEN', { bg: '#1e88e5', fg: '#fff', sub: 'Ice cream · Party food', px: 0.55 }), FX, CEIL - 1.3, -21, Math.PI / 2, eg);
   // wine & beer wall along the back (aisle 29)
-  const bw0 = EX.x0 + 0.6, bw1 = EX.x1 - 1.6, BZ = EX.z0 + 0.45, wl = LOW ? [0.3, 0.9, 1.5] : [0.15, 0.5, 0.85, 1.2, 1.55];
+  const bw0 = EX.x0 + 0.6, bw1 = 52.4, BZ = EX.z0 + 0.45, wl = LOW ? [0.3, 0.9, 1.5] : [0.15, 0.5, 0.85, 1.2, 1.55];
   box(bw1 - bw0, 2.3, 0.6, frameM, (bw0 + bw1) / 2, 1.15, EX.z0 + 0.3, eg); addCol((bw0 + bw1) / 2, EX.z0 + 0.4, bw1 - bw0, 0.9);
   const bottles = [];
   for (const y of wl) { plates.push([(bw0 + bw1) / 2, y, BZ + 0.1, 1]); for (let x = bw0 + 0.1; x < bw1 - 0.1; x += LOW ? 0.16 : 0.09) { const beer = x > (bw0 + bw1) / 2 + 3; if (beer && Math.random() < 0.5) continue; bottles.push([x, y + 0.16, BZ + 0.15 + (Math.random() < 0.5 ? 0 : 0.1), beer ? pick([0x6d4c41, 0x4e342e, 0x33691e]) : pick([0x1b5e20, 0x4a0d0d, 0xe8f5e9, 0x33691e, 0x880e4f, 0xfce4ec])]); } }
@@ -5388,7 +5388,7 @@ function buildOutside73() {
   const slots = []; for (const zr of [14, 27]) for (let x = 53.5; x <= 69; x += 2.6) for (const s of [-1, 1]) slots.push([x, zr + s * 2.6]);
   for (let i = 0; i < (LOW ? 3 : 12); i++) { const [x, z] = slots.splice(randi(0, slots.length - 1), 1)[0]; const car = buildCar(pick([0xc62828, 0x1565c0, 0xeeeeee, 0x212121, 0x9e9e9e, 0xf9a825, 0x00838f])); car.position.set(x, 0, z); if (Math.random() < 0.5) car.rotation.y = Math.PI; scene.add(car); addCol(x, z, 1.9, 4.3); }
   // more moving cars
-  if (!LOW) for (const [lp, k] of [[[[-46, 18.4], [66, 18.4], [66, 22.6], [-46, 22.6]], 0], [[[66, 22.6], [-46, 22.6], [-46, 18.4], [66, 18.4]], 0]]) { const car = buildCar(pick([0x1565c0, 0xeeeeee, 0x212121, 0xf9a825])); scene.add(car); car.position.set(lp[k][0] + rand(0, 30), 0, lp[k][1]); traffic.push({ car, loop: lp, i: 1, sp: rand(3.5, 5) }); }
+  if (!LOW) for (const [lp, k] of [[[[-46, 18.4], [66, 18.4], [66, 22.6], [-46, 22.6]], 0], [[[66, 22.6], [-46, 22.6], [-46, 18.4], [66, 18.4]], 0]]) { const car = buildCar(pick([0x1565c0, 0xeeeeee, 0x212121, 0xf9a825])); scene.add(car); car.visible = false; }
   scene.add(mergeGroup(og));
 }
 
@@ -5911,7 +5911,7 @@ function buildMegaOutside() {
   const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.1, 7, 6), M(0x6b7178), lamps.length), head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.15, 1.2), B(0xfff8e1), lamps.length);
   lamps.forEach(([x, zz], i) => { mtx.makeTranslation(x, 3.5, zz); pole.setMatrixAt(i, mtx); mtx.makeTranslation(x, 7, zz); head.setMatrixAt(i, mtx); addCol(x, zz, 0.3, 0.3); }); ot.g.add(pole, head);
   ROWS.forEach((zr, i) => { if (LOW && i > 1) return; const L = 'ABCDE'[i]; const s = textPanel(1.2, 1.2, L, { bg: '#2ab4ea', sub: `Car park ${L}`, px: 0.7 }, 128); s.position.set(-50, 5.2, zr + 0.12); ot.g.add(s); const s2 = s.clone(); s2.rotation.y = Math.PI; s2.position.z = zr - 0.12; ot.g.add(s2); });
-  if (!LOW) for (const loop of [[[-150, 23.2], [-52, 23.2], [-52, 25.8], [-150, 25.8]], [[-52, 50.5], [-150, 50.5], [-150, 52.8], [-52, 52.8]]]) { const car = buildCar(pick([0xc62828, 0x1565c0, 0xeeeeee, 0xf9a825])); car.position.set(loop[0][0], 0, loop[0][1]); scene.add(car); traffic.push({ car, loop, i: 1, sp: rand(4, 6) }); }
+  if (!LOW) for (const loop of [[[-150, 23.2], [-53.5, 23.2], [-53.5, 25.8], [-150, 25.8]], [[-53.5, 50.5], [-150, 50.5], [-150, 52.8], [-53.5, 52.8]]]) { const car = buildCar(pick([0xc62828, 0x1565c0, 0xeeeeee, 0xf9a825])); car.position.set(loop[0][0], 0, loop[0][1]); scene.add(car); traffic.push({ car, loop, i: 1, sp: 5 }); }
   area('CAR PARK A–E', -147, 15, -49, 73, '#7a7e85'); dest('Car park A (megastore)', -96, 11.5, 0, 0, 'Outside');
   // petrol station
   const px = -188, pz = 28;
@@ -18719,8 +18719,8 @@ Object.assign(window.__game || (window.__game = {}), {
     flat(ext, null, 28, 22, -94, -35, 0.04, new THREE.MeshLambertMaterial({ color: 0x9b9283 }));
     // fence: posts + pickets + rails; gate gap at the front
     const fenceRun = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3); for (let i = 0; i <= n; i++) { const t = i / n; pick2.push([x0 + (x1 - x0) * t, 0.8, z0 + (z1 - z0) * t, 0.04, 1.6, 0.04, 0x1f5a35]); } const L = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(x1 - x0, z1 - z0); for (const y of [0.35, 1.3]) bb(g, 0.06, 0.06, L, 0x1f5a35, (x0 + x1) / 2, y, (z0 + z1) / 2).rotation.y = ang; };
-    fenceRun(-108, 2.5, -108, -46); fenceRun(-108, -46, -80, -46); fenceRun(-108, 2.5, -97, 2.5); fenceRun(-91, 2.5, -80, 2.5);
-    col(-108.2, -107.8, -46, 2.5); col(-108, -80, -46.2, -45.8); col(-108, -97, 2.3, 2.7); col(-91, -80, 2.3, 2.7);
+    fenceRun(-108, 2.5, -108, -46); fenceRun(-108, -46, -100, -46); fenceRun(-88, -46, -80, -46); fenceRun(-108, 2.5, -97, 2.5); fenceRun(-91, 2.5, -80, 2.5);
+    col(-108.2, -107.8, -46, 2.5); col(-108, -100, -46.2, -45.8); col(-88, -80, -46.2, -45.8); col(-108, -97, 2.3, 2.7); col(-91, -80, 2.3, 2.7);
     for (const x of [-97, -91]) bb(g, 0.3, 2.4, 0.3, 0x1f5a35, x, 1.2, 2.5);
     // glazed canopy on steel posts (front 20 m of the yard)
     const cz = [2.5, -8.75, -20];
@@ -21228,5 +21228,200 @@ Object.assign(window.__game || (window.__game = {}), {
     if (c === camera) { const p = camera.position; if (G.v97gz) G.v97gz.visible = Math.hypot(p.x + 177, p.z) < 140; if (G.v97aldi) G.v97aldi.visible = Math.hypot(p.x, p.z) < 230; }
     return _r97.call(this, s, c);
   };
+  window.__v97h = { mkB, add, bx, cy, fin, litM, lightM, sign, newAtlas, sp, signM: () => signM, ATLS, gondola, truss, col, txt, rr, PAL, R, pk, UB, UP };
   window.__v97 = { ok: true, atlasRow: ay, atlases: ATLS.length };
+})();
+
+/* ===================================================================== */
+/* v9.8 — bigger floors (Aldi Specialbuys hall, Home Savers Garden       */
+/*   Centre Plus glasshouse), Lido front concourse packed, fuller Aldi / */
+/*   Home Savers / Greggz, car-park traffic no longer overlaps.          */
+/* ===================================================================== */
+(function v98Upgrade() {
+  const G = window.__game, H = window.__v97h; if (!G || !H) return;
+  const { mkB, bx, cy, fin, litM, lightM, sign, newAtlas, sp, gondola, truss, col, txt, rr, PAL, R, pk, ATLS } = H;
+  newAtlas(2048, 2048); let SM = H.signM();
+  const glassM = new THREE.MeshBasicMaterial({ color: 0xcfe9f7, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+  const poster = (t1, t2, bg, fg, acc) => sign(512, 320, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = acc; c.beginPath(); c.arc(w * 0.8, h * 0.62, 95, 0, 7); c.fill(); txt(c, t1, w * 0.42, h * 0.3, w * 0.78, 72, fg, '900'); txt(c, t2, w * 0.42, h * 0.62, w * 0.7, 34, fg, 'bold'); c.fillStyle = '#fff'; c.fillRect(0, h - 26, w, 26); txt(c, 'Lido · big on quality, Lido on price', w / 2, h - 13, w - 30, 18, '#0a50a1', 'bold'); });
+  const hdr = (t, bg, fg, w = 1024, h = 128) => sign(w, h, (c) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); txt(c, t, w / 2, h / 2 + 2, w - 40, h * 0.62, fg, '900'); });
+  const people = (parent, list) => { try { const g = new THREE.Group(); for (const [x, z, ry] of list) { const p = buildPerson(); p.position.set(x, 0, z); p.rotation.y = ry; g.add(p); } parent.add(mergeGroup(g)); } catch (e) { console.warn('[v9.8] people', e); } };
+  const crates = (b, x, y, z, w, d, n, cols) => { for (let i = 0; i < n; i++) { const cx = x - w / 2 + (i + 0.5) * w / n; bx(b, w / n - 0.05, 0.16, d, cx, y, z, 0x2e7d32); const c = pk(cols); for (let k = 0; k < 6; k++) bx(b, 0.09, 0.09, 0.09, cx + R(-w / n / 2 + 0.07, w / n / 2 - 0.07), y + 0.12, z + R(-d / 2 + 0.06, d / 2 - 0.06), c); } };
+  const pallet = (b, x, z, c, h = 1.2, rot = 0) => { bx(b, 1.2, 0.15, 1.0, x, 0.075, z, 0xc2a36b, rot); for (let l = 0; l < Math.round(h / 0.3); l++) for (const dx of [-0.3, 0.3]) for (const dz of [-0.25, 0.25]) bx(b, 0.58, 0.28, 0.48, x + dx, 0.3 + l * 0.3, z + dz, l % 2 ? c : (c ^ 0x202020), rot); };
+  const bin = (b, x, z, w = 1.6, d = 1.0, items = 16, pal = PAL.house, frame = 0x2b2f34) => { bx(b, w, 0.08, d, x, 0.3, z, frame); for (const s of [-1, 1]) { bx(b, 0.03, 0.9, d, x + s * w / 2, 0.65, z, frame); bx(b, w, 0.9, 0.03, x, 0.65, z + s * d / 2, frame); } for (let k = 0; k < items; k++) bx(b, R(0.18, 0.4), R(0.12, 0.3), R(0.18, 0.35), x + R(-w / 2 + 0.2, w / 2 - 0.2), R(0.45, 0.95), z + R(-d / 2 + 0.15, d / 2 - 0.15), pk(pal), R(-0.6, 0.6)); };
+  const flowers = (b, x, z, len) => { bx(b, len, 0.5, 0.9, x, 0.25, z, 0x2b2f34); bx(b, len, 0.5, 0.6, x, 0.75, z - 0.15, 0x3a3f45); for (let i = 0; i < len / 0.32; i++) { const fx = x - len / 2 + 0.16 + i * 0.32; for (const [dz, y] of [[0.25, 0.55], [-0.15, 1.05]]) { cy(b, 0.12, 0.3, fx, y + 0.15, z + dz, 0x1d1d1d); for (let k = 0; k < 4; k++) bx(b, 0.1, 0.1, 0.1, fx + R(-0.1, 0.1), y + R(0.35, 0.6), z + dz + R(-0.1, 0.1), pk([0xe91e63, 0xffeb3b, 0xffffff, 0xff7043, 0x9c27b0, 0xf44336, 0x2e7d32])); } } };
+
+  /* ================= LIDO: front concourse (z 118–133) packed ================= */
+  try {
+    const inn = scene.getObjectByName('vc-inn'), VC = G.VC;
+    if (inn && VC) {
+      const B = mkB(), L = mkB(), S = mkB(), BLUE = 0x0a50a1, YEL = 0xffd500, RED = 0xe2001a, FZ = VC.FZ, WZ = FZ + 0.3;
+      // wall finish on the blank front wall: white wainscot + blue/yellow stripe, welcome header band
+      bx(B, 59.6, 1.2, 0.06, -90, 0.6, WZ - 0.02, 0xf2f3f4); bx(B, 59.6, 0.12, 0.07, -90, 1.24, WZ - 0.01, BLUE); bx(B, 59.6, 0.06, 0.07, -90, 1.33, WZ - 0.01, YEL);
+      const sWel = sign(2048, 160, (c, w, h) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd500'; c.fillRect(0, h - 14, w, 14); txt(c, 'Welcome to Lido  ·  Big on quality, Lido on price  ·  Fresh every day  ·  Lido Plus rewards', w / 2, h / 2 - 4, w - 60, 92, '#ffffff', '900'); });
+      sp(S, sWel, 58, 1.6, -90, 5.4, WZ, 0);
+      // backlit posters (frame + glowing edge)
+      const PO = [[-115.5, poster('Fresh', 'every day', '#2e7d32', '#ffffff', '#ffd500')], [-108.5, poster('Lido Plus', 'scan the app & save', '#0a50a1', '#ffffff', '#ffd500')], [-101.5, poster('Middle of Lido', 'when it’s gone, it’s gone', '#ffd500', '#0a50a1', '#e2001a')], [-87.5, poster('Weekly offers', 'pick of the week from 49p', '#e2001a', '#ffffff', '#ffd500')], [-81.5, poster('Christmas', 'party food & treats', '#1b5e20', '#ffffff', '#e2001a')], [-62.8, poster('Bakery', 'baked in store all day', '#6d4c41', '#ffffff', '#ffd500')]];
+      for (const [x, s] of PO) { const w = Math.abs(x + 62.8) < 0.1 ? 2.8 : (Math.abs(x + 81.5) < 0.1 ? 3.0 : 3.8); bx(B, w + 0.2, 2.5, 0.12, x, 2.75, WZ + 0.02, 0x2b2f34); bx(L, w + 0.08, 2.38, 0.02, x, 2.75, WZ + 0.09, 0xfff8e1); sp(S, s, w, 2.25, x, 2.75, WZ + 0.11, 0); }
+      // coffee-to-go station + cups, recycling / charity bins, newspapers, flower wall, basket stacks
+      bx(B, 1.8, 1.0, 0.7, -97.6, 0.5, WZ + 0.4, 0x3e2723); bx(B, 1.85, 0.05, 0.75, -97.6, 1.02, WZ + 0.4, 0xd7ccc8); for (const dx of [-0.45, 0.45]) { bx(B, 0.6, 0.75, 0.5, -97.6 + dx, 1.42, WZ + 0.35, 0x1b1b1b); bx(L, 0.4, 0.2, 0.01, -97.6 + dx, 1.6, WZ + 0.61, 0x80deea); } for (let k = 0; k < 6; k++) cy(B, 0.05, 0.25, -98.3 + k * 0.08, 1.17, WZ + 0.65, 0xffffff); col(-98.6, -96.6, WZ, WZ + 0.8);
+      sp(S, hdr('Coffee to go  £1.20', '#3e2723', '#ffe0b2', 512, 96), 1.8, 0.34, -97.6, 2.25, WZ + 0.05, 0);
+      for (const [x, c] of [[-79.6, 0x2e7d32], [-78.6, 0x1565c0]]) { bx(B, 0.85, 1.1, 0.7, x, 0.55, WZ + 0.4, c); bx(B, 0.6, 0.06, 0.1, x, 1.0, WZ + 0.76, 0x111111); } col(-80.1, -78.1, WZ, WZ + 0.8);
+      bx(B, 1.8, 1.3, 0.5, -42, 0.65, WZ + 0.3, 0x455a64); for (let l = 0; l < 3; l++) for (let k = 0; k < 7; k++) bx(B, 0.22, 0.32, 0.04, -42.7 + k * 0.23, 0.45 + l * 0.38, WZ + 0.56, pk([0xffffff, 0xe53935, 0x1e88e5, 0xfdd835, 0x212121]), 0, -0.25); col(-43, -41, WZ, WZ + 0.6);
+      flowers(B, -50, WZ + 0.6, 7.6); col(-53.9, -46.1, WZ, WZ + 1.1); sp(S, hdr('Fresh flowers & plants', '#2e7d32', '#ffffff', 768, 96), 4, 0.5, -50, 2.4, WZ + 0.05, 0);
+      for (const x of [-36.8, -35.8]) for (let k = 0; k < 10; k++) bx(B, 0.42, 0.2, 0.6, x, 0.1 + k * 0.09, WZ + 0.5, k % 2 ? BLUE : 0x1565c0); col(-37.1, -35.5, WZ + 0.1, WZ + 0.9);
+      // customer services: back cabinet with lit screens, screens on the desk, queue posts
+      bx(B, 4.2, 2.0, 0.55, -68, 1.0, WZ + 0.3, 0x263238); for (const dx of [-1.4, 0, 1.4]) bx(L, 1.1, 0.6, 0.02, -68 + dx, 1.5, WZ + 0.59, [0x81d4fa, 0xfff59d, 0xa5d6a7][Math.round(dx / 1.4) + 1]);
+      for (const dx of [-1.2, 1.2]) { bx(B, 0.5, 0.35, 0.05, -68 + dx, 1.35, 123.75, 0x111111, 0, -0.2); bx(L, 0.44, 0.29, 0.01, -68 + dx, 1.35, 123.72, 0xbbdefb, 0, -0.2); }
+      for (const x of [-71.5, -64.5]) { cy(B, 0.04, 1.0, x, 0.5, 125.2, 0x9e9e9e); cy(B, 0.18, 0.04, x, 0.02, 125.2, 0x616161); } bx(B, 7, 0.06, 0.03, -68, 0.92, 125.2, 0xe2001a);
+      // welcome arch over the entrance
+      for (const x of [-25.3, -18.7]) { bx(B, 0.25, 3.9, 0.25, x, 1.95, 119.7, 0x2b2f34); col(x - 0.15, x + 0.15, 119.55, 119.85); } bx(B, 6.9, 0.8, 0.3, -22, 4.2, 119.7, BLUE); sp(S, hdr('Welcome to Lido', '#0a50a1', '#ffd500', 1024, 112), 6.6, 0.72, -22, 4.2, 119.87, 0); sp(S, hdr('Thank you – see you soon!', '#0a50a1', '#ffffff', 1024, 112), 6.6, 0.72, -22, 4.2, 119.53, Math.PI);
+      // FLOOR: promo islands, pallet offers, produce tables, dump bins (main walkway z 129–133 kept clear)
+      const palCols = [[-114, 122.6, 0xffeb3b], [-108, 122.6, 0xe53935], [-102.2, 122.6, 0x8e24aa]];
+      for (const [x, z, c] of palCols) { pallet(B, x, z, c, 1.2); col(x - 0.65, x + 0.65, z - 0.55, z + 0.55); }
+      const island = (x, z, w, d, pal, t, bg) => { bx(B, w, 0.25, d, x, 0.125, z, 0x2b2f34); for (let l = 0; l < 3; l++) { const y = 0.35 + l * 0.33, iw = w - l * 0.5, id = d - l * 0.4; bx(B, iw, 0.04, id, x, y, z, 0xd5d9dd); for (let i = 0; i < iw / 0.28; i++) for (const s of [-1, 1]) bx(B, 0.24, 0.26, 0.2, x - iw / 2 + 0.14 + i * 0.28, y + 0.15, z + s * (id / 2 - 0.12), pk(pal)); bx(B, iw - 0.3, 0.26, id - 0.5, x, y + 0.15, z, pk(pal)); }
+        cy(B, 0.03, 1.2, x, 1.9, z, 0x555555); bx(B, 1.6, 0.6, 0.05, x, 2.7, z, bg); sp(S, t, 1.5, 0.52, x, 2.7, z + 0.03, 0); sp(S, t, 1.5, 0.52, x, 2.7, z - 0.03, Math.PI); col(x - w / 2 - 0.05, x + w / 2 + 0.05, z - d / 2 - 0.05, z + d / 2 + 0.05); };
+      const tW = hdr('Weekly Offers', '#e2001a', '#ffffff', 512, 160), tX = hdr('Christmas treats', '#1b5e20', '#ffffff', 512, 160), tM = hdr('Middle of Lido', '#0a50a1', '#ffd500', 512, 160), tB = hdr('Big Pack Deals', '#ffd500', '#0a50a1', 512, 160);
+      island(-96.2, 126.0, 2.6, 1.6, PAL.food, tW, RED); island(-58, 126.2, 3.0, 1.6, [0xc62828, 0x1b5e20, 0xffd54f, 0xffffff], tX, 0x1b5e20); island(-33.5, 125.6, 2.6, 1.6, PAL.house, tM, BLUE);
+      // wooden fruit & veg promo tables (angled crates)
+      for (const x of [-80.2, -75.6]) { bx(B, 3.0, 0.75, 1.5, x, 0.375, 127.0, 0x9c6a3a); bx(B, 3.0, 0.05, 1.55, x, 0.78, 127.0, 0xc28c55); crates(B, x, 0.92, 126.65, 2.9, 0.65, 4, [0xe53935, 0xfdd835, 0xff9800, 0x7cb342, 0xffeb3b, 0x8d6e63]); crates(B, x, 1.12, 127.35, 2.9, 0.65, 4, [0x43a047, 0xe53935, 0xff9800, 0x6d4c41, 0xffffff]); col(x - 1.55, x + 1.55, 126.2, 127.8); }
+      { const t = hdr('Fresh Every Day', '#2e7d32', '#ffffff', 768, 112); sp(S, t, 3.2, 0.46, -77.9, 2.35, 127.0, 0); sp(S, t, 3.2, 0.46, -77.9, 2.35, 126.98, Math.PI); } cy(B, 0.03, 1.4, -77.9, 1.6, 127.0, 0x555555);
+      // pallet offers along the walkway edge (multipack drinks, crisps, tissues, beer)
+      for (const [x, c] of [[-63.5, 0x1565c0], [-53.6, 0xfdd835], [-51.9, 0xe91e63], [-46.4, 0x6d4c41], [-44.7, 0xc62828]]) { pallet(B, x, 126.5, c, 1.2); col(x - 0.65, x + 0.65, 125.95, 127.05); }
+      for (const x of [-40.6, -38.6]) { bin(B, x, 126.4, 1.7, 1.0, 18, PAL.food, 0xe2001a); col(x - 0.9, x + 0.9, 125.85, 126.95); }
+      sp(S, tB, 3.0, 0.42, -49.2, 2.3, 126.5, 0); sp(S, tB, 3.0, 0.42, -49.2, 2.3, 126.48, Math.PI); cy(B, 0.03, 1.3, -49.2, 1.55, 126.5, 0x555555);
+      // floor graphics: blue walkway edge lines along the main concourse
+      for (const z of [128.6, 133.3]) bx(B, 60, 0.012, 0.1, -68, 0.008, z, YEL);
+      fin(B, litM, inn, 'v98-lido-conc'); fin(L, lightM, inn, 'v98-lido-concL'); fin(S, SM, inn, 'v98-lido-concS');
+      people(inn, [[-97.3, 121.3, Math.PI], [-68.5, 125.9, Math.PI], [-67.6, 126.6, Math.PI], [-79, 128.4, Math.PI * 0.5], [-56, 128.0, -2.4], [-50.5, 120.6, Math.PI], [-110.6, 124.6, 0.6], [-88.6, 123.9, 2.1], [-40, 128.2, 1.4]]);
+    }
+  } catch (e) { console.warn('[v9.8] lido', e); }
+
+  newAtlas(2048, 1024); SM = H.signM();
+  /* ================= ALDI: new Specialbuys & Frozen hall (x 38.3–59.8, z -58.3 – -36.3) ================= */
+  try {
+    const g = new THREE.Group(); g.name = 'v98-aldi-hall'; scene.add(g);
+    const X0 = 38.35, X1 = 59.8, Z0 = -58.3, Z1 = -36.3, WT = CEIL + 0.5, NAVY = 0x00005f, ORA = 0xf39200;
+    const B = mkB(), L = mkB(), S = mkB();
+    // shell: walls, roof, floor, ceiling
+    bx(B, 0.3, WT, Z1 - Z0, X0 + 0.15, WT / 2, (Z0 + Z1) / 2, 0xdedfdc); col(X0, X0 + 0.3, Z0, Z1);
+    bx(B, X1 - X0, WT, 0.3, (X0 + X1) / 2, WT / 2, Z0 + 0.15, 0xdedfdc); col(X0, X1, Z0, Z0 + 0.3);
+    bx(B, 0.3, WT, Z1 - Z0, X1 - 0.15, WT / 2, (Z0 + Z1) / 2, 0xdedfdc); col(X1 - 0.3, X1, Z0, Z1);
+    bx(B, X1 - X0 + 0.6, 0.4, Z1 - Z0 + 0.4, (X0 + X1) / 2, WT + 0.2, (Z0 + Z1) / 2 - 0.1, 0x5a5f66);
+    bx(B, X1 - X0 - 0.6, 0.04, Z1 - Z0 - 0.6, (X0 + X1) / 2, CEIL, (Z0 + Z1) / 2, 0xf4f5f6);
+    bx(B, X1 - X0 - 0.6, 0.02, Z1 - Z0 - 0.4, (X0 + X1) / 2, 0.006, (Z0 + Z1) / 2, 0xcfd2d4);
+    for (let x = X0 + 1.5; x < X1; x += 1.5) bx(B, 0.03, 0.022, Z1 - Z0 - 0.6, x, 0.008, (Z0 + Z1) / 2, 0xb5b9bc);
+    for (let z = Z0 + 1.5; z < Z1; z += 1.5) bx(B, X1 - X0 - 0.6, 0.022, 0.03, (X0 + X1) / 2, 0.008, z, 0xb5b9bc);
+    // exterior: navy band + wood slats + downlights
+    bx(B, X1 - X0 + 0.7, 1.2, 0.08, (X0 + X1) / 2, WT - 0.6, Z0 - 0.06, NAVY); bx(B, 0.08, 1.2, Z1 - Z0, X1 + 0.04, WT - 0.6, (Z0 + Z1) / 2, NAVY); bx(B, 0.08, 1.2, Z1 - Z0 - 6, X0 - 0.04, WT - 0.6, (Z0 + Z1) / 2 - 3, NAVY);
+    for (let z = Z0 + 2; z < Z0 + 9; z += 0.22) bx(B, 0.08, WT - 1.6, 0.1, X1 + 0.05, (WT - 1.6) / 2 + 0.3, z, ((z * 5) | 0) % 2 ? 0xb07a45 : 0x9a6838);
+    // LED battens
+    for (let x = X0 + 1.8; x < X1 - 1; x += 3.4) { bx(L, 0.18, 0.05, Z1 - Z0 - 3, x, CEIL - 0.05, (Z0 + Z1) / 2, 0xffffff); bx(B, 0.28, 0.06, Z1 - Z0 - 2.9, x, CEIL - 0.02, (Z0 + Z1) / 2, 0xc9ced3); }
+    // glass-door freezers along the back wall (lit, stocked)
+    const FZZ = Z0 + 0.8; bx(B, X1 - X0 - 1.6, 2.15, 0.95, (X0 + X1) / 2, 1.075, FZZ, 0x30343a); col(X0 + 0.5, X1 - 0.5, Z0, FZZ + 0.5);
+    for (let x = X0 + 1.2; x < X1 - 1.2; x += 0.75) { bx(L, 0.66, 1.75, 0.02, x + 0.37, 1.1, FZZ + 0.49, 0xd6ecff); bx(B, 0.05, 1.9, 0.06, x, 1.1, FZZ + 0.5, 0x9aa1a8); for (let l = 0; l < 5; l++) for (let k = 0; k < 3; k++) bx(B, 0.18, 0.22, 0.04, x + 0.15 + k * 0.22, 0.4 + l * 0.34, FZZ + 0.5, pk([0x1e88e5, 0xffffff, 0xe53935, 0xfdd835, 0x43a047, 0xff9800])); }
+    sp(S, hdr('FROZEN  ·  ice cream · pizza · party food · veg', '#1e88e5', '#ffffff', 2048, 128), X1 - X0 - 2, 0.62, (X0 + X1) / 2, 2.6, FZZ + 0.5, 0);
+    // packed gondolas (aisles 30–32) with orange shelf strips + navy headers
+    const GXS = [[41.2, PAL.food, '30  Snacks & sweets'], [44.6, PAL.house, '31  Household'], [48.0, PAL.drink, '32  Drinks & mixers']];
+    for (const [x, pal, name] of GXS) { gondola(B, x, -54, -41, pal, { top: NAVY, line: ORA, capCol: ORA, bottles: x === 48.0 }); col(x - 0.62, x + 0.62, -55.05, -39.95);
+      const s = hdr(name, '#00005f', '#ffffff', 768, 128); sp(S, s, 2.6, 0.43, x, 3.6, -40.4, 0); sp(S, s, 2.6, 0.43, x, 3.6, -40.42, Math.PI); bx(B, 0.015, CEIL - 3.8, 0.015, x, (CEIL + 3.8) / 2, -40.4, 0x555555); }
+    // Specialbuys: wire cages + pallets + hanging sign
+    for (const x of [51.5, 55.6]) for (const z of [-53, -49.5, -46]) { bin(B, x, z, 1.6, 1.0, 18, [0xffd400, 0x00005f, 0xf39200, 0xe53935, 0x43a047, 0xffffff], 0x00005f); col(x - 0.85, x + 0.85, z - 0.55, z + 0.55); }
+    for (const [x, c] of [[51.5, 0xffd400], [55.6, 0x1565c0]]) { pallet(B, x, -42.6, c, 1.2); col(x - 0.65, x + 0.65, -43.15, -42.05); }
+    const sSB = hdr('SPECIALBUYS  ·  when it’s gone, it’s gone!', '#ffd400', '#00005f', 1024, 128);
+    for (const z of [-50, -44]) { sp(S, sSB, 6.5, 0.8, 53.55, 3.9, z, 0); sp(S, sSB, 6.5, 0.8, 53.55, 3.9, z - 0.02, Math.PI); bx(B, 0.015, CEIL - 4.3, 0.015, 51, (CEIL + 4.3) / 2, z, 0x555555); bx(B, 0.015, CEIL - 4.3, 0.015, 56.1, (CEIL + 4.3) / 2, z, 0x555555); }
+    sp(S, hdr('NEW  SPECIALBUYS & FROZEN HALL  →', '#00005f', '#ffd400', 1024, 128), 5.8, 0.72, 56, 3.4, -35.95, 0);
+    fin(B, litM, g, 'v98-aldi'); fin(L, lightM, g, 'v98-aldiL'); fin(S, SM, g, 'v98-aldiS');
+    people(g, [[46.3, -47, 0], [53.5, -51, Math.PI / 2], [57.6, -48, -Math.PI / 2], [42.9, -55.6, Math.PI]]);
+    G.v98hall = g;
+    try { area('SPECIALBUYS HALL', X0, Z0, X1, Z1, '#fff2b3'); dest('Aldi – Specialbuys hall', 56, -40, 0, 0, 'Zones'); } catch (e) {}
+  } catch (e) { console.warn('[v9.8] aldi hall', e); }
+
+  /* ================= ALDI megastore walkway fill (pallets, cages) ================= */
+  try {
+    const g = new THREE.Group(); g.name = 'v98-aldi-fill'; scene.add(g); const B = mkB();
+    for (const x of [-134, -130, -126]) for (const z of [-14.5, -10.5]) { bin(B, x, z, 1.6, 1.0, 16, [0xffd400, 0x00005f, 0xf39200, 0xe53935, 0x43a047]); col(x - 0.85, x + 0.85, z - 0.55, z + 0.55); }
+    for (const [x, c] of [[-95, 0x1565c0], [-88, 0xffd400], [-81, 0xe53935], [-74, 0x43a047], [-67, 0xf39200]]) { pallet(B, x, -11, c, 1.2); col(x - 0.65, x + 0.65, -11.55, -10.45); }
+    fin(B, litM, g, 'v98-aldi-fill'); G.v98fill = g;
+  } catch (e) { console.warn('[v9.8] aldi fill', e); }
+
+  newAtlas(2048, 1024); SM = H.signM();
+  /* ================= HOME SAVERS: Garden Centre Plus glasshouse (local frame) + warehouse racking ================= */
+  try {
+    const HS = G.HS;
+    if (HS && HS.ext) {
+      const FX = HS.FX, CZ = HS.CZ;
+      const hcol = (lx0, lx1, lz0, lz1) => col(FX - Math.max(lz0, lz1), FX - Math.min(lz0, lz1), CZ + Math.min(lx0, lx1), CZ + Math.max(lx0, lx1));
+      const B = mkB(), L = mkB(), S = mkB(), GL = mkB();
+      const LX0 = -107.8, LX1 = -81.2, LZ0 = -84, LZ1 = -46, EH = 5.2, RH = 7.0, LXC = (LX0 + LX1) / 2, LZC = (LZ0 + LZ1) / 2;
+      bx(B, LX1 - LX0, 0.05, LZ1 - LZ0, LXC, 0.025, LZC, 0xa39b8b);
+      for (let z = LZ0; z <= LZ1 + 0.01; z += 6.33) for (const x of [LX0, LXC, LX1]) { const hh = x === LXC ? RH : EH; bx(B, 0.18, hh, 0.18, x, hh / 2, z, 0xf2f2f2); if (x !== LXC) hcol(x - 0.15, x + 0.15, z - 0.15, z + 0.15); }
+      bx(B, 0.16, 0.2, LZ1 - LZ0, LX0, EH, LZC, 0xf2f2f2); bx(B, 0.16, 0.2, LZ1 - LZ0, LX1, EH, LZC, 0xf2f2f2); bx(B, 0.16, 0.2, LZ1 - LZ0, LXC, RH, LZC, 0xf2f2f2);
+      const sl = Math.atan2(RH - EH, (LX1 - LX0) / 2), sw = Math.hypot(RH - EH, (LX1 - LX0) / 2);
+      for (let z = LZ0; z <= LZ1 + 0.01; z += 3.165) { bx(B, sw, 0.1, 0.1, (LX0 + LXC) / 2, (EH + RH) / 2, z, 0xf2f2f2, 0, 0, sl); bx(B, sw, 0.1, 0.1, (LX1 + LXC) / 2, (EH + RH) / 2, z, 0xf2f2f2, 0, 0, -sl); }
+      add2glass();
+      function add2glass() {
+        H.add(GL, H.UP, (LX0 + LXC) / 2, (EH + RH) / 2, LZC, sw, LZ1 - LZ0, 1, 0xffffff, 0, -Math.PI / 2, sl);
+        H.add(GL, H.UP, (LX1 + LXC) / 2, (EH + RH) / 2, LZC, sw, LZ1 - LZ0, 1, 0xffffff, 0, -Math.PI / 2, -sl);
+        H.add(GL, H.UP, LX0, EH / 2, LZC, LZ1 - LZ0, EH, 1, 0xffffff, Math.PI / 2); H.add(GL, H.UP, LX1, EH / 2, LZC, LZ1 - LZ0, EH, 1, 0xffffff, Math.PI / 2);
+        H.add(GL, H.UP, LXC, EH / 2, LZ0, LX1 - LX0, EH, 1, 0xffffff, 0);
+      }
+      bx(B, LX1 - LX0, EH, 0.12, LXC, EH / 2, LZ0 - 0.01, 0xeef3f6); // solid back (end) wall
+      for (let k = 0; k < 2; k++) { const tri = LX1 - LX0; }
+      hcol(LX0 - 0.2, LX0 + 0.2, LZ0, LZ1); hcol(LX1 - 0.2, LX1 + 0.2, LZ0, LZ1); hcol(LX0, LX1, LZ0 - 0.2, LZ0 + 0.2);
+      for (let z = LZ0 + 3; z < LZ1; z += 6) bx(L, 0.4, 0.04, 0.4, LXC, RH - 0.15, z, 0xfffbe8);
+      // tiered plant racks (2 runs) packed with pots + flowers
+      for (const x of [-104.0, -98.6]) { for (let t = 0; t < 3; t++) bx(B, 1.3 - t * 0.35, 0.05, 26, x, 0.5 + t * 0.45, -65, 0x8a6a3c); bx(B, 1.3, 0.5, 26, x, 0.25, -65, 0x7a5a30); hcol(x - 0.68, x + 0.68, -78.1, -51.9);
+        for (let z = -77.7; z < -52.2; z += 0.55) for (let t = 0; t < 3; t++) { const ox = (t - 1) * 0.17; cy(B, 0.13, 0.22, x + ox, 0.63 + t * 0.45, z, pk([0xc2603a, 0xa2482a, 0xdddddd, 0x3f4a55])); bx(B, 0.26, 0.24, 0.26, x + ox, 0.86 + t * 0.45, z, pk([0x2f8f3f, 0x3fa04a, 0x1f7a34, 0x6fbf4a])); if (Math.random() < 0.7) bx(B, 0.14, 0.12, 0.14, x + ox, 1.02 + t * 0.45, z, pk([0xd62b6b, 0xf4c20d, 0xffffff, 0xff7043, 0x9c27b0, 0xe53935])); } }
+      // Star Buys island in the middle
+      bx(B, 3.0, 0.3, 2.0, -94.2, 0.15, -65, 0xd62b2b); for (let l = 0; l < 3; l++) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) bx(B, 0.28, 0.3, 0.3, -95.4 + i * 0.3, 0.48 + l * 0.32, -65 + s * (0.8 - l * 0.15), pk([0xe53935, 0xffd400, 0x1b4fd6, 0xffffff, 0x2f8f4a])); hcol(-95.75, -92.65, -66.05, -63.95);
+      cy(B, 0.03, 1.6, -94.2, 2.0, -65, 0x555555); const sSt = hdr('STAR BUYS  from 99p', '#1b4fd6', '#ffd400', 768, 160); sp(S, sSt, 2.4, 0.5, -94.2, 2.9, -64.98, 0); sp(S, sSt, 2.4, 0.5, -94.2, 2.9, -65.02, Math.PI);
+      // outdoor living: table sets + parasols, BBQs, sheds, trees in pots, compost pallets
+      for (const z of [-54, -61, -68]) { cy(B, 0.6, 0.05, -85, 0.75, z, 0xf5f5f5); cy(B, 0.05, 0.72, -85, 0.37, z, 0x333333); for (const [dx, dz] of [[-0.95, 0], [0.95, 0], [0, -0.95], [0, 0.95]]) { bx(B, 0.45, 0.05, 0.45, -85 + dx, 0.45, z + dz, 0x37474f); bx(B, 0.45, 0.45, 0.05, -85 + dx * 1.2, 0.7, z + dz * 1.2, 0x37474f); } cy(B, 0.03, 2.2, -85, 1.6, z, 0xdddddd); add3(z); hcol(-86.3, -83.7, z - 1.3, z + 1.3); }
+      function add3(z) { H.add(B, H.UB, -85, 2.7, z, 2.6, 0.12, 2.6, pk([0xd62b2b, 0x1b4fd6, 0x2f8f4a, 0xf4c20d])); }
+      for (const z of [-74, -77.5]) { bx(B, 1.2, 0.9, 0.6, -85, 0.45, z, 0x212121); bx(B, 1.25, 0.08, 0.65, -85, 0.95, z, 0x555555); hcol(-85.7, -84.3, z - 0.4, z + 0.4); }
+      bx(B, 3.0, 2.3, 2.4, -85, 1.15, -81.6, 0x7a5230); bx(B, 3.3, 0.18, 2.7, -85, 2.4, -81.6, 0x333a40); hcol(-86.6, -83.4, -82.9, -80.3);
+      for (const z of [-50, -56.5, -63, -70, -76]) { bx(B, 0.7, 0.55, 0.7, -82.3, 0.28, z, 0x8a4a2b); bx(B, 0.16, 1.4, 0.16, -82.3, 1.2, z, 0x5a4332); bx(B, 1.4, 1.6, 1.4, -82.3, 2.6, z, pk([0x2f8f3f, 0x1f7a34, 0x3fa04a])); hcol(-82.7, -81.9, z - 0.4, z + 0.4); }
+      for (const z of [-80.5]) for (const x of [-104, -100.6]) { pallet(B, x, z, pk([0x3d2b1f, 0x2f6b3a, 0x6a4b2b]), 0.9); }
+      hcol(-104.7, -99.9, -81.1, -79.9);
+      const sGC = hdr('GARDEN CENTRE PLUS  ·  plants · outdoor living · BBQ', '#2f7a3a', '#ffffff', 2048, 160); sp(S, sGC, 18, 1.4, LXC, 4.0, LZ0 + 0.1, 0);
+      sp(S, hdr('Garden Centre Plus →', '#2f7a3a', '#ffffff', 768, 128), 4.4, 0.75, -94, 2.6, -45.9, Math.PI);
+      fin(B, litM, HS.ext, 'v98-hs-gc'); fin(L, lightM, HS.ext, 'v98-hs-gcL'); fin(S, SM, HS.ext, 'v98-hs-gcS'); fin(GL, glassM, HS.ext, 'v98-hs-gcG');
+      people(HS.ext, [[-96, -57, 0.3], [-92, -72, 2.6], [-87.5, -61, -1.2]]);
+      // warehouse: extra pallet racking with stock (world x 172–193, z -15..10)
+      const W = mkB();
+      const wbx = (b, wx, h, wz, x, y, z, c) => bx(b, wz, h, wx, z - CZ, y, FX - x, c);
+      for (const x of [177.5, 185]) { for (const zz of [-14, -7, 0, 7]) { for (const y of [0.1, 1.6, 3.1]) { wbx(W, 1.1, 0.1, 6.6, x, y + 0.05, zz + 3.3, 0xf39200); for (let k = 0; k < 3; k++) { wbx(W, 1.0, 0.12, 1.1, x, y + 0.16, zz + 1.1 + k * 2.2, 0xc2a36b); wbx(W, 0.95, 1.05, 1.0, x, y + 0.75, zz + 1.1 + k * 2.2, pk([0x8d6e63, 0xd7ccc8, 0x1565c0, 0xe53935, 0xfdd835, 0xeeeeee])); } } for (const zp of [zz, zz + 6.6]) wbx(W, 1.1, 4.4, 0.1, x, 2.2, zp, 0x1565c0); }
+        col(x - 0.6, x + 0.6, -14, 14.6); }
+      fin(W, litM, HS.inn, 'v98-hs-wh');
+      try { area('GARDEN CENTRE PLUS', FX + 46, CZ - 108, FX + 84, CZ - 81, '#cfe8c9'); dest('Home Savers – Garden Centre Plus', FX + 50, CZ - 94, 0, -Math.PI / 2, 'Outside'); } catch (e) {}
+    }
+  } catch (e) { console.warn('[v9.8] hs', e); }
+
+  /* ================= GREGGZ: lively, packed ================= */
+  try {
+    const gz = G.v97gz || scene; const B = mkB(), L = mkB(), S = mkB();
+    const x0 = -184.6, x1 = -169.6, zb = -12;
+    // cups, plates, bags and food on every table + the window bar
+    for (const [x, z] of [[-182, 6.5], [-178, 6.5], [-174, 6.5], [-180, 9.6], [-176, 9.6], [-182.6, 1], [-177.1, 1], [-171.6, 1]]) { cy(B, 0.045, 0.12, x - 0.15, 0.82, z, 0xffffff); cy(B, 0.046, 0.02, x - 0.15, 0.89, z, 0x0a4ea2); bx(B, 0.22, 0.02, 0.16, x + 0.12, 0.77, z + 0.05, 0xf5f0e6); bx(B, 0.16, 0.06, 0.08, x + 0.12, 0.81, z + 0.05, 0xd8963b); }
+    for (let x = x0 + 1; x < x0 + 10.5; x += 1.3) { cy(B, 0.045, 0.12, x, 1.14, 12.45, 0xffffff); bx(B, 0.18, 0.05, 0.08, x + 0.25, 1.1, 12.45, 0xd8963b); }
+    // grab & go sandwich chiller on the west wall
+    bx(B, 0.8, 2.0, 4.0, x0 + 0.6, 1.0, -4, 0x1c2733); bx(L, 0.02, 1.6, 3.7, x0 + 1.01, 1.1, -4, 0xe8f4ff); for (let l = 0; l < 4; l++) for (let k = 0; k < 14; k++) bx(B, 0.12, 0.14, 0.22, x0 + 0.95, 0.45 + l * 0.42, -5.75 + k * 0.25, pk([0xf5f0e6, 0x81c784, 0xffcc80, 0xe57373, 0x4fc3f7, 0xfff176])); col(x0, x0 + 1.05, -6.1, -1.9);
+    sp(S, H.sign(512, 96, (c, w, h) => { c.fillStyle = '#ffd200'; c.fillRect(0, 0, w, h); txt(c, 'Grab & go · sandwiches · drinks', w / 2, h / 2, w - 30, 44, '#0a4ea2', '900'); }), 3.6, 0.6, x0 + 0.35, 2.4, -4, Math.PI / 2);
+    // east wall shelves: crisps, drinks, merch
+    for (const y of [0.9, 1.4, 1.9]) { bx(B, 0.35, 0.04, 4.0, x1 - 0.45, y, -3, 0xc28c55); for (let k = 0; k < 14; k++) bx(B, 0.22, 0.3, 0.2, x1 - 0.45, y + 0.17, -4.8 + k * 0.27, pk([0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0x8e24aa, 0xff9800])); } col(x1 - 0.7, x1, -5.1, -0.9);
+    // drinks fridge fully stocked + more trays in the display
+    for (let l = 0; l < 4; l++) for (let k = 0; k < 6; k++) bx(B, 0.12, 0.26, 0.12, x0 + 0.55 + k * 0.18, 0.4 + l * 0.48, zb + 0.8, pk([0xd32f2f, 0x1565c0, 0xf9a825, 0x2e7d32, 0xeeeeee]));
+    for (let x = x0 + 1.8; x < x1 - 1.8; x += 0.6) bx(B, 0.5, 0.02, 0.3, x, 1.98, zb + 2.5, 0xb0b6bc);
+    fin(B, litM, gz, 'v98-gz'); fin(L, lightM, gz, 'v98-gzL'); fin(S, SM, gz, 'v98-gzS');
+    people(gz, [[-178.5, -7.6, Math.PI], [-176.4, -7.3, Math.PI], [-181.4, 6.5, Math.PI / 2], [-176.9, 9.6, -Math.PI / 2], [-180, 11.6, 0]]);
+  } catch (e) { console.warn('[v9.8] greggz', e); }
+
+  ATLS.forEach(t => t.needsUpdate = true);
+  try { buildMapCanvas(); } catch (e) {}
+  const _r98 = renderer.render;
+  renderer.render = function (s, c) {
+    if (c === camera) { const p = camera.position; if (G.v98hall) G.v98hall.visible = Math.hypot(p.x - 49, p.z + 47) < 170; if (G.v98fill) G.v98fill.visible = p.x > -150 && p.x < -30 && p.z > -70 && p.z < 30; }
+    return _r98.call(this, s, c);
+  };
+  window.__v98 = { ok: true };
 })();
