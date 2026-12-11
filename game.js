@@ -28,8 +28,9 @@ const lerp = (a, b, k) => a + (b - a) * k;
 
 // ---------- renderer / scene ----------
 const canvas = $('#c');
+const __MOB = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); window.__MOB = __MOB;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: LOW ? 'low-power' : 'default' });
-renderer.setPixelRatio(LOW ? 0.75 : Math.min(devicePixelRatio || 1, 2));
+renderer.setPixelRatio(LOW ? 0.75 : Math.min(devicePixelRatio || 1, __MOB ? 1.25 : 2));
 renderer.shadowMap.enabled = !LOW;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -57,12 +58,37 @@ const M = (color, opts = {}) => {
 };
 const B = (color, opts = {}) => new THREE.MeshBasicMaterial(Object.assign({ color }, opts));
 
-function canvasTex(w, h, draw) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
+/* v10.1 memory diet: canvas registry – static canvas textures drop their CPU copy once they are on the GPU; dynamic ones are left alone */
+const __CT = []; window.__CT = __CT;
+function __half(c, f = 0.5) { const n = document.createElement('canvas'); n.width = Math.max(1, Math.round(c.width * f)); n.height = Math.max(1, Math.round(c.height * f)); const g = n.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, n.width, n.height); c.width = c.height = 1; return n; }
+function __regTex(t, track) {
+  if (!t || t.__st) return t; const st = { t, dyn: false, freed: false, c: t.image, g: null, W: t.image.width, H: t.image.height };
+  t.__st = st; const touch = () => { if (st.dyn && !st.freed) return; st.dyn = true; if (st.redraw) { if (st.freed || st.k !== 1) { st.freed = false; st.redraw(true); try { t.dispose(); } catch (e) {} } } else if (st.freed) { st.freed = false; st.c.width = st.W; st.c.height = st.H; } };
+  st.touch = touch;
+  const wrapGC = cv => { const oc = cv.getContext; cv.getContext = function () { touch(); return oc.apply(this, arguments); }; }; wrapGC(st.c); st.wrapGC = wrapGC;
+  if (track) { const ud = t.userData; st.g = ud.g;
+    Object.defineProperty(ud, 'canvas', { get() { touch(); return st.c; }, set(v) { st.c = v; }, enumerable: false, configurable: true });
+    Object.defineProperty(ud, 'g', { get() { touch(); return st.g; }, set(v) { st.g = v; }, enumerable: false, configurable: true }); }
+  const src = t.source; let data = src.data; st.raw = () => data;
+  Object.defineProperty(src, 'data', { get() { if (st.freed && st.redraw && !st.dyn) { st.freed = false; st.redraw(false); } return data; }, set(v) { data = v; }, configurable: true, enumerable: true });
+  __CT.push(st); return t;
+}
+function __shrinkTex(t, f = 0.5) { try { const st = t.__st; if (st && (st.dyn || st.redraw)) return t; const c = t.image; if (!c || !c.getContext || c.width < 64) return t; const n = __half(c, f); t.image = n; if (st) { st.c = n; st.W = n.width; st.H = n.height; st.g = n.getContext('2d'); st.wrapGC(n); } t.dispose(); t.needsUpdate = true; } catch (e) {} return t; }
+function canvasTex(w, h, draw, lazy) {
+  const c = document.createElement('canvas');
+  if (lazy) { /* drawn only when the GPU first needs it, at a phone-friendly resolution */
+    const g = c.getContext('2d'); c.width = c.height = 1;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 1 : 4;
+    t.userData.canvas = c; t.userData.g = g; __regTex(t, true); const st = t.__st; st.W = w; st.H = h; st.freed = true;
+    const a = w * h; st.k = a > 1048576 ? Math.sqrt(1048576 / a) : (__MOB && a > 65536 ? 0.75 : 1);
+    st.redraw = full => { const kk = full ? 1 : st.k; if (full) st.k = 1; c.width = Math.max(1, Math.round(w * kk)); c.height = Math.max(1, Math.round(h * kk)); g.setTransform(kk, 0, 0, kk, 0, 0); try { draw(g, w, h); } catch (e) {} };
+    return t;
+  }
+  c.width = w; c.height = h;
   const g = c.getContext('2d'); draw(g, w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 1 : 4;
   t.userData.canvas = c; t.userData.g = g;
-  return t;
+  return __regTex(t, true);
 }
 function fitText(g, text, maxW, size, weight = 'bold', font = 'Arial, Helvetica, sans-serif') {
   let s = size;
@@ -1096,7 +1122,7 @@ function textPanel(w, h, text, { bg = '#2f3338', fg = '#fff', font = 'bold', px 
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
     fitText(g, text, W * 0.92, H * (sub ? px * 0.7 : px), font); g.fillText(text, W / 2, sub ? H * 0.38 : H / 2);
     if (sub) { g.fillStyle = subFg; fitText(g, sub, W * 0.92, H * 0.28, font); g.fillText(sub, W / 2, H * 0.76); }
-  });
+  }, true);
   const m = new THREE.MeshBasicMaterial({ map: t });
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
 }
@@ -3456,7 +3482,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v10.0 · MEGA UPDATE · 11 Dec 2026';
+const VERSION = 'v10.1 · crash fix · 11 Dec 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -5983,7 +6009,7 @@ function buildMapCanvas() {
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const a of MEGA.areas) { const t = (a.lvl ? '⬆ ' : '') + a.n; g.font = `bold ${t.length > 14 ? 12 : 15}px Arial`; const tx = X_((a.x0 + a.x1) / 2), tz = Z_((a.z0 + a.z1) / 2) + (a.lvl ? 10 : 0); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(t, tx, tz); g.fillStyle = a.lvl ? '#0b4f8a' : '#1b2330'; g.fillText(t, tx, tz); }
   for (const h of MEGA.hubs) { g.fillStyle = '#ffc20e'; g.beginPath(); g.arc(X_(h.x), Z_(h.z), 7, 0, 7); g.fill(); g.fillStyle = '#0b1f5c'; g.font = 'bold 11px Arial'; g.fillText('⚡', X_(h.x), Z_(h.z) + 1); }
-  MAP.cv = c;
+  if (MAP.cv && MAP.cv !== c) { MAP.cv.width = MAP.cv.height = 1; } MAP.cv = c;
 }
 $('#hud').insertAdjacentHTML('beforeend', '<canvas id="miniMap" class="miniMap hidden" width="224" height="224" aria-label="Store map"></canvas>');
 const mini = $('#miniMap'), mctx = mini.getContext('2d');
@@ -12148,7 +12174,7 @@ tillDeskCluster = function (m) {
 
         const text = names[i] || ('BTN');
         cap.userData.label = text;
-        const lab = textPanel(0.114, 0.048, text, { bg: '#111111', fg: '#ffffff', font: 'bold', px: 0.8 }, 384);
+        const lab = textPanel(0.114, 0.048, text, { bg: '#111111', fg: '#ffffff', font: 'bold', px: 0.8 }, 256);
         lab.rotation.x = -Math.PI / 2;
         lab.position.set(x0 + i * xPitch, 0.030, lz);
         if (lab.material) lab.material.side = THREE.DoubleSide;
@@ -12281,7 +12307,7 @@ const PERF = {
 
 function applyPerfCaps(forceLow) {
   const low = !!(forceLow || LOW || settings.low || PERF.auto);
-  renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio || 1, __MOB ? 1.25 : 1.5));
   if (low) {
     renderer.shadowMap.enabled = false;
     if (sun) sun.castShadow = false;
@@ -17609,7 +17635,7 @@ Object.assign(window.__game || (window.__game = {}), {
 (function v88Sharp() {
   const SC = screenTex.userData.canvas;
   const maxAniso = Math.min(8, (renderer.capabilities.getMaxAnisotropy && renderer.capabilities.getMaxAnisotropy()) || 4);
-  const wantRatio = () => Math.min(window.devicePixelRatio || 1, 2.5);
+  const wantRatio = () => Math.min(window.devicePixelRatio || 1, __MOB ? 1.25 : 2.5);
   const on = () => !!settings.sharp && !LOW && !PERF.auto;
   const _apply88 = applyPerfCaps;
   applyPerfCaps = function (forceLow) {
@@ -17618,7 +17644,7 @@ Object.assign(window.__game || (window.__game = {}), {
   };
   function apply(live) {
     const s = !!settings.sharp && !LOW;
-    const w = s ? 1920 : 960, h = s ? 1440 : 720;
+    const w = s ? (__MOB ? 1280 : 1920) : 960, h = s ? (__MOB ? 960 : 1440) : 720;
     if (!LOW && SC.width !== w) { SC.width = w; SC.height = h; }
     screenTex.anisotropy = s ? maxAniso : (LOW ? 1 : 4);
     screenTex.dispose(); screenTex.needsUpdate = true;
@@ -18125,7 +18151,7 @@ Object.assign(window.__game || (window.__game = {}), {
 /* v9.1 — crisp graphics + no fog murk (append-only, runs last)          */
 /* ===================================================================== */
 (function v91Clear() {
-  const PR_MAX = 1.5;               // v9.6: capped at 1.5 for smoothness; max pixel ratio (raise to 2.5/3 for even sharper, costs battery)
+  const PR_MAX = __MOB ? 1.25 : 1.5;               // v9.6: capped at 1.5 for smoothness; max pixel ratio (raise to 2.5/3 for even sharper, costs battery)
   const FAR = 340, FOG_NEAR = 150, FOG_FAR = 330;
   let lastPR = 0, lastW = 0, lastH = 0;
   const _r = renderer.render.bind(renderer);
@@ -18179,7 +18205,7 @@ Object.assign(window.__game || (window.__game = {}), {
   const BOXG = new THREE.BoxGeometry(1, 1, 1), CYLG = new THREE.CylinderGeometry(0.5, 0.5, 1, 12), SPHG = new THREE.SphereGeometry(0.5, 8, 6);
   const bb = (g, w, h, d, c, x, y, z) => box(w, h, d, M(c), x, y, z, g);
   const fin = (g, parent) => { const m = mergeGroup(g); m.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); parent.add(m); return m; };
-  const mkTex = (w, h, draw) => canvasTex(w, h, draw);
+  const mkTex = (w, h, draw) => canvasTex(w, h, draw, true);
   const plane = (parent, t, w, h, x, y, z, ry = 0, dbl = false, tr = false) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, side: dbl ? THREE.DoubleSide : THREE.FrontSide, transparent: tr, depthWrite: !tr })); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
   const instOn = (parent, geo, list, mat) => { const m = inst87(geo, list, mat); parent.add(m); return m; };
   const glassMat = (c, o = 0.28) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
@@ -20894,7 +20920,7 @@ Object.assign(window.__game || (window.__game = {}), {
   finB(cbS, matShop, inn); finB(cbW, matWh, inn); finB(cbE, matExt, ext); finB(glS, glassM, inn); finB(glE, glassM, ext);
   const lightShopM = new THREE.MeshBasicMaterial({ vertexColors: true }), lightWhM = new THREE.MeshBasicMaterial({ vertexColors: true });
   finB(lbS, lightShopM, inn); finB(lbW, lightWhM, inn);
-  for (const pg of pages) { const t = new THREE.CanvasTexture(pg.cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 1 : 4; const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }); pg.mat = m; finB(pg.bIn, m, inn); finB(pg.bEx, m, ext); }
+  for (const pg of pages) { pg.cv = __half(pg.cv); const t = new THREE.CanvasTexture(pg.cv); __regTex(t, false); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 1 : 4; const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }); pg.mat = m; finB(pg.bIn, m, inn); finB(pg.bEx, m, ext); }
   finProd('front', inn); finProd('top', inn); finShapes(inn);
   Object.assign(VC, { root, ext, inn, ppl, doorSets, shutter, dockSh, lightShopM, lightWhM, matShop, matWh, prodMat });
   console.log('[v9.5] Lido built');
@@ -20942,7 +20968,7 @@ Object.assign(window.__game || (window.__game = {}), {
   // throttle the Home Savers ambient crowd (was every frame)
   if (HS && HS.stepCrowd) { const step0 = HS.stepCrowd; let acc = 0; HS.stepCrowd = dt => { acc += dt; if (acc < (P.stage ? 1 / 12 : 1 / 24)) return; step0(acc); acc = 0; }; }
   const smooth = st => {
-    P.stage = st; window.__prMax = st >= 1 ? 1 : 1.5; P.R = st >= 2 ? 80 : st >= 1 ? 105 : (LOW ? 110 : 150);
+    P.stage = st; window.__prMax = st >= 1 ? 1 : (__MOB ? 1.25 : 1.5); P.R = st >= 2 ? 80 : st >= 1 ? 105 : (LOW ? 110 : 150);
     P.lastCull = 0; try { say(st === 1 ? '⚡ Smooth mode on – the game turned a few things down to stop the lag' : '⚡ Extra-smooth mode on', 3200); } catch (e) {}
   };
   G.setSmooth = smooth;
@@ -20998,7 +21024,7 @@ Object.assign(window.__game || (window.__game = {}), {
   const lightM = new THREE.MeshBasicMaterial({ vertexColors: true });
   /* ---- one sign atlas for every printed sign in v9.7 ---- */
   let AW, AH, atl, ac, ax, ay, rowH, atlT, signM; const ATLS = [];
-  const newAtlas = (w, h) => { AW = w; AH = h; atl = document.createElement('canvas'); atl.width = w; atl.height = h; ac = atl.getContext('2d'); ax = 0; ay = 0; rowH = 0;
+  const newAtlas = (w, h) => { if (atlT) { __shrinkTex(atlT); __regTex(atlT, false); } AW = w; AH = h; atl = document.createElement('canvas'); atl.width = w; atl.height = h; ac = atl.getContext('2d'); ax = 0; ay = 0; rowH = 0;
     atlT = new THREE.CanvasTexture(atl); atlT.colorSpace = THREE.SRGBColorSpace; atlT.anisotropy = 4; ATLS.push(atlT);
     signM = new THREE.MeshBasicMaterial({ map: atlT, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5 }); };
   newAtlas(2048, 2048);
@@ -22275,4 +22301,67 @@ Object.assign(window.__game || (window.__game = {}), {
 
   Object.assign(G, { v10: V10 });
   console.log('[v10] MEGA UPDATE ready', { scrubbers: V10.scrubbers.length });
+})();
+
+/* ===================== v10.1 · memory diet (iOS crash fix) ===================== */
+(() => {
+  const D = window.__diet = { shrunk: 0, geos: 0, savedMB: 0, freedTex: 0, freedGeo: 0 };
+  try {
+    if (window.__MOB) { window.__prMax = Math.min(window.__prMax || 1.25, 1.25); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25)); }
+  } catch (e) {}
+  const mapsOf = o => { const out = []; const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m && m[k]) out.push(m[k]); return out; };
+  /* ---- 1. halve every remaining big static canvas texture (atlases, packaging sheets, dept signs) ---- */
+  try {
+    const H = window.__v97h; const big = new Set();
+    if (H && H.ATLS) for (const t of H.ATLS) big.add(t);
+    const img = t => t.__st ? t.__st.raw() : t.image;
+    scene.traverse(o => { for (const t of mapsOf(o)) { if (t.__st && t.__st.redraw) continue; const im = img(t); if (im && im.getContext && im.width * im.height > 1024 * 1024 && t !== screenTex) big.add(t); } });
+    const byImg = new Map(); scene.traverse(o => { for (const t of mapsOf(o)) { if (t.__st && t.__st.redraw) continue; const im = img(t); if (!im) continue; const l = byImg.get(im) || new Set(); l.add(t); byImg.set(im, l); } });
+    for (const t of big) { if (t.__st && t.__st.redraw) continue; const im = img(t); if (!im || !im.getContext || (im.width <= 1024 && im.height <= 1024)) { __regTex(t, false); continue; } if (t.__st && t.__st.dyn) continue;
+      __shrinkTex(t); __regTex(t, false); D.shrunk++;
+      const sib = byImg.get(im); if (sib) for (const s of sib) if (s !== t && s.image === im) { s.image = t.image; s.dispose(); s.needsUpdate = true; } }
+  } catch (e) { console.warn('[v10.1] shrink', e); }
+  /* ---- 2. compact big static meshes: 8-bit normals/colours, 16-bit uvs, drop the CPU copy after upload ---- */
+  const noRay = () => {};
+  function freeArr() { this.__bytes = this.array ? this.array.byteLength : 0; this.array = null; D.freedGeo++; }
+  const dietGeo = () => {
+    const users = new Map();
+    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isPoints || o.isLine) return; const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return; const l = users.get(g) || []; l.push(o); users.set(g, l); });
+    for (const [g, ms] of users) {
+      if (g.userData.__q) continue; const p = g.attributes.position; if (p.count < 3000 || p.isInterleavedBufferAttribute || !p.array || p.usage !== THREE.StaticDrawUsage) continue;
+      if (g.morphAttributes && Object.keys(g.morphAttributes).length) continue;
+      g.userData.__q = 1; let before = 0, after = 0;
+      for (const k in g.attributes) before += g.attributes[k].array ? g.attributes[k].array.byteLength : 0;
+      try {
+        if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingSphere) g.computeBoundingSphere();
+        const n = g.attributes.normal;
+        if (n && !n.isInterleavedBufferAttribute && n.array instanceof Float32Array && n.itemSize === 3) { const a = n.array, c = n.count, q = new Int8Array(c * 4); for (let i = 0; i < c; i++) { q[i * 4] = Math.round(Math.max(-1, Math.min(1, a[i * 3])) * 127); q[i * 4 + 1] = Math.round(Math.max(-1, Math.min(1, a[i * 3 + 1])) * 127); q[i * 4 + 2] = Math.round(Math.max(-1, Math.min(1, a[i * 3 + 2])) * 127); } g.setAttribute('normal', new THREE.BufferAttribute(q, 4, true)); }
+        const cl = g.attributes.color;
+        if (cl && !cl.isInterleavedBufferAttribute && cl.array instanceof Float32Array && cl.itemSize === 3) { const a = cl.array; let ok = true; for (let i = 0; i < a.length; i++) if (a[i] < -0.001 || a[i] > 1.001) { ok = false; break; }
+          if (ok) { const c = cl.count, q = new Uint8Array(c * 4); for (let i = 0; i < c; i++) { q[i * 4] = Math.round(Math.max(0, Math.min(1, a[i * 3])) * 255); q[i * 4 + 1] = Math.round(Math.max(0, Math.min(1, a[i * 3 + 1])) * 255); q[i * 4 + 2] = Math.round(Math.max(0, Math.min(1, a[i * 3 + 2])) * 255); q[i * 4 + 3] = 255; } g.setAttribute('color', new THREE.BufferAttribute(q, 4, true)); } }
+        const uv = g.attributes.uv;
+        if (uv && !uv.isInterleavedBufferAttribute && uv.array instanceof Float32Array && uv.itemSize === 2) { const a = uv.array; let ok = true; for (let i = 0; i < a.length; i++) if (a[i] < -0.0001 || a[i] > 1.0001) { ok = false; break; }
+          if (ok) { const q = new Uint16Array(a.length); for (let i = 0; i < a.length; i++) q[i] = Math.round(Math.max(0, Math.min(1, a[i])) * 65535); g.setAttribute('uv', new THREE.BufferAttribute(q, 2, true)); } }
+        for (const k in g.attributes) { const at = g.attributes[k]; after += at.array.byteLength; at.onUpload(freeArr); }
+        if (g.index) g.index.onUpload(freeArr);
+        for (const m of ms) m.raycast = noRay;
+        D.geos++; D.savedMB += (before - after) / 1048576;
+      } catch (e) { console.warn('[v10.1] geo', e); }
+    }
+  };
+  /* ---- 3. drop CPU canvas copies of static textures once the GPU has them ---- */
+  const sweepTex = () => {
+    try {
+      const props = renderer.properties, users = new Map();
+      scene.traverse(o => { for (const t of mapsOf(o)) { const l = users.get(t.source) || new Set(); l.add(t); users.set(t.source, l); } });
+      for (const st of window.__CT) {
+        if (st.dyn || st.freed) continue; const t = st.t, u = users.get(t.source); if (!u || (u.size > 1 && !st.redraw)) continue;
+        const p = props.get(t); if (!p || !p.__webglTexture || p.__version !== t.version) continue;
+        if (st.raw() !== st.c) continue; st.c.width = st.c.height = 1; st.freed = true; D.freedTex++;
+      }
+    } catch (e) { console.warn('[v10.1] sweep', e); }
+  };
+  try { dietGeo(); } catch (e) {}
+  setTimeout(() => { sweepTex(); dietGeo(); setInterval(() => { sweepTex(); dietGeo(); }, 4000); }, 3000);
+  console.log('[v10.1] memory diet ready', JSON.stringify({ shrunk: D.shrunk, geos: D.geos, savedMB: +D.savedMB.toFixed(1) }));
 })();
