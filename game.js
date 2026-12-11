@@ -3482,7 +3482,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v10.1 · crash fix · 11 Dec 2026';
+const VERSION = 'v10.2 · photo-matched detail pass · 11 Dec 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -22365,3 +22365,119 @@ Object.assign(window.__game || (window.__game = {}), {
   setTimeout(() => { sweepTex(); dietGeo(); setInterval(() => { sweepTex(); dietGeo(); }, 4000); }, 3000);
   console.log('[v10.1] memory diet ready', JSON.stringify({ shrunk: D.shrunk, geos: D.geos, savedMB: +D.savedMB.toFixed(1) }));
 })();
+/* ===================================================================== */
+/* v10.2 — photo-matched detail pass (Fuel Stop, Coffee House, Greggz,   */
+/*   Burger Box, Super Car Wash). Guarded: a failure here never stops    */
+/*   the game from loading.                                              */
+/* ===================================================================== */
+try { eval(String.raw`(function v102Photo() {
+  const G = window.__game, H = window.__v97h; if (!G || !H) return;
+  const { mkB, bx, cy, fin, litM, lightM, sign, newAtlas, sp, txt, rr, R, pk, col } = H; const PI = Math.PI;
+  newAtlas(2048, 1536); const SM = H.signM();
+  const g = new THREE.Group(); g.name = 'v102-photo'; scene.add(g);
+  const B = mkB(), L = mkB(), S = mkB();
+  const one = (s, w, h, x, y, z, ry) => sp(S, s, w, h, x, y, z, ry);
+  const ds = (s, w, h, x, y, z, ry) => { const nx = Math.sin(ry) * 0.012, nz = Math.cos(ry) * 0.012; sp(S, s, w, h, x + nx, y, z + nz, ry); sp(S, s, w, h, x - nx, y, z - nz, ry + PI); };
+  const bd = (w, h, bg, fg, t, sub, line) => sign(w, h, (c, W, Hh) => { c.fillStyle = bg; c.fillRect(0, 0, W, Hh);
+    if (line) { c.fillStyle = line; c.fillRect(0, Hh - 10, W, 10); }
+    if (sub) { txt(c, t, W / 2, Hh * 0.38, W - 24, Hh * 0.5, fg, '900'); txt(c, sub, W / 2, Hh * 0.76, W - 24, Hh * 0.2, fg, 'bold'); } else txt(c, t, W / 2, Hh / 2 - (line ? 4 : 0), W - 24, Hh * 0.6, fg, '900'); });
+
+  /* ---------- FUEL STOP (photos 14 + 15) ---------- */
+  try { const PX = -188, PZ = 28;
+    const sF = bd(1024, 128, '#0b1f5c', '#ffffff', 'FUEL STOP', '', '#1aa34a'), sHR = bd(384, 64, '#ffd500', '#111111', 'HEIGHT RESTRICTION  4.4 m', '', '');
+    for (const s of [-1, 1]) { one(sF, 8, 0.5, PX, 4.92, PZ + s * 6.12, s > 0 ? 0 : PI); one(sHR, 2.4, 0.3, PX + 6.5, 4.5, PZ + s * 6.13, s > 0 ? 0 : PI); }
+    let n = 1; for (const dx of [-5, 0, 5]) for (const dz of [-1, 1]) { const sN = bd(128, 128, '#111111', '#ffffff', String(n++), '', ''); bx(B, 0.03, 1.3, 0.03, PX + dx, 4.25, PZ + dz, 0x555b61); ds(sN, 0.5, 0.5, PX + dx, 3.35, PZ + dz, PI / 2); }
+    bx(B, 0.9, 2.3, 0.8, PX + 10.6, 1.15, PZ - 3, 0xd32f2f); bx(B, 0.5, 0.7, 0.05, PX + 10.6, 1.5, PZ - 2.57, 0x263238); bx(B, 0.5, 0.3, 0.06, PX + 10.6, 2.05, PZ - 2.57, 0xff8f00); col(PX + 10.1, PX + 11.1, PZ - 3.4, PZ - 2.6);
+    ds(bd(256, 80, '#ff8f00', '#ffffff', 'Customer help point', '', ''), 0.85, 0.3, PX + 10.6, 2.7, PZ - 3, PI / 2);
+    { const x = PX + 3.3, z = PZ - 3.7; bx(B, 0.2, 0.8, 0.24, x - 0.12, 0.4, z, 0x263238); bx(B, 0.2, 0.8, 0.24, x + 0.12, 0.4, z, 0x263238); bx(B, 0.46, 0.62, 0.3, x, 1.1, z, 0xffe600); bx(B, 0.47, 0.05, 0.31, x, 1.0, z, 0xcfd8dc); bx(B, 0.47, 0.05, 0.31, x, 1.25, z, 0xcfd8dc); bx(B, 0.12, 0.55, 0.14, x - 0.31, 1.1, z, 0xffe600); bx(B, 0.12, 0.55, 0.14, x + 0.31, 1.1, z, 0xffe600); bx(B, 0.22, 0.24, 0.22, x, 1.55, z, 0xd9a47a); }
+    for (const [dx, dz] of [[-8.5, 3.6], [-8.5, -3.6], [8.5, 3.6], [8.5, -3.2]]) { cy(B, 0.15, 0.5, PX + dx, 0.25, PZ + dz, 0xff6d00); cy(B, 0.11, 0.07, PX + dx, 0.3, PZ + dz, 0xffffff); bx(B, 0.34, 0.03, 0.34, PX + dx, 0.015, PZ + dz, 0x222222); }
+    one(bd(256, 64, '#111111', '#ffffff', 'OPEN 24 hours', '', ''), 1.5, 0.4, -193, 1.9, 34.86, PI);
+    for (const x of [-192.4, -191.6, -190.8]) { cy(B, 0.16, 0.4, x, 0.2, 34.2, 0x1b1b1b); for (let k = 0; k < 4; k++) bx(B, 0.14, 0.14, 0.14, x + R(-0.08, 0.08), 0.5 + R(0, 0.15), 34.2 + R(-0.08, 0.08), pk([0xffffff, 0xf8bbd0, 0xfff176, 0xffffff])); }
+    one(sign(768, 96, (c, W, Hh) => { c.fillStyle = '#15191e'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#9ccc00'; c.fillRect(0, 0, W, 8); c.fillRect(0, Hh - 8, W, 8); txt(c, 'Fridge  ·  Dinner Deals  ·  Cold Drinks', W / 2, Hh / 2, W - 40, 52, '#ffffff', '900'); }), 6.4, 0.42, -190.4, 3.0, 39.86, PI);
+  } catch (e) { console.warn('[v10.2] petrol', e); }
+
+  /* ---------- COFFEE HOUSE (photos 12 + 13) ---------- */
+  try { const cx = -192.5, ZB = -11.85, ZF = 6;
+    bx(B, 14.7, 0.9, 0.14, cx, 4.4, ZF + 0.14, 0xb3121f);
+    one(sign(1024, 128, (c, W, Hh) => { c.fillStyle = '#b3121f'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#fff'; c.beginPath(); c.arc(70, Hh / 2, 44, 0, 7); c.fill(); c.fillStyle = '#b3121f'; c.beginPath(); c.arc(70, Hh / 2, 36, 0, 7); c.fill(); txt(c, 'CH', 70, Hh / 2, 60, 40, '#ffffff', '900'); txt(c, 'COFFEE HOUSE', W / 2 + 40, Hh / 2, W - 220, 84, '#ffffff', '900'); }), 14.3, 0.8, cx, 4.4, ZF + 0.23, 0);
+    for (const x of [-194.2, -191.2]) { for (let i = 0; i < 6; i++) { bx(B, 0.14, 0.11, 0.14, x - 0.4 + i * 0.16, 1.6, ZB + 0.35, i % 3 ? 0xc62828 : 0xffffff); bx(B, 0.14, 0.11, 0.14, x - 0.4 + i * 0.16, 1.71, ZB + 0.35, i % 2 ? 0x1565c0 : 0xffffff); }
+      bx(L, 0.95, 0.035, 0.03, x, 1.05, ZB + 0.63, 0x2e6bff); bx(L, 0.12, 0.05, 0.03, x + 0.3, 1.18, ZB + 0.63, 0x7dffb0); bx(B, 0.36, 0.28, 0.02, x - 0.3, 1.38, ZB + 0.62, 0x9fe6c0); }
+  } catch (e) { console.warn('[v10.2] coffee', e); }
+
+  /* ---------- GREGGZ (photos 10 + 11) ---------- */
+  try { const x0 = -184.6, x1 = -169.6, zb = -12, zf = 13;
+    const post = (p, t) => sign(192, 288, (c, W, Hh) => { c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#1565c0'; c.beginPath(); c.arc(W - 46, 52, 38, 0, 7); c.fill(); txt(c, p, W - 46, 52, 66, 34, '#ffffff', '900');
+      c.fillStyle = '#e0a040'; rr(c, 22, 110, 140, 52, 24); c.fill(); c.fillStyle = '#b8782a'; for (let k = 0; k < 5; k++) c.fillRect(40 + k * 24, 116, 5, 40); txt(c, t, W / 2, 210, W - 20, 30, '#14346b', '900'); txt(c, 'baked fresh today', W / 2, 250, W - 20, 20, '#555555', 'bold'); });
+    const pa = [post('50p', 'TASTY sausage rolls'), post('£1.25', 'FRESH baguettes'), post('£1.25', 'FRESH sandwiches')];
+    for (const [x, i] of [[x0 + 1.2, 0], [x1 - 1.2, 1]]) { bx(B, 0.05, 1.5, 0.05, x - 0.4, 0.75, zf + 1.4, 0x37474f); bx(B, 0.05, 1.5, 0.05, x + 0.4, 0.75, zf + 1.4, 0x37474f); ds(pa[i], 0.9, 1.35, x, 1.2, zf + 1.4, 0); col(x - 0.5, x + 0.5, zf + 1.3, zf + 1.5); }
+    const hd = [['Freshly baked', '#e65100'], ['Hot drinks', '#bf360c'], ['Fresh sandwiches', '#e65100'], ['Sweet treats', '#bf360c']];
+    hd.forEach(([t, c0], i) => { bx(B, 3.2, 0.95, 0.06, -181.2 + i * 3.7, 3.7, zb + 0.1, 0x3e2723); one(bd(384, 112, c0, '#fff5e1', t, 'prepared here today', ''), 3.1, 0.88, -181.2 + i * 3.7, 3.7, zb + 0.15, 0); });
+    for (let i = 0; i < 4; i++) bx(L, 3.0, 0.05, 0.3, -181.2 + i * 3.7, 4.2, zb + 0.4, 0xffb74d);
+  } catch (e) { console.warn('[v10.2] greggz', e); }
+
+  /* ---------- BURGER BOX (photos 17 + 18) ---------- */
+  try { const sOH = sign(256, 128, (c, W, Hh) => { c.fillStyle = '#1565c0'; c.fillRect(0, 0, W, Hh); txt(c, 'ORDER HERE', W * 0.42, Hh * 0.38, W * 0.7, 48, '#ffffff', '900'); txt(c, 'self-order kiosks', W * 0.42, Hh * 0.76, W * 0.7, 22, '#ffffff', 'bold'); c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(W - 50, 30); c.lineTo(W - 20, 30); c.lineTo(W - 35, 100); c.closePath(); c.fill(); });
+    for (const x of [-168.1, -161.7]) { bx(B, 0.04, 0.8, 0.04, x, 3.2, 90.6, 0x222222); ds(sOH, 1.1, 0.55, x, 2.75, 90.6, 0); }
+    bx(B, 0.6, 1.7, 0.22, -165.65, 0.85, 90.7, 0x1565c0); one(sign(192, 384, (c, W, Hh) => { c.fillStyle = '#1565c0'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#e53935'; c.beginPath(); c.arc(40, 40, 28, 0, 7); c.fill(); txt(c, 'NEW', 40, 40, 44, 22, '#fff', '900'); txt(c, 'ORDER', W / 2 + 10, 130, W - 30, 50, '#fff', '900'); txt(c, 'YOUR', W / 2, 200, W - 30, 46, '#fff', '900'); txt(c, 'WAY', W / 2, 262, W - 30, 54, '#ffffff', '900'); txt(c, 'self-order kiosks here', W / 2, 340, W - 20, 22, '#bbdefb', 'bold'); }), 0.58, 1.55, -165.65, 0.9, 90.82, 0);
+    for (const x of [-168.4, -166, -163.6, -161.2]) { cy(B, 0.04, 1.0, x, 0.5, 92.6, 0x9aa3ab); cy(B, 0.14, 0.03, x, 0.015, 92.6, 0x37474f); }
+    bx(B, 7.4, 0.035, 0.035, -164.8, 0.95, 92.6, 0x9aa3ab); bx(B, 7.4, 0.035, 0.035, -164.8, 0.55, 92.6, 0x9aa3ab);
+    bx(B, 0.3, 0.04, 0.3, -160.4, 0.02, 91.6, 0xffd600); bx(B, 0.22, 0.5, 0.22, -160.4, 0.28, 91.6, 0xffd600); bx(B, 0.14, 0.04, 0.14, -160.4, 0.55, 91.6, 0xffd600);
+  } catch (e) { console.warn('[v10.2] burger', e); }
+
+  /* ---------- SUPER CAR WASH (photo 16) ---------- */
+  try { const X0 = -199.5, X1 = -180.5, Z0 = 50, Z1 = 58, RH = 4.4, zc = (Z0 + Z1) / 2;
+    const sH = sign(768, 128, (c, W, Hh) => { c.fillStyle = '#ffd500'; c.fillRect(0, 0, W, Hh); c.strokeStyle = '#0d47a1'; c.lineWidth = 8; c.strokeRect(6, 6, W - 12, Hh - 12); txt(c, 'SUPER CAR WASH', W / 2, Hh / 2, W - 60, 82, '#0d47a1', '900'); });
+    const sN = sign(256, 320, (c, W, Hh) => { c.fillStyle = '#ffd500'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#c62828'; c.fillRect(0, 0, W, 64); txt(c, 'STOP', W / 2, 32, W - 20, 50, '#ffffff', '900'); ['Engine ON', 'Gear in N', 'Handbrake OFF', 'Do not brake', 'Do not steer', 'Wait for green'].forEach((t, i) => txt(c, t, W / 2, 98 + i * 36, W - 24, 26, '#14213d', '900')); });
+    for (const [x, ry, s] of [[X0, -PI / 2, -1], [X1, PI / 2, 1]]) { const xo = x + s * 0.42;
+      bx(B, 0.5, 0.95, 7.6, x + s * 0.3, RH - 0.5, zc, 0xffd500); one(sH, 7.4, 0.88, xo + s * 0.06, RH - 0.5, zc, ry);
+      for (const z of [Z0 - 0.2, Z1 + 0.2]) { bx(B, 0.5, RH - 1.0, 1.7, x + s * 0.3, (RH - 1.0) / 2, z + (z < zc ? 0.65 : -0.65), 0x1565c0); }
+      one(sN, 1.2, 1.5, xo + s * 0.06, 1.7, Z0 + 0.45, ry); }
+  } catch (e) { console.warn('[v10.2] carwash', e); }
+
+  fin(B, litM, g, 'v102'); fin(L, lightM, g, 'v102L'); fin(S, SM, g, 'v102S');
+  H.ATLS.forEach(t => t.needsUpdate = true);
+  console.log('[v10.2] photo pass ready');
+})();`); } catch (e) { console.warn('[v10.2] photo pass skipped', e); }
+/* v10.3 — photo pass 2: Aldi carton pallets, Lido till signs, Home Savers seasonal wall (guarded) */
+try { eval(String.raw`(function v103Photo() {
+  const G = window.__game, H = window.__v97h; if (!G || !H) return;
+  const { mkB, bx, cy, fin, litM, lightM, sign, newAtlas, sp, txt, rr, R, pk, col } = H; const PI = Math.PI;
+  newAtlas(2048, 1024); const SM = H.signM();
+  const g = new THREE.Group(); g.name = 'v103-photo'; scene.add(g);
+  const B = mkB(), L = mkB(), S = mkB();
+  const one = (s, w, h, x, y, z, ry) => sp(S, s, w, h, x, y, z, ry);
+  const ds = (s, w, h, x, y, z, ry) => { const nx = Math.sin(ry) * 0.012, nz = Math.cos(ry) * 0.012; sp(S, s, w, h, x + nx, y, z + nz, ry); sp(S, s, w, h, x - nx, y, z - nz, ry + PI); };
+  const bd = (w, h, bg, fg, t, sub, line) => sign(w, h, (c, W, Hh) => { c.fillStyle = bg; c.fillRect(0, 0, W, Hh); if (line) { c.fillStyle = line; c.fillRect(0, Hh - 10, W, 10); }
+    if (sub) { txt(c, t, W / 2, Hh * 0.38, W - 24, Hh * 0.5, fg, '900'); txt(c, sub, W / 2, Hh * 0.76, W - 24, Hh * 0.2, fg, 'bold'); } else txt(c, t, W / 2, Hh / 2 - (line ? 4 : 0), W - 24, Hh * 0.6, fg, '900'); });
+
+  /* ---------- ALDI Specialbuys hall: stacked drinks-carton pallets (photo 03) ---------- */
+  try { const BR = [['Carlton', '#c62828', '#ffffff'], ['Crowncrest', '#b71c1c', '#ffd54f'], ['Stellar Gold', '#1565c0', '#ffffff'], ['Tauro Dry', '#f9a825', '#111111']];
+    const cs = BR.map(([t, bg, fg]) => sign(256, 160, (c, W, Hh) => { c.fillStyle = bg; c.fillRect(0, 0, W, Hh); c.fillStyle = fg; c.fillRect(0, Hh * 0.62, W, 6); txt(c, t.toUpperCase(), W / 2, Hh * 0.36, W - 24, 52, fg, '900'); txt(c, '24 x 440ml', W / 2, Hh * 0.82, W - 24, 24, fg, 'bold'); }));
+    [[42.0, -41.6], [44.6, -41.6], [47.2, -41.6]].forEach(([x, z], k) => { bx(B, 1.2, 0.15, 1.2, x, 0.075, z, 0xc49a63);
+      for (let l = 0; l < 3; l++) for (let i = 0; i < 2; i++) for (const s of [-1, 1]) { const cx = x - 0.3 + i * 0.6; bx(B, 0.58, 0.4, 0.5, cx, 0.35 + l * 0.41, z + s * 0.3, 0xe0b97d); one(cs[(k + l + i) % 4], 0.54, 0.36, cx, 0.35 + l * 0.41, z + s * 0.556, s > 0 ? 0 : PI); }
+      col(x - 0.65, x + 0.65, z - 0.65, z + 0.65); });
+  } catch (e) { console.warn('[v10.3] aldi', e); }
+
+  /* ---------- LIDO tills (photo 06): blue "Scan & Save" hanging boards + festive standee ---------- */
+  try { const sS = sign(384, 112, (c, W, Hh) => { c.fillStyle = '#0a50a1'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#ffd500'; c.fillRect(0, Hh - 12, W, 12); txt(c, 'Scan & Save', W / 2, Hh * 0.44, W - 30, 62, '#ffffff', '900'); });
+    for (let x = -60; x <= 20; x += 16) { bx(B, 0.05, 0.9, 0.05, x - 0.9, 3.55, 129.5, 0x37474f); bx(B, 0.05, 0.9, 0.05, x + 0.9, 3.55, 129.5, 0x37474f); ds(sS, 2.0, 0.58, x, 3.2, 129.5, 0); }
+    const sF = sign(256, 384, (c, W, Hh) => { c.fillStyle = '#d81b60'; c.fillRect(0, 0, W, Hh); txt(c, 'Oh, what', W / 2, 60, W - 20, 40, '#fff', '900'); txt(c, 'FUN!', W / 2, 120, W - 20, 70, '#ffd500', '900'); c.fillStyle = '#ffd500'; c.fillRect(36, 190, 184, 90); c.fillStyle = '#1565c0'; c.fillRect(46, 200, 164, 70); txt(c, 'Festive', W / 2, 322, W - 20, 36, '#fff', '900'); txt(c, 'Wrapping', W / 2, 356, W - 20, 30, '#fff', 'bold'); });
+    bx(B, 0.9, 0.05, 0.4, -9, 0.03, 126.5, 0x37474f); bx(B, 0.04, 1.4, 0.04, -9.4, 0.7, 126.5, 0x37474f); bx(B, 0.04, 1.4, 0.04, -8.6, 0.7, 126.5, 0x37474f); ds(sF, 0.85, 1.28, -9, 0.9, 126.5, 0);
+  } catch (e) { console.warn('[v10.3] lido', e); }
+
+  /* ---------- HOME SAVERS seasonal wall (photo 08), local frame -> world x=104-lz, z=-17+lx ---------- */
+  try { const W2 = (lx, lz) => [104 - lz, -17 + lx];
+    const sSea = sign(512, 112, (c, W, Hh) => { c.fillStyle = '#15295c'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#e53935'; c.fillRect(W * 0.2, Hh - 16, W * 0.6, 8); txt(c, 'Seasonal', W / 2, Hh * 0.44, W - 40, 70, '#ffffff', 'bold'); });
+    const sHA = sign(256, 384, (c, W, Hh) => { const gr = c.createLinearGradient(0, 0, 0, Hh); gr.addColorStop(0, '#8a3b12'); gr.addColorStop(1, '#3e1f0b'); c.fillStyle = gr; c.fillRect(0, 0, W, Hh); txt(c, 'HELLO', W / 2, 70, W - 30, 70, '#ffe0b2', '900'); txt(c, 'AUTUMN', W / 2, 140, W - 30, 70, '#ffb74d', '900'); c.fillStyle = '#ef6c00'; c.beginPath(); c.arc(W / 2, 250, 56, 0, 7); c.fill(); c.fillStyle = '#2e7d32'; c.fillRect(W / 2 - 5, 180, 10, 22); txt(c, 'cosy home', W / 2, 350, W - 30, 30, '#ffe0b2', 'bold'); });
+    for (const [lz, side] of [[-22, -1], [-46, 1]]) { const lx = side * 43.4, ry = side < 0 ? 0 : PI; const [wx, wz] = W2(lx, lz); ds(sSea, 4.2, 0.9, wx, 4.7, wz + (side < 0 ? 0.05 : -0.05), ry); }
+    { const [wx, wz] = W2(-43.2, -28); bx(B, 6.0, 2.6, 0.2, wx, 1.7, wz + 0.1, 0x15171b);
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 11; k++) { const mx = wx - 2.6 + k * 0.52; bx(B, 0.05, 0.1, 0.12, mx, 2.7 - r * 0.55, wz + 0.26, 0x9e9e9e); bx(B, 0.18, 0.2, 0.18, mx, 2.55 - r * 0.55, wz + 0.34, pk([0xffffff, 0xd7ccc8, 0xef6c00, 0x6d4c41, 0x8d1b1b, 0xffcc80])); }
+      bx(B, 6.0, 0.9, 0.5, wx, 0.45, wz + 0.25, 0x15171b); for (let k = 0; k < 8; k++) { cy(B, 0.2, 0.34, wx - 2.5 + k * 0.7, 1.05, wz + 0.3, pk([0xef6c00, 0xf57c00, 0xffb300])); cy(B, 0.03, 0.12, wx - 2.5 + k * 0.7, 1.28, wz + 0.3, 0x2e7d32); }
+      col(wx - 3.1, wx + 3.1, wz - 0.1, wz + 0.6); }
+    { const [wx, wz] = W2(-38, -36); bx(B, 0.04, 1.8, 0.04, wx - 0.5, 0.9, wz, 0x37474f); bx(B, 0.04, 1.8, 0.04, wx + 0.5, 0.9, wz, 0x37474f); ds(sHA, 1.1, 1.65, wx, 1.1, wz, PI / 2 * 0); col(wx - 0.6, wx + 0.6, wz - 0.1, wz + 0.1); }
+  } catch (e) { console.warn('[v10.3] homesavers', e); }
+
+  fin(B, litM, g, 'v103'); fin(L, lightM, g, 'v103L'); fin(S, SM, g, 'v103S');
+  H.ATLS.forEach(t => t.needsUpdate = true); console.log('[v10.3] photo pass 2 ready');
+})();`); } catch (e) { console.warn('[v10.3] skipped', e); }
+
