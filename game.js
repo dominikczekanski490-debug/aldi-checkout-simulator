@@ -3482,7 +3482,7 @@ function buildLanyard() {
 // =====================================================================
 // ---------- fire alarm, closing time, sound unlock, version ----------
 // =====================================================================
-const VERSION = 'v10.2 · photo-matched detail pass · 11 Dec 2026';
+const VERSION = 'v11.0 · interactive phone & store buttons · 12 Dec 2026';
 function buildFireAlarm() {
   const pts = [[-10.2, 4.85, Math.PI], [STORE.x1 - 0.05, -6, -Math.PI / 2], [STORE.x0 + 0.05, -6, Math.PI / 2], [-2.6, SHOP_Z0 + 0.12, 0]];
   for (const [x, z, ry] of pts) {
@@ -22481,3 +22481,558 @@ try { eval(String.raw`(function v103Photo() {
   H.ATLS.forEach(t => t.needsUpdate = true); console.log('[v10.3] photo pass 2 ready');
 })();`); } catch (e) { console.warn('[v10.3] skipped', e); }
 
+
+/* ===================================================================== */
+/* v11.0 — INTERACTIVE SMARTPHONE (Lido Plus, Aldi Plus, Home Savers +   */
+/*   Messages, Maps, Weather, Calculator, Radio, Wallet, Notes) with     */
+/*   real checkout discounts, plus walk-up 3D buttons & extra details    */
+/*   in every store. Phone = plain HTML/CSS (no canvas/GPU memory);      */
+/*   3D extras = a few merged vertex-colour batches + one 1024² label    */
+/*   atlas + one instanced mesh for every button cap.                    */
+/* ===================================================================== */
+(function v11Phone() {
+  const G = window.__game, H = window.__v97h; if (!G || !H) return;
+  const PI = Math.PI;
+  const T = (f, d, ty = 'sine', v = 0.06, dl = 0) => { try { tone(f, d, ty, v, dl); } catch (e) {} };
+  const NZ = (d, v) => { try { noise(d, v); } catch (e) {} };
+  const say11 = (t, ms = 3000) => { try { say(t, ms); } catch (e) {} };
+  const voice = t => { try { speak(t); } catch (e) {} };
+  const ann = t => { try { announce(t, 4600); } catch (e) { say11('📢 ' + t); } };
+  const coins = n => { try { addCoins(n); } catch (e) {} };
+  const esc11 = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const clock = () => { try { return fmtTime(X.tod || 13); } catch (e) { return '14:05'; } };
+  const KEY = 'till3.v11phone';
+  const P11 = { act: {}, saved: 0, rcpts: [], notes: {}, msgs: null, unread: 0, bonus: false, opened: {}, presses: 0, calc: '0' };
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) Object.assign(P11, s); } catch (e) {}
+  const save11 = () => { try { localStorage.setItem(KEY, JSON.stringify({ act: P11.act, saved: P11.saved, rcpts: P11.rcpts.slice(0, 12), notes: P11.notes, msgs: P11.msgs, unread: P11.unread, bonus: P11.bonus, opened: P11.opened, presses: P11.presses })); } catch (e) {} };
+  const V11 = { P: P11, btns: [], t: 0 }; G.V11 = V11;
+
+  /* ======================= loyalty apps & coupons ======================= */
+  const BAKE = /bread|croissant|bagel|muffin|bun|crumpet|roll|bake|pain au|glazed|ring|cake|doughnut|donut|baguette|loaf|pastr|cookie|brioche|scone|danish|pretzel|pitta|naan|bloomer|tiger|sausage roll|tart|pie|brownie|flapjack|waffle|pancake/i;
+  const FRUIT = /apple|banana|carrot|potato|onion|tomato|grape|orange|pepper|broccoli|lettuce|cucumber|mushroom|pear|melon|berr|lemon|lime|avocado|veg|fruit|salad|leek|parsnip|sprout|satsuma|clementine|kiwi|mango|pineapple|spinach|cabbage|cauli|courgette|sweetcorn|plum|peach|swede|turnip|beetroot|celery/i;
+  const GARD = /garden|compost|plant|seed|bird|solar|hose|bulb|flower|feeder|planter|watering|lawn|rose|tree|shrub|herb|trowel|fork|soil|cactus|orchid|poinsettia|wreath|pot\b|pots\b/i;
+  const SPEC = /gardenline|ambiano|crane|workzone|easy home|lily|lacura|kirkton|serra|top tech|medion|bike|\btv\b|toy|kit\b|light|jumper|sock|pj|pyjama|coat|tool|drill|air ?fryer|kettle|toaster|blanket|duvet|pillow|towel|mug|candle|decor|speaker|headphone|lego|game|puzzle|scooter|tent|chair/i;
+  const APPS = {
+    lido: { key: 'lido', name: 'Lido Plus', short: 'Lido', store: 'Lido', ic: '🟡', bg: '#0050aa', ac: '#ffd500', fg: '#ffffff', member: 'LP 4402 1042 7788', holder: 'DOMINIK',
+      coupons: [{ id: 'l1', t: '20% OFF', s: 'Freshly Baked', d: 'All bakery items', kind: 'pct', v: 20, m: BAKE },
+        { id: 'l2', t: '£2.00 OFF', s: 'your Lido shop', d: 'Off your whole Lido shop', kind: 'off', v: 200 },
+        { id: 'l3', t: '15% OFF', s: 'Lido Plus basket', d: 'Everything in your basket', kind: 'pct', v: 15 },
+        { id: 'l4', t: 'FREE', s: 'Bakery Treat', d: 'Cheapest bakery item free (up to £1.50)', kind: 'free', v: 150, m: BAKE },
+        { id: 'l5', t: '£1.00 OFF', s: 'Scan & Save bonus', d: 'Unlocked at the Scan & Save kiosk', kind: 'off', v: 100, bonus: true }] },
+    aldi: { key: 'aldi', name: 'Aldi Plus', short: 'Aldi', store: 'Aldi', ic: '🔵', bg: '#00005f', ac: '#f39200', fg: '#ffffff', member: 'DOMINIK · 1042', holder: 'DOMINIK',
+      coupons: [{ id: 'a1', t: '15% OFF', s: 'Specialbuys', d: 'Non-food Specialbuys & items £5+', kind: 'pct', v: 15, m: SPEC, mp: 500 },
+        { id: 'a2', t: '£3.00 OFF', s: 'your Aldi shop', d: 'Off your whole Aldi shop', kind: 'off', v: 300 },
+        { id: 'a3', t: '25% OFF', s: 'Super Six', d: 'Fresh fruit & veg', kind: 'pct', v: 25, m: FRUIT },
+        { id: 'a4', t: '10% OFF', s: 'Whole Basket', d: 'Everything in your basket', kind: 'pct', v: 10 }] },
+    hs: { key: 'hs', name: 'Home Savers', short: 'Home Savers', store: 'Home Savers', ic: '⭐', bg: '#d32f2f', ac: '#00a89d', fg: '#ffffff', member: 'STAR BUYS CLUB · 0007 1042', holder: 'DOMINIK',
+      coupons: [{ id: 'h1', t: '20% OFF', s: 'Garden Centre', d: 'Garden Centre Plus items', kind: 'pct', v: 20, m: GARD },
+        { id: 'h2', t: '£2.50 OFF', s: 'Home Savers', d: 'Off your whole Home Savers shop', kind: 'off', v: 250 },
+        { id: 'h3', t: '15% OFF', s: 'Star Buys', d: 'Star Buys – items £2 and under', kind: 'pct', v: 15, mx: 200 }] }
+  };
+  V11.APPS = APPS;
+  const cpns = k => APPS[k].coupons.filter(c => !c.bonus || P11.bonus);
+  const actCount = k => cpns(k).filter(c => P11.act[c.id]).length;
+  function calcDisc(k, lines) {
+    const out = [], left = lines.map(l => Math.max(0, l.price)); let total = left.reduce((a, b) => a + b, 0);
+    const app = APPS[k], act = cpns(k).filter(c => P11.act[c.id]);
+    const match = (c, l) => (c.m && c.m.test(l.name)) || (c.mp && l.price >= c.mp) || (c.mx && l.price > 0 && l.price <= c.mx);
+    for (const c of act.filter(c => c.kind === 'free')) { let best = -1; lines.forEach((l, i) => { if (match(c, l) && left[i] > 0 && (best < 0 || left[i] < left[best])) best = i; }); if (best >= 0) { const v = Math.min(c.v, left[best]); left[best] -= v; out.push({ name: '📱 ' + app.name + ': FREE ' + lines[best].name.slice(0, 22), price: -v }); } }
+    for (const c of act.filter(c => c.kind === 'pct' && (c.m || c.mp || c.mx))) { let v = 0; lines.forEach((l, i) => { if (match(c, l)) { const d = Math.round(left[i] * c.v / 100); left[i] -= d; v += d; } }); if (v > 0) out.push({ name: '📱 ' + app.name + ': ' + c.t + ' ' + c.s, price: -v }); }
+    for (const c of act.filter(c => c.kind === 'pct' && !(c.m || c.mp || c.mx))) { let v = 0; lines.forEach((l, i) => { const d = Math.round(left[i] * c.v / 100); left[i] -= d; v += d; }); if (v > 0) out.push({ name: '📱 ' + app.name + ': ' + c.t + ' ' + c.s, price: -v }); }
+    for (const c of act.filter(c => c.kind === 'off')) { const rem = left.reduce((a, b) => a + b, 0); const v = Math.min(c.v, rem); if (v > 0) { let r = v; for (let i = 0; i < left.length && r > 0; i++) { const d = Math.min(left[i], r); left[i] -= d; r -= d; } out.push({ name: '📱 ' + app.name + ': ' + c.t + ' ' + c.s, price: -v }); } }
+    return out;
+  }
+  V11.calcDisc = calcDisc;
+
+  /* which checkout is Dominik standing at right now? */
+  function ctx() {
+    try { const VC = G.VC, TL = VC && VC.TILL;
+      if (VC && VC.sit && TL) { const real = TL.lines.filter(l => !l.loy11); const ok = (TL.stage === 'scan' || TL.stage === 'pay') && real.length;
+        return { store: 'lido', where: 'Lido Till ' + ((TL.lane && TL.lane.n) || ''), ready: !!ok, why: '🛒 Scan some items on the Lido till first', applied: TL.lines.some(l => l.loy11), lines: real.map(l => ({ name: l.name, price: l.unit * l.qty })),
+          push: d => TL.lines.push({ name: d.name, unit: d.price, qty: 1, loy11: 1 }), total: () => TL.lines.reduce((a, l) => a + l.unit * l.qty, 0), redraw: () => { TL.msg = '📱 Lido Plus scanned – coupons applied!'; try { VC.till3d.drawPos3(); } catch (e) {} } }; }
+    } catch (e) {}
+    try { const HS = G.HS, S3 = HS && HS.S3;
+      if (HS && HS.scoOpen && S3 && S3.u) { const real = S3.scanned.filter(l => !l.loy11); const ok = S3.stage === 'scan' && real.length && real.length >= S3.items.length;
+        return { store: 'hs', where: 'Home Savers self-checkout', ready: !!ok, why: S3.stage !== 'scan' ? '💳 Already paying – scan the app before you press Pay next time' : '🛍️ Scan all your items first, then scan the Home Savers app', applied: S3.scanned.some(l => l.loy11), lines: real.map(l => ({ name: l.name, price: l.price })),
+          push: d => S3.scanned.push({ name: d.name, price: d.price, emoji: '📱', loy11: 1 }), total: () => S3.scanned.reduce((a, l) => a + l.price, 0), redraw: () => { try { HS.press3('reader'); S3.msg = '📱 Star Buys Club applied – now press Pay'; } catch (e) {} } }; }
+    } catch (e) {}
+    if (S.modal === 'ctill' && CT.sg) { const real = CT.lines.filter(l => !l.loy11); const ok = !CT.paid && !CT.timer && real.length;
+      return { store: 'aldi', where: 'Aldi Till ' + CT.sg.n, ready: !!ok, why: CT.paid ? '✔ Already paid' : '⏳ Wait for the cashier to finish scanning', applied: CT.lines.some(l => l.loy11), lines: real.map(l => ({ name: l.name, price: l.price })),
+        push: d => CT.lines.push({ name: d.name, price: d.price, loy11: 1 }), total: () => CT.lines.reduce((a, l) => a + l.price, 0), redraw: () => { ctRender(); ctMsg('📱 Aldi Plus scanned – that’s now ' + money(CT.lines.reduce((a, l) => a + l.price, 0)) + ' please!', 'ok'); } }; }
+    if (S.modal === 'sco' && !scoS.staff) { const real = scoS.lines.filter(l => !l.loy11); const ok = !scoS.paid && real.length && !scoS.queue.length && !scoS.block;
+      const hs = player.pos.x > 100; const k = hs ? 'hs' : 'aldi';
+      return { store: k, where: (hs ? 'Home Savers' : 'Aldi') + ' self-checkout', ready: !!ok, why: scoS.queue.length ? '📷 Scan all your items first, then scan the app' : '⏳ Finish what the self-checkout is asking first', applied: scoS.lines.some(l => l.loy11), lines: real.map(l => ({ name: l.name, price: l.price })),
+        push: d => scoS.lines.push({ name: d.name, price: d.price, loy11: 1 }), total: () => scoS.lines.reduce((a, l) => a + l.price, 0), redraw: () => { scoRefresh(); scoMsg('📱 ' + APPS[k].name + ' scanned – to pay: ' + money(scoS.lines.reduce((a, l) => a + l.price, 0)), 'ok'); } }; }
+    return null;
+  }
+  V11.ctx = ctx;
+  function loyaltyChime() { T(1568, 0.07, 'square', 0.05); T(2093, 0.1, 'sine', 0.08, 0.09); T(2637, 0.22, 'sine', 0.08, 0.2); }
+  function applyLoyalty(fromApp) {
+    const c = ctx();
+    if (!c) { say11('📲 Walk up to a till or self-checkout with your shopping, then tap “Scan Loyalty App”', 3800); T(330, 0.12, 'square', 0.04); return { ok: false, why: 'no till' }; }
+    const app = APPS[c.store];
+    if (c.applied) { say11('📱 ' + app.name + ' is already scanned on this shop ✔'); return { ok: false, why: 'applied' }; }
+    if (!c.ready) { say11(c.why, 3200); T(330, 0.12, 'square', 0.04); return { ok: false, why: c.why }; }
+    const ds = calcDisc(c.store, c.lines); loyaltyChime();
+    if (!ds.length) ds.push({ name: '📱 ' + app.name + ' card scanned', price: 0 });
+    ds.forEach(d => c.push(d)); const saved = -ds.reduce((a, d) => a + d.price, 0);
+    P11.saved += saved; P11.rcpts.unshift({ app: c.store, where: c.where, t: clock(), n: c.lines.length, tot: c.total(), saved, lines: ds.map(d => d.name.replace('📱 ' + app.name + ': ', '') + ' ' + money(d.price)) }); P11.rcpts = P11.rcpts.slice(0, 12);
+    c.redraw(); save11();
+    if (saved > 0) { say11('📱 ' + app.name + ' saved ' + money(saved) + '! 🎉', 3800); pushMsg('loy', app.ic + ' ' + app.name + ': you saved ' + money(saved) + ' at ' + c.where + '. New total ' + money(c.total()) + '.', true); tick('save'); }
+    else say11('📱 ' + app.name + ' scanned – no active coupons matched. Activate some in the app! 🎟', 3800);
+    tick('loyal'); if (fromApp) phoneToast(saved > 0 ? 'Saved ' + money(saved) + ' 🎉' : 'Card scanned ✔'); refreshLoyBtn(true);
+    return { ok: true, saved, store: c.store };
+  }
+  V11.applyLoyalty = applyLoyalty;
+
+  /* ======================= messages ======================= */
+  const TH = { pat: ['Pat Quinn', '👩‍💼', '#00005f'], aldi: ['Aldi Manager', '🛒', '#00005f'], lido: ['Lido Bakery', '🥐', '#0050aa'], toy: ['ToyZone Arcade', '🕹️', '#1565c0'], bb: ['Burger Box', '🍔', '#d62828'], hs: ['Home Savers', '⭐', '#d32f2f'], loy: ['Loyalty Apps', '🎟', '#f39200'] };
+  if (!P11.msgs) P11.msgs = {
+    aldi: [{ f: 0, t: '08:30', x: 'Morning Dominik! Till 3 is yours today. Don’t forget the Aldi Plus app saves you money too 😉' }],
+    lido: [{ f: 0, t: '09:15', x: 'Fresh croissants out at 10 🥐 Show your Lido Plus card for 20% off!' }],
+    toy: [{ f: 0, t: '11:02', x: 'NEW high score on Space Blasters 👾 Can you beat it? Try the claw machine too!' }],
+    bb: [{ f: 0, t: '12:20', x: 'Hungry? 🍔 Box Meal just £5.99 at the drive-thru.' }],
+    hs: [{ f: 0, t: '13:05', x: 'Star Buy of the day: fairy lights £1.99 ✨ Your Star Buys Club card is ready.' }],
+    loy: [{ f: 0, t: '07:00', x: 'Welcome to your loyalty apps! Activate coupons, then tap 📲 Scan Loyalty App at any till.' }]
+  };
+  const REPLIES = { aldi: ['Great work today! ⭐', 'Thanks Dominik, legend 🙌', 'Remember to take your break ☕'], lido: ['Fresh batch coming up 🥖', 'See you at the bakery!', '🥐🥐🥐'], toy: ['Game on! 🎮', 'The claw is feeling lucky today 🧸', 'High score board updated 🏆'], bb: ['Order up! 🍟', 'Your burger is on the grill 🔥', 'Thanks for choosing Burger Box!'], hs: ['Happy saving! ⭐', 'New Star Buys every week!', 'See you in Garden Centre Plus 🌷'], loy: ['Keep saving! 💰', 'Coupons refresh every day 🎟'], pat: ['Proud of you! – Pat', 'Keep it up 😊 – Pat'] };
+  function pushMsg(th, x, silent) { (P11.msgs[th] = P11.msgs[th] || []).push({ f: 0, t: clock(), x }); P11.unread++; save11(); badge(); if (!silent) say11('📱 New text from ' + TH[th][0], 2200); if (PH.open && PH.app === 'msgs') render(); }
+  V11.pushMsg = pushMsg;
+  function badge() { try { const b = ensurePhoneBtn(), n = b.querySelector('.n'); const u = (JOB83.unread || 0) + (P11.unread || 0); if (n) { n.hidden = !u; n.textContent = u || ''; } } catch (e) {} }
+  try { refreshPhone83 = function () { badge(); }; } catch (e) {}
+
+  /* ======================= checklist ======================= */
+  const NOTES = [['apps', 'Open all 3 loyalty apps'], ['coupon', 'Activate a coupon'], ['loyal', 'Scan a loyalty app at a till'], ['save', 'Save money with a coupon'], ['btn5', 'Press 5 new store buttons'], ['fw', 'Launch the fireworks'], ['night', 'Switch to Night Mode'], ['maps', 'Fast travel with Maps'], ['claw', 'Win a prize from the claw machine'], ['greggz', 'Ring the Greggz oven timer'], ['reply', 'Reply to a text'], ['calc', 'Use the calculator']];
+  function tick(id) { if (P11.notes[id]) return; P11.notes[id] = 1; save11(); const n = NOTES.find(n => n[0] === id); if (n) { say11('📝 Checklist: ' + n[1] + ' ✔', 2200); T(1318, 0.08, 'sine', 0.05); } if (PH.open && PH.app === 'notes') render(); }
+  V11.tick = tick;
+
+  /* ======================= phone DOM ======================= */
+  const css = document.createElement('style'); css.id = 'css11';
+  css.textContent = [
+    '#ph11{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(4,8,24,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);touch-action:manipulation;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif}',
+    '#ph11.on{display:flex}',
+    '#ph11 .dev{position:relative;width:min(360px,88vw);height:min(760px,calc(100dvh - 70px),calc(min(360px,88vw)*2.1));background:#111;border-radius:52px;padding:11px;box-shadow:0 0 0 2px #444,0 0 0 5px #222,0 20px 60px #000a}',
+    '#ph11 .scr{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:#000;display:flex;flex-direction:column}',
+    '#ph11 .isl{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:108px;height:31px;background:#000;border-radius:20px;z-index:5;transition:width .35s}',
+    '#ph11 .isl.wide{width:190px}',
+    '#ph11 .isl span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#7CFC00;font:700 11px Arial;opacity:0;transition:opacity .3s}',
+    '#ph11 .isl.wide span{opacity:1}',
+    '#ph11 .sb{height:48px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:6px 26px 0 30px;font-weight:700;font-size:15px;color:#fff;z-index:4}',
+    '#ph11 .sb.dk{color:#111}',
+    '#ph11 .sig{display:inline-flex;gap:2px;align-items:flex-end;margin-right:5px}#ph11 .sig i{display:block;width:3px;background:currentColor;border-radius:1px}',
+    '#ph11 .bat{display:inline-block;width:24px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;margin-left:5px;vertical-align:middle}#ph11 .bat:before{content:"";position:absolute;left:1px;top:1px;bottom:1px;width:78%;background:currentColor;border-radius:1px}#ph11 .bat:after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:4px;background:currentColor;border-radius:1px}',
+    '#ph11 .body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 30px}',
+    '#ph11 .hb{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:124px;height:5px;border-radius:3px;background:#fff;z-index:6;cursor:pointer}',
+    '#ph11 .hbz{position:absolute;bottom:0;left:25%;right:25%;height:24px;z-index:7}',
+    '#ph11 .x{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 12px);z-index:61;background:#fff;color:#111;border:0;border-radius:20px;padding:9px 14px;font:800 15px Arial;box-shadow:0 2px 10px #0008}',
+    '#ph11 .home{background:linear-gradient(160deg,#1a237e 0%,#6a1b9a 45%,#ff6f00 100%);color:#fff}',
+    '#ph11 .wid{margin:6px 16px 14px;padding:12px 14px;border-radius:22px;background:rgba(255,255,255,.18);backdrop-filter:blur(8px)}',
+    '#ph11 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;padding:4px 14px}',
+    '#ph11 .app{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;color:#fff;font:600 11px Arial;padding:0;position:relative}',
+    '#ph11 .app b{width:58px;height:58px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:30px;box-shadow:0 3px 8px #0005}',
+    '#ph11 .app em{position:absolute;top:-5px;right:2px;background:#ff3b30;color:#fff;font:800 11px Arial;border-radius:10px;min-width:18px;padding:2px 5px;font-style:normal}',
+    '#ph11 .dock{margin:16px 12px 0;padding:10px 6px;border-radius:28px;background:rgba(255,255,255,.22);display:grid;grid-template-columns:repeat(4,1fr)}',
+    '#ph11 .pg{background:#f2f2f7;color:#111;min-height:100%}',
+    '#ph11 .hd{padding:6px 16px 12px;display:flex;align-items:center;gap:10px}',
+    '#ph11 .hd h2{margin:0;font-size:24px;font-weight:900;flex:1}',
+    '#ph11 .bk{border:0;background:rgba(255,255,255,.25);color:inherit;border-radius:16px;padding:6px 12px;font-weight:800;font-size:14px}',
+    '#ph11 .card{margin:0 14px 12px;border-radius:18px;padding:14px;background:#fff;box-shadow:0 2px 8px #0001}',
+    '#ph11 .lc{border-radius:20px;padding:14px;color:#fff;margin:0 14px 12px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 16px #0003}',
+    '#ph11 .qr{background:#fff;border-radius:10px;padding:6px;flex:none;line-height:0}',
+    '#ph11 .cp{display:flex;align-items:center;gap:10px;margin:0 14px 9px;padding:10px 12px;border-radius:16px;background:#fff;box-shadow:0 1px 5px #0001;border-left:7px solid #ccc}',
+    '#ph11 .cp .v{font:900 19px Arial;min-width:82px}',
+    '#ph11 .cp .s{flex:1;font-size:13px;line-height:1.25}#ph11 .cp .s small{color:#666}',
+    '#ph11 .cp button{border:0;border-radius:14px;padding:8px 10px;font:800 13px Arial;background:#e0e0e0;color:#111;min-width:78px}',
+    '#ph11 .cp.on{background:#e8f8ec}#ph11 .cp.on button{background:#34c759;color:#fff}',
+    '#ph11 .big{display:block;width:calc(100% - 28px);margin:0 14px 12px;border:0;border-radius:16px;padding:13px;font:900 16px Arial;color:#fff}',
+    '#ph11 .row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #eee;font-size:14px}',
+    '#ph11 .row:last-child{border-bottom:0}',
+    '#ph11 .lst button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;border:0;background:#fff;padding:11px 14px;border-bottom:1px solid #eee;font-size:15px;color:#111}',
+    '#ph11 .lst button b{font-size:22px;width:30px;text-align:center}',
+    '#ph11 .bub{max-width:78%;margin:6px 12px;padding:8px 12px;border-radius:18px;font-size:14px;line-height:1.3}',
+    '#ph11 .bub.in{background:#e5e5ea;color:#111;border-bottom-left-radius:5px}',
+    '#ph11 .bub.me{background:#0a84ff;color:#fff;margin-left:auto;border-bottom-right-radius:5px}',
+    '#ph11 .bub small{display:block;font-size:10px;opacity:.6;margin-top:2px}',
+    '#ph11 .qrp{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px}',
+    '#ph11 .qrp button{border:1px solid #0a84ff;color:#0a84ff;background:#fff;border-radius:16px;padding:7px 11px;font-weight:700;font-size:13px}',
+    '#ph11 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 12px}',
+    '#ph11 .g2 button{border:0;border-radius:16px;padding:14px 6px;font:800 15px Arial;background:#fff;color:#111;box-shadow:0 1px 5px #0002}',
+    '#ph11 .calc{background:#000;color:#fff;min-height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:20px}',
+    '#ph11 .cd{font:300 54px -apple-system,Arial;text-align:right;padding:0 22px 10px;overflow:hidden;white-space:nowrap}',
+    '#ph11 .ck{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 14px}',
+    '#ph11 .ck button{aspect-ratio:1;border-radius:50%;border:0;font:500 26px Arial;background:#333;color:#fff}',
+    '#ph11 .ck button.o{background:#ff9f0a}#ph11 .ck button.f{background:#a5a5a5;color:#000}#ph11 .ck button.z{grid-column:span 2;aspect-ratio:auto;border-radius:40px;text-align:left;padding-left:26px}',
+    '#ph11 .nt button{display:flex;gap:10px;width:100%;border:0;background:#fffdf0;padding:12px 16px;border-bottom:1px solid #eee3b0;font-size:15px;text-align:left;color:#111}',
+    '#ph11 .nt button.d{color:#999;text-decoration:line-through}',
+    '#ph11 .toast{position:absolute;top:52px;left:12px;right:12px;z-index:8;background:rgba(30,30,30,.92);color:#fff;border-radius:16px;padding:10px 14px;font-weight:700;font-size:14px;transform:translateY(-140%);transition:transform .3s}',
+    '#ph11 .toast.on{transform:none}',
+    '#bLoy11{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st,0px) + 112px);z-index:45;display:none;border:3px solid #fff;border-radius:26px;padding:11px 18px;font:900 16px Arial;color:#fff;box-shadow:0 4px 18px #0008;animation:loy11 1.2s infinite}',
+    '@keyframes loy11{50%{transform:translateX(-50%) scale(1.06)}}',
+    '#bPhone{background:linear-gradient(135deg,#00005f,#0050aa)!important}'
+  ].join('\n');
+  document.head.appendChild(css);
+  const root = document.createElement('div'); root.id = 'ph11';
+  root.innerHTML = '<button class="x" type="button">✕ Close</button><div class="dev"><div class="scr"><div class="isl"><span id="ph11i"></span></div><div class="sb"><span id="ph11t">14:05</span><span><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i></span>5G<span class="bat"></span></span></div><div class="body" id="ph11b"></div><div class="toast" id="ph11toast"></div><div class="hb"></div><div class="hbz"></div></div></div>';
+  document.body.appendChild(root);
+  const bodyEl = root.querySelector('#ph11b'), scrEl = root.querySelector('.scr'), sbEl = root.querySelector('.sb'), isl = root.querySelector('.isl');
+  const PH = { open: false, app: 'home', th: null, prevModal: null }; V11.PH = PH;
+  function phoneToast(t) { const el = root.querySelector('#ph11toast'); el.textContent = t; el.classList.add('on'); clearTimeout(phoneToast.t); phoneToast.t = setTimeout(() => el.classList.remove('on'), 2200); isl.classList.add('wide'); root.querySelector('#ph11i').textContent = t.slice(0, 26); clearTimeout(phoneToast.t2); phoneToast.t2 = setTimeout(() => isl.classList.remove('wide'), 2000); }
+  function openPhone(app) { try { ac(); } catch (e) {} PH.open = true; PH.prevModal = S.modal; if (!S.modal) S.modal = 'phone11'; root.classList.add('on'); go(app || 'home'); T(1200, 0.04, 'sine', 0.04); }
+  function closePhone() { PH.open = false; root.classList.remove('on'); if (S.modal === 'phone11') S.modal = PH.prevModal && PH.prevModal !== 'phone11' ? PH.prevModal : null; refreshLoyBtn(true); }
+  function go(app, th) { PH.app = app; PH.th = th || null; if (app === 'msgs' && th) { P11.unread = 0; badge(); save11(); } if (['lido', 'aldi', 'hs'].includes(app)) { P11.opened[app] = 1; if (P11.opened.lido && P11.opened.aldi && P11.opened.hs) tick('apps'); save11(); } render(); bodyEl.scrollTop = 0; }
+  V11.openPhone = openPhone; V11.closePhone = closePhone; V11.go = go;
+  root.querySelector('.x').onclick = e => { e.stopPropagation(); closePhone(); };
+  root.querySelector('.hbz').onclick = () => { T(900, 0.03, 'sine', 0.03); go('home'); };
+  root.addEventListener('click', e => { if (e.target === root) closePhone(); });
+  ['touchstart', 'touchmove', 'pointerdown', 'wheel'].forEach(ev => root.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+  try { const b = ensurePhoneBtn(); b.onclick = e => { e && e.stopPropagation && e.stopPropagation(); PH.open ? closePhone() : openPhone(); }; b.title = 'Phone'; } catch (e) {}
+  try { openPhone83 = function () { openPhone('msgs'); PH.th = 'pat'; render(); }; } catch (e) {}
+
+  /* fake-but-stable QR (SVG, no canvas) */
+  function qr(seed, px = 4, col = '#111') { let h = 2166136261; for (const ch of seed) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } const n = 25; let r = '';
+    const fixed = (x, y) => { for (const [ox, oy] of [[0, 0], [n - 7, 0], [0, n - 7]]) { const dx = x - ox, dy = y - oy; if (dx >= 0 && dx < 7 && dy >= 0 && dy < 7) return (dx === 0 || dx === 6 || dy === 0 || dy === 6 || (dx > 1 && dx < 5 && dy > 1 && dy < 5)) ? 1 : 0; if (dx >= -1 && dx <= 7 && dy >= -1 && dy <= 7) return 0; } return -1; };
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = fixed(x, y); if (v < 0) { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; v = (h >>> 0) % 100 < 47 ? 1 : 0; } if (v) r += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02"/>'; }
+    return '<svg width="' + n * px + '" height="' + n * px + '" viewBox="0 0 ' + n + ' ' + n + '" fill="' + col + '" shape-rendering="crispEdges">' + r + '</svg>'; }
+
+  const DESTS = [['🛒', 'Aldi Manchester City Centre', -8.8, 3.2, 0], ['🎁', 'Aldi – Specialbuys hall', 56, -40, 0], ['🟡', 'Lido – entrance', -27, 113.5, PI], ['🥐', 'Lido – bakery', -114, 150, -PI / 2], ['⭐', 'Home Savers', 110.5, -18, -PI / 2], ['🌷', 'Garden Centre Plus', 154, -111, -PI / 2], ['🥖', 'Greggz', -177, 16.5, 0], ['☕', 'Coffee House', -187.5, 8.8, 0], ['⛽', 'Fuel Stop', -188, 18.5, PI], ['🚿', 'Super Car Wash', -174.5, 60.5, PI / 2], ['🍔', 'Burger Box', -153.5, 95.5, PI / 2], ['🧸', 'ToyZone', -175, 144, PI], ['🕹️', 'Arcade Zone', -160, 182, PI], ['🎆', 'Fireworks Stage', -150, 95, -PI / 2]];
+  function travel(d) { try { closePhone(); try { if (G.VC && G.VC.sit && G.VC.till3d) G.VC.till3d.exitSeat && G.VC.till3d.exitSeat(); } catch (e) {} G.fastTravel({ n: d[1], x: d[2], z: d[3], lvl: 0, yaw: d[4] }); say11('🗺️ Travelled to ' + d[1], 2400); tick('maps'); } catch (e) { console.warn('[v11] travel', e); } }
+  V11.travel = n => { const d = DESTS.find(d => d[1] === n); if (d) travel(d); };
+  function fireworks() { try { const V10 = G.V10; if (!V10 || !V10.launchShow) return; const d = Math.hypot(player.pos.x + 132, player.pos.z - 95); if (d < 90) V10.launchShow(-132.2, 95, 16); else { const y = player.yaw; V10.launchShow(player.pos.x - Math.sin(y) * 34, player.pos.z - Math.cos(y) * 34, 16); } tick('fw'); } catch (e) {} }
+
+  function appHead(title, bg, fg, back = 'home') { return '<div class="hd" style="background:' + bg + ';color:' + fg + ';padding-top:2px"><button class="bk" data-go="' + back + '">‹ Back</button><h2>' + title + '</h2></div>'; }
+  function loyApp(k) { const A = APPS[k]; const n = actCount(k);
+    let h = '<div class="pg" style="background:linear-gradient(' + A.bg + ' 0 170px,#f2f2f7 170px)">' + appHead(A.name, A.bg, '#fff');
+    h += '<div class="lc" style="background:linear-gradient(135deg,' + A.bg + ',' + (k === 'aldi' ? '#2ab4ea' : k === 'hs' ? '#00a89d' : '#1976d2') + ');border:2px solid ' + A.ac + '"><div class="qr">' + qr(A.member, 4) + '</div><div style="flex:1;min-width:0"><div style="font:900 20px Arial;color:' + A.ac + '">' + (k === 'hs' ? '⭐ Star Buys Club' : A.name) + '</div><div style="font-size:12px;opacity:.9">Member</div><div style="font:800 15px Arial">' + A.holder + '</div><div style="font:700 11px monospace;opacity:.9;word-break:break-all">' + A.member + '</div><div style="margin-top:6px;font-size:12px">🎟 ' + n + ' coupon' + (n === 1 ? '' : 's') + ' active</div></div></div>';
+    h += '<button class="big" data-scan="' + k + '" style="background:' + A.ac + ';color:' + (k === 'lido' ? '#0050aa' : '#fff') + '">📲 Scan at Till</button>';
+    h += '<div style="margin:2px 18px 8px;font:800 13px Arial;color:#666">YOUR COUPONS · tap Activate</div>';
+    for (const c of cpns(k)) { const on = !!P11.act[c.id]; h += '<div class="cp ' + (on ? 'on' : '') + '" style="border-left-color:' + A.ac + '"><div class="v" style="color:' + A.bg + '">' + c.t + '</div><div class="s"><b>' + c.s + '</b><br><small>' + c.d + '</small></div><button data-cp="' + c.id + '">' + (on ? '✔ Active' : 'Activate') + '</button></div>'; }
+    if (k === 'lido' && !P11.bonus) h += '<div class="card" style="font-size:13px">🎁 Visit the <b>Scan &amp; Save kiosk</b> at the Lido entrance to unlock a bonus coupon!</div>';
+    const mine = P11.rcpts.filter(r => r.app === k).reduce((a, r) => a + r.saved, 0);
+    h += '<div class="card"><div class="row"><span>💰 Saved with ' + A.name + '</span><b>' + money(mine) + '</b></div><div class="row"><span>🧾 Shops scanned</span><b>' + P11.rcpts.filter(r => r.app === k).length + '</b></div></div>';
+    h += '<div style="padding:0 18px;font-size:12px;color:#777">At any ' + A.store + ' till or self-checkout, tap <b>📲 Scan Loyalty App</b> (or this button) after your items are scanned.</div></div>';
+    return h; }
+  function render() {
+    const a = PH.app; let h = ''; let dark = false;
+    root.querySelector('#ph11t').textContent = clock();
+    if (a === 'home') {
+      const wx = (() => { try { return { day: '☀️ Sunny', sunset: '🌅 Sunset', night: '🌙 Night' }[X.timeMode] || ({ clear: '☀️ Clear', rain: '🌧️ Rain', snow: '❄️ Snow', auto: '⛅ Auto' }[WX.mode] || '⛅'); } catch (e) { return '⛅'; } })();
+      const icon = (id, em, name, bg, badgeN) => '<button class="app" data-go="' + id + '"><b style="background:' + bg + '">' + em + '</b>' + name + (badgeN ? '<em>' + badgeN + '</em>' : '') + '</button>';
+      const un = (JOB83.unread || 0) + (P11.unread || 0);
+      h = '<div class="home" style="min-height:100%"><div class="wid"><div style="font:300 44px -apple-system,Arial;line-height:1">' + clock() + '</div><div style="font-size:13px;opacity:.9">' + wx + ' · Manchester · 🪙 ' + (X.coins >= 999999 ? '∞' : X.coins) + ' coins</div><div style="font-size:12px;margin-top:4px">💰 Saved with loyalty apps: <b>' + money(P11.saved) + '</b></div></div><div class="grid">' +
+        icon('lido', '<span style="background:#ffd500;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font:900 13px Arial;color:#0050aa;border:3px solid #e2001a">Lido</span>', 'Lido Plus', '#0050aa', actCount('lido')) +
+        icon('aldi', '<span style="font:900 13px Arial;color:#fff;line-height:1.05;text-align:center">ALDI<br><span style="color:#f39200">PLUS</span></span>', 'Aldi Plus', 'linear-gradient(135deg,#00005f,#2ab4ea)', actCount('aldi')) +
+        icon('hs', '<span style="font:900 11px Arial;color:#fff;line-height:1.05;text-align:center">⭐<br>HOME<br>SAVERS</span>', 'Home Savers', 'linear-gradient(135deg,#d32f2f,#00a89d)', actCount('hs')) +
+        icon('msgs', '💬', 'Messages', '#34c759', un) + icon('maps', '🗺️', 'Maps', '#ffffff') + icon('wx', '⛅', 'Weather', 'linear-gradient(#4fc3f7,#1976d2)') + icon('calc', '🧮', 'Calculator', '#333') + icon('radio', '🎵', 'Radio', 'linear-gradient(#ff2d55,#af52de)') +
+        icon('wallet', '💳', 'Wallet', '#111') + icon('notes', '📝', 'Notes', '#ffd60a') + '</div><div class="dock">' + icon('msgs', '💬', '', '#34c759') + icon('maps', '🗺️', '', '#fff') + icon('wallet', '💳', '', '#111') + icon('lido', '🟡', '', '#0050aa') + '</div></div>';
+    } else if (a === 'lido' || a === 'aldi' || a === 'hs') h = loyApp(a);
+    else if (a === 'msgs') { dark = true;
+      if (!PH.th) { h = '<div class="pg">' + appHead('Messages', '#f2f2f7', '#111') + '<div class="lst">';
+        const all = Object.keys(TH).map(k => { const ms = k === 'pat' ? JOB83.inbox.map(m => ({ f: 0, t: m.t, x: m.txt })) : (P11.msgs[k] || []); const last = ms[ms.length - 1]; return [k, last]; }).filter(r => r[1]);
+        for (const [k, last] of all) h += '<button data-th="' + k + '"><b>' + TH[k][1] + '</b><span style="flex:1;min-width:0"><b style="font-size:15px;width:auto;text-align:left">' + TH[k][0] + '</b><br><small style="color:#777;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc11(last.x) + '</small></span><small style="color:#999">' + last.t + '</small></button>';
+        h += '</div></div>';
+      } else { const k = PH.th; const ms = k === 'pat' ? JOB83.inbox.map(m => ({ f: 0, t: m.t, x: m.txt })).concat(P11.msgs.pat || []) : (P11.msgs[k] || []);
+        h = '<div class="pg">' + appHead(TH[k][1] + ' ' + TH[k][0], '#f2f2f7', '#111', 'msgs') + ms.map(m => '<div class="bub ' + (m.f ? 'me' : 'in') + '">' + esc11(m.x) + '<small>' + m.t + '</small></div>').join('') +
+          '<div class="qrp">' + ['On my way! 🏃', 'Thanks! 😊', '👍', 'LOL 😂'].map(q => '<button data-qr="' + q + '">' + q + '</button>').join('') + '</div></div>'; } }
+    else if (a === 'maps') { dark = true; h = '<div class="pg">' + appHead('Maps · Fast Travel', '#f2f2f7', '#111') + '<div style="margin:0 14px 10px;font-size:13px;color:#555">📍 You are at ' + Math.round(player.pos.x) + ', ' + Math.round(player.pos.z) + ' · tap a place to teleport</div><div class="lst">' + DESTS.map((d, i) => '<button data-tp="' + i + '"><b>' + d[0] + '</b><span style="flex:1">' + d[1] + '</span><span style="color:#0a84ff">Go ›</span></button>').join('') + '</div></div>'; }
+    else if (a === 'wx') { const tm = (() => { try { return X.timeMode || 'auto'; } catch (e) { return 'auto'; } })(), wm = (() => { try { return WX.mode; } catch (e) { return 'auto'; } })();
+      h = '<div class="pg" style="background:linear-gradient(#4fc3f7,#1976d2 60%,#0d47a1);color:#fff;min-height:100%">' + appHead('Weather &amp; Sky', 'transparent', '#fff') + '<div style="text-align:center;padding:4px 0 14px"><div style="font-size:16px">Manchester</div><div style="font:200 64px -apple-system,Arial">' + clock() + '</div><div style="font-size:16px">' + ({ day: '☀️ Sunny day', sunset: '🌅 Golden sunset', night: '🌙 Night mode' }[tm] || '🕒 Normal clock') + ' · ' + ({ clear: '☀️ clear', rain: '🌧️ rain', snow: '❄️ snow', auto: '⛅ automatic' }[wm] || wm) + '</div></div><div class="g2">' +
+        [['day', '☀️ Sunny'], ['sunset', '🌅 Sunset'], ['night', '🌙 Night'], ['rain', '🌧️ Rain'], ['snow', '❄️ Snow'], ['auto', '🔄 Normal']].map(([k, l]) => '<button data-sky="' + k + '">' + l + '</button>').join('') + '</div><button class="big" data-sky="fw" style="background:#b71c1c;border:3px solid #ffd400">🎆 Launch Fireworks!</button></div>'; }
+    else if (a === 'calc') h = '<div class="calc"><div style="padding:0 0 0 16px"><button class="bk" data-go="home" style="background:#333;color:#fff">‹ Back</button></div><div style="flex:1"></div><div class="cd" id="ph11cd">' + esc11(P11.calc || '0') + '</div><div class="ck">' + [['C', 'f'], ['±', 'f'], ['%', 'f'], ['÷', 'o'], ['7'], ['8'], ['9'], ['×', 'o'], ['4'], ['5'], ['6'], ['−', 'o'], ['1'], ['2'], ['3'], ['+', 'o'], ['0', 'z'], ['.'], ['=', 'o']].map(([k, c]) => '<button data-k="' + k + '" class="' + (c || '') + '">' + k + '</button>').join('') + '</div></div>';
+    else if (a === 'radio') { const on = !!X.music; const st = (() => { try { return RADIO.name[RADIO.sta]; } catch (e) { return 'Store Radio'; } })();
+      h = '<div class="pg" style="background:linear-gradient(#2b1055,#7597de);color:#fff;min-height:100%">' + appHead('Radio', 'transparent', '#fff') + '<div style="text-align:center;padding:10px"><div style="width:180px;height:180px;margin:0 auto;border-radius:24px;background:linear-gradient(135deg,#ff2d55,#af52de);display:flex;align-items:center;justify-content:center;font-size:80px;box-shadow:0 10px 30px #0006">' + (on ? '🎶' : '📻') + '</div><div style="font:900 22px Arial;margin-top:14px">' + esc11(st) + '</div><div style="opacity:.8">' + (on ? 'Now playing · in-store jingles' : 'Radio is off') + '</div></div><div class="g2"><button data-rad="toggle">' + (on ? '⏸ Stop' : '▶️ Play') + '</button><button data-rad="next">⏭ Next station</button><button data-rad="down">🔉 Quieter</button><button data-rad="up">🔊 Louder</button><button data-rad="jingle">🎺 Store jingle</button><button data-rad="cafe">☕ Café chill</button></div></div>'; }
+    else if (a === 'wallet') { dark = true; const cash = X.cmode ? money(CUST.wallet) : '—';
+      h = '<div class="pg" style="background:#000;color:#fff;min-height:100%">' + appHead('Wallet', '#000', '#fff') + '<div class="lc" style="background:linear-gradient(135deg,#ffb300,#ff6f00)"><div style="font-size:40px">🪙</div><div><div style="font:900 26px Arial">' + (X.coins >= 999999 ? '∞' : X.coins) + ' coins</div><div style="font-size:12px">Dominik’s game coins · 👛 customer cash ' + cash + '</div></div></div>' +
+        ['lido', 'aldi', 'hs'].map(k => { const A = APPS[k]; return '<div class="lc" data-go="' + k + '" style="background:linear-gradient(135deg,' + A.bg + ',' + A.ac + ');cursor:pointer"><div style="font-size:30px">' + A.ic + '</div><div style="flex:1"><div style="font:900 17px Arial">' + (k === 'hs' ? 'Star Buys Club Card' : A.name + ' Card') + '</div><div style="font-size:12px">' + A.member + ' · 🎟 ' + actCount(k) + ' active</div></div><div>›</div></div>'; }).join('') +
+        '<div class="card" style="background:#1c1c1e;color:#fff"><div class="row" style="border-color:#333"><span>💰 Total saved with coupons</span><b style="color:#34c759">' + money(P11.saved) + '</b></div><div style="font:800 13px Arial;color:#999;margin-top:8px">RECENT RECEIPTS</div>' + (P11.rcpts.length ? P11.rcpts.slice(0, 8).map(r => '<div class="row" style="border-color:#333;align-items:flex-start"><span>' + APPS[r.app].ic + ' ' + esc11(r.where) + '<br><small style="color:#999">' + r.t + ' · ' + r.n + ' items · ' + esc11(r.lines.join(', ')) + '</small></span><b style="white-space:nowrap">' + money(r.tot) + '<br><small style="color:#34c759">−' + money(r.saved) + '</small></b></div>').join('') : '<div style="color:#999;font-size:13px;padding:8px 0">No receipts yet – scan a loyalty app at a till!</div>') + '</div></div>'; }
+    else if (a === 'notes') { dark = true; const done = NOTES.filter(n => P11.notes[n[0]]).length;
+      h = '<div class="pg" style="background:#fffdf0">' + appHead('Notes', '#fffdf0', '#111') + '<div style="padding:0 16px 8px;font:800 15px Arial">🛒 Store checklist · ' + done + '/' + NOTES.length + '</div><div class="nt">' + NOTES.map(([id, l]) => '<button data-nt="' + id + '" class="' + (P11.notes[id] ? 'd' : '') + '">' + (P11.notes[id] ? '✅' : '⬜') + ' ' + l + '</button>').join('') + '</div></div>'; }
+    sbEl.classList.toggle('dk', dark && a !== 'wallet');
+    scrEl.style.background = a === 'home' ? '#1a237e' : a === 'wallet' || a === 'calc' ? '#000' : a === 'wx' ? '#4fc3f7' : a === 'radio' ? '#2b1055' : (APPS[a] ? APPS[a].bg : '#f2f2f7');
+    bodyEl.innerHTML = h; if (a === 'msgs' && PH.th) bodyEl.scrollTop = 1e5;
+  }
+  V11.render = render;
+  function calcKey(k) { let s = P11.calc || '0'; const ops = '+−×÷';
+    if (k === 'C') s = '0'; else if (k === '±') s = s.startsWith('-') ? s.slice(1) : (s === '0' ? s : '-' + s);
+    else if (k === '%') { try { s = String(+(evalCalc(s) / 100).toFixed(8)); } catch (e) { s = 'Error'; } }
+    else if (k === '=') { try { const v = evalCalc(s); s = isFinite(v) ? String(+v.toFixed(8)) : 'Error'; } catch (e) { s = 'Error'; } tick('calc'); }
+    else if (ops.includes(k)) { if (ops.includes(s.slice(-1))) s = s.slice(0, -1); s += k; }
+    else { if (s === '0' || s === 'Error') s = k === '.' ? '0.' : k; else { const seg = s.split(/[+−×÷]/).pop(); if (k === '.' && seg.includes('.')) return; s += k; } }
+    P11.calc = s.slice(0, 16); const el = root.querySelector('#ph11cd'); if (el) el.textContent = P11.calc; T(1400, 0.02, 'sine', 0.025); }
+  function evalCalc(s) { const tk = s.replace(/−/g, '-').match(/(\d*\.?\d+|[-+×÷])/g) || ['0']; const nums = [], opsA = []; let neg = false, expectNum = true;
+    for (const t of tk) { if (expectNum && t === '-') { neg = !neg; continue; } if (/[\d.]/.test(t)) { nums.push((neg ? -1 : 1) * parseFloat(t)); neg = false; expectNum = false; } else { opsA.push(t); expectNum = true; } }
+    let i = 0; const v = [nums[0]], o = []; for (const op of opsA) { i++; const b = nums[i]; if (b === undefined) break; if (op === '×') v[v.length - 1] *= b; else if (op === '÷') v[v.length - 1] /= b; else { o.push(op); v.push(b); } }
+    let r = v[0]; o.forEach((op, j) => { r = op === '+' ? r + v[j + 1] : r - v[j + 1]; }); return r; }
+  function jingle(kind) { const seq = kind === 'cafe' ? [[523, 0], [659, .3], [784, .6], [988, .9], [880, 1.3], [784, 1.6], [659, 2], [698, 2.4], [784, 2.8]] : [[784, 0], [988, .14], [1175, .28], [1568, .45]]; seq.forEach(([f, d]) => T(f, kind === 'cafe' ? 0.45 : 0.18, kind === 'cafe' ? 'sine' : 'triangle', 0.05, d)); if (kind === 'cafe') seq.forEach(([f, d]) => T(f / 2, 0.6, 'sine', 0.03, d)); }
+  V11.jingle = jingle;
+  bodyEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-go],[data-cp],[data-scan],[data-th],[data-qr],[data-tp],[data-sky],[data-k],[data-rad],[data-nt]'); if (!b) return; try { ac(); } catch (er) {}
+    const d = b.dataset;
+    if (d.go) { T(1000, 0.03, 'sine', 0.03); return go(d.go); }
+    if (d.cp) { const on = !P11.act[d.cp]; P11.act[d.cp] = on; save11(); const k = d.cp[0] === 'l' ? 'lido' : d.cp[0] === 'a' ? 'aldi' : 'hs'; const c = APPS[k].coupons.find(c => c.id === d.cp);
+      if (on) { T(1318, 0.06, 'sine', 0.06); T(1760, 0.12, 'sine', 0.06, 0.07); phoneToast('🎟 ' + c.t + ' ' + c.s + ' activated!'); tick('coupon'); pushMsg('loy', APPS[k].ic + ' ' + APPS[k].name + ': coupon “' + c.t + ' ' + c.s + '” is now active. Scan your app at the till to use it!', true); } else { T(500, 0.06, 'sine', 0.04); phoneToast('Coupon switched off'); }
+      return render(); }
+    if (d.scan) { const r = applyLoyalty(true); if (r.ok) { setTimeout(() => closePhone(), 900); } else phoneToast(r.why === 'no till' ? '📲 Go to a till with your shopping first' : r.why === 'applied' ? 'Already scanned ✔' : String(r.why).slice(0, 60)); return; }
+    if (d.th) { PH.th = d.th; P11.unread = 0; badge(); save11(); return render(); }
+    if (d.qr) { const k = PH.th; (P11.msgs[k] = P11.msgs[k] || []).push({ f: 1, t: clock(), x: d.qr }); T(1700, 0.05, 'sine', 0.05); tick('reply'); render(); setTimeout(() => { const R0 = REPLIES[k] || ['👍']; (P11.msgs[k] = P11.msgs[k] || []).push({ f: 0, t: clock(), x: R0[(Math.random() * R0.length) | 0] }); save11(); T(1200, 0.06, 'sine', 0.05); T(1600, 0.08, 'sine', 0.05, 0.08); if (PH.open && PH.app === 'msgs' && PH.th === k) render(); }, 1300); save11(); return; }
+    if (d.tp) return travel(DESTS[+d.tp]);
+    if (d.sky) { if (d.sky === 'fw') { closePhone(); return fireworks(); } try { G.V10.setSky(d.sky); } catch (er) {} if (d.sky === 'night') tick('night'); phoneToast({ day: '☀️ Sunny!', sunset: '🌅 Sunset', night: '🌙 Night mode', rain: '🌧️ Rain', snow: '❄️ Snow', auto: '🔄 Normal clock' }[d.sky]); return setTimeout(render, 50); }
+    if (d.k) return calcKey(d.k);
+    if (d.rad) { try { if (d.rad === 'toggle') setMusic(!X.music); else if (d.rad === 'next') { if (!X.music) setMusic(true); radioStation(); } else if (d.rad === 'up') radioVol(0.1); else if (d.rad === 'down') radioVol(-0.1); else jingle(d.rad); } catch (er) { console.warn('[v11] radio', er); } return setTimeout(render, 60); }
+    if (d.nt) { P11.notes[d.nt] = P11.notes[d.nt] ? 0 : 1; save11(); T(P11.notes[d.nt] ? 1318 : 600, 0.05, 'sine', 0.05); return render(); }
+  });
+  setInterval(() => { if (PH.open) { const t = root.querySelector('#ph11t'); if (t) t.textContent = clock(); } }, 2000);
+
+  /* floating “Scan Loyalty App” button at every checkout */
+  const loyBtn = document.createElement('button'); loyBtn.id = 'bLoy11'; loyBtn.type = 'button'; document.body.appendChild(loyBtn);
+  loyBtn.onclick = e => { e.stopPropagation(); try { ac(); } catch (er) {} applyLoyalty(false); };
+  let lastLoy = '';
+  function refreshLoyBtn(force) { let c = null; try { c = PH.open ? null : ctx(); } catch (e) {} const show = !!(c && !c.applied && c.lines && c.lines.length);
+    const key = show ? c.store + (c.ready ? 1 : 0) : ''; if (!force && key === lastLoy) return; lastLoy = key;
+    if (!show) { loyBtn.style.display = 'none'; return; } const A = APPS[c.store]; loyBtn.style.display = 'block'; loyBtn.style.background = 'linear-gradient(135deg,' + A.bg + ',' + A.ac + ')'; loyBtn.style.opacity = c.ready ? 1 : 0.75;
+    loyBtn.innerHTML = '📲 Scan ' + A.name + (actCount(c.store) ? ' · 🎟 ' + actCount(c.store) : ''); }
+  V11.refreshLoyBtn = refreshLoyBtn;
+
+  /* live notifications from the world */
+  let wasAlarm = false, lastReady = 0, wasFire = false;
+  function watchWorld() { try { const V10 = G.V10; if (V10) { if (V10.alarm && !wasAlarm) pushMsg('toy', '🚨 FIRE ALARM at ToyZone! Everyone out to the car park please.'); wasAlarm = !!V10.alarm;
+        const rd = V10.ord && V10.ord.ready ? V10.ord.ready.length : 0; if (rd > lastReady) pushMsg('bb', '🍔 Order #' + (V10.ord.ready[rd - 1] && (V10.ord.ready[rd - 1].n || V10.ord.ready[rd - 1]) || '') + ' is ready to collect! 🍟', true); lastReady = rd; }
+      const f = !!(X.fire || X.evac); if (f && !wasFire) pushMsg('aldi', '🚨 Fire alarm in the Aldi store – head to the assembly point!'); wasFire = f; } catch (e) {} }
+
+  /* ======================= PART 2 · 3D store buttons & details ======================= */
+  const { mkB, add, bx, cy, fin, litM, lightM, sp, txt, rr, R, pk, col } = H;
+  const g = new THREE.Group(); g.name = 'v11-stores'; scene.add(g);
+  const B = mkB(), L = mkB(), S2 = mkB();
+  /* own small label atlas (1024×1024) */
+  const AW = 1024, AH = 2048, atl = document.createElement('canvas'); atl.width = AW; atl.height = AH; const actx = atl.getContext('2d'); let axp = 0, ayp = 0, rowH = 0;
+  const lab = (w, h, draw) => { if (axp + w + 4 > AW) { axp = 0; ayp += rowH + 4; rowH = 0; } if (ayp + h > AH) { console.warn('[v11] atlas full'); return { u0: 0, u1: 0.001, v0: 0, v1: 0.001 }; } const x = axp, y = ayp; axp += w + 4; rowH = Math.max(rowH, h); actx.save(); actx.beginPath(); actx.rect(x, y, w, h); actx.clip(); actx.translate(x, y); draw(actx, w, h); actx.restore(); return { u0: (x + 0.5) / AW, u1: (x + w - 0.5) / AW, v0: 1 - (y + h - 0.5) / AH, v1: 1 - (y + 0.5) / AH }; };
+  const atT = new THREE.CanvasTexture(atl); atT.colorSpace = THREE.SRGBColorSpace; atT.anisotropy = 4;
+  const SM = new THREE.MeshBasicMaterial({ map: atT, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5 });
+  const ds = (s, w, h, x, y, z, ry) => { const nx = Math.sin(ry) * 0.012, nz = Math.cos(ry) * 0.012; sp(S2, s, w, h, x + nx, y, z + nz, ry); sp(S2, s, w, h, x - nx, y, z - nz, ry + PI); };
+  const plate = (t, bg, fg, sub) => lab(192, 54, (c, W, Hh) => { c.scale(0.75, 0.75); W = 256; Hh = 72; c.fillStyle = bg; rr(c, 0, 0, W, Hh, 14); c.fill(); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 4; rr(c, 4, 4, W - 8, Hh - 8, 11); c.stroke(); if (sub) { txt(c, t, W / 2, 27, W - 24, 30, fg, '900'); txt(c, sub, W / 2, 55, W - 24, 18, fg, 'bold'); } else txt(c, t, W / 2, Hh / 2 + 1, W - 24, 34, fg, '900'); });
+  const poster = (w, h, bg, lines) => lab(w, h, (c, W, Hh) => { c.fillStyle = bg; c.fillRect(0, 0, W, Hh); lines.forEach(([t, y, s, col0, wt]) => txt(c, t, W / 2, y, W - 20, s, col0, wt || '900')); });
+  const lvl0 = c => !c.lvl;
+  const blocked = (x, z, r) => G.colliders.some(c => c && lvl0(c) && x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1);
+  const freeSpot = (x, z, r = 0.34) => { if (!blocked(x, z, r)) return [x, z]; for (let d = 0.25; d <= 2.5; d += 0.25) for (let a = 0; a < 16; a++) { const nx = x + Math.cos(a * PI / 8) * d, nz = z + Math.sin(a * PI / 8) * d; if (!blocked(nx, nz, r)) return [nx, nz]; } return [x, z]; };
+  V11.freeSpot = freeSpot;
+
+  /* ---- instanced button caps (1 draw call for every button) ---- */
+  const MAXB = 40; const capGeo = new THREE.CylinderGeometry(0.085, 0.095, 0.06, 14); const capM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const caps = new THREE.InstancedMesh(capGeo, capM, MAXB); caps.name = 'v11-caps'; caps.count = 0; caps.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(caps);
+  const _o = new THREE.Object3D(), _c = new THREE.Color();
+  const capSet = b => { _o.position.set(b.cx, b.cy - (b.down > 0 ? 0.028 : 0), b.cz); _o.rotation.set(0, b.ry, 0); _o.scale.set(1, 1, 1); _o.updateMatrix(); caps.setMatrixAt(b.i, _o.matrix); caps.instanceMatrix.needsUpdate = true; };
+  const capCol = (b, hex) => { _c.setHex(hex); caps.setColorAt(b.i, _c); if (caps.instanceColor) caps.instanceColor.needsUpdate = true; };
+  const STORE_COL = { aldi: 0x00005f, lido: 0x0050aa, hs: 0xd32f2f, greggz: 0x14346b, coffee: 0xb3121f, fuel: 0x0b1f5c, burger: 0xd62828, toy: 0x1565c0 };
+  const pressed = new Set();
+  function button(o) {
+    const [x, z] = o.free === false ? [o.x, o.z] : freeSpot(o.x, o.z); const ry = o.ry || 0; const base = STORE_COL[o.store] || 0x333333; const capHex = o.cap || 0xff3030;
+    const fx = -Math.sin(ry), fz = -Math.cos(ry);
+    bx(B, 0.46, 0.04, 0.46, x, 0.02, z, 0x2b2c30, ry); bx(B, 0.2, 0.92, 0.2, x, 0.5, z, base, ry); bx(B, 0.48, 0.1, 0.38, x, 1.0, z, 0x2b2c30, ry);
+    bx(B, 0.5, 0.02, 0.4, x, 1.055, z, 0xb0b6bc, ry); bx(L, 0.04, 0.02, 0.02, x + Math.cos(ry) * 0.17, 1.07, z - Math.sin(ry) * 0.17, 0x7dffb0, ry);
+    bx(B, 0.035, 0.62, 0.035, x - fx * 0.15, 1.36, z - fz * 0.15, 0x37474f, ry);
+    ds(plate(o.title, '#' + base.toString(16).padStart(6, '0'), '#ffffff', o.sub), 0.78, 0.22, x - fx * 0.15, 1.72, z - fz * 0.15, ry);
+    col(x - 0.2, x + 0.2, z - 0.2, z + 0.2);
+    const b = { i: caps.count++, cx: x, cy: 1.095, cz: z, ry, down: 0, glow: 0, capHex, store: o.store, id: o.id, title: o.title, use: o.use, state: false, x, z };
+    capSet(b); capCol(b, capHex); V11.btns.push(b);
+    addI({ pos: new THREE.Vector3(x + fx * 0.55, 1, z + fz * 0.55), r: 1.55, prio: 1, label: () => (o.label ? o.label(b) : '🔘 ' + o.title), use: () => press(b) });
+    return b;
+  }
+  function press(b) { try { ac(); } catch (e) {} b.down = 0.25; b.glow = 1.2; capSet(b); T(900, 0.03, 'square', 0.04); P11.presses = (P11.presses || 0) + 1; pressed.add(b.id); if (pressed.size >= 5) tick('btn5'); save11(); try { b.use(b); } catch (e) { console.warn('[v11] button', b.id, e); } }
+  V11.press = id => { const b = V11.btns.find(b => b.id === id); if (b) press(b); return !!b; };
+
+  /* ---- effect pieces ---- */
+  const addM = (b, mat, name) => fin(b, mat, g, name);
+  const glowMat = (hex, op) => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const planeAt = (mat, w, h, x, y, z, ry = 0, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); g.add(m); return m; };
+  /* shared puff particles (mist / steam / fizz) */
+  const NP = 70, pGeo = new THREE.BufferGeometry(), pPos = new Float32Array(NP * 3), pVel = new Float32Array(NP * 3), pLife = new Float32Array(NP);
+  for (let i = 0; i < NP; i++) pPos[i * 3 + 1] = -99; pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
+  const pM = new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.75, depthWrite: false }); const puffs = new THREE.Points(pGeo, pM); puffs.name = 'v11-puffs'; puffs.visible = false; puffs.frustumCulled = false; g.add(puffs);
+  let puffT = 0, puffSrc = null;
+  function puff(x, y, z, dir, spread, dur, colHex, size) { puffSrc = { x, y, z, dir, spread }; puffT = dur; pM.color.setHex(colHex || 0xffffff); pM.size = size || 0.09; puffs.visible = true; }
+  function stepPuffs(dt) { if (!puffs.visible) return; puffT -= dt; let alive = 0; for (let i = 0; i < NP; i++) { if (pLife[i] <= 0 && puffT > 0 && Math.random() < 0.5) { const s = puffSrc; pLife[i] = 0.9 + Math.random() * 0.8; pPos[i * 3] = s.x; pPos[i * 3 + 1] = s.y; pPos[i * 3 + 2] = s.z; pVel[i * 3] = s.dir[0] + (Math.random() - 0.5) * s.spread; pVel[i * 3 + 1] = s.dir[1] + (Math.random() - 0.5) * s.spread; pVel[i * 3 + 2] = s.dir[2] + (Math.random() - 0.5) * s.spread; }
+      if (pLife[i] > 0) { pLife[i] -= dt; alive++; pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt; pVel[i * 3 + 1] -= dt * 0.25; if (pLife[i] <= 0) pPos[i * 3 + 1] = -99; } }
+    pGeo.attributes.position.needsUpdate = true; if (puffT <= 0 && !alive) puffs.visible = false; }
+
+  /* ======== ALDI MANCHESTER CITY CENTRE ======== */
+  try {
+    button({ id: 'aldiOven', store: 'aldi', x: -18.3, z: 3.4, ry: 0, title: 'OVEN BELL', sub: 'fresh bake ready', cap: 0xffb300, use: () => { T(1760, 0.6, 'sine', 0.08); T(1760, 0.6, 'sine', 0.07, 0.45); T(2349, 0.8, 'sine', 0.05, 0.9); ann('Fresh croissants out of the oven! Warm pain au chocolat in the bakery now.'); say11('🥐 DING! Fresh croissants out of the oven!', 3500); } });
+    const PA = ['Customer announcement: a fresh batch of bread is now available in our bakery.', 'Could a colleague please come to Till 3 for a price check. Thank you.', 'Specialbuys are flying out! When they’re gone, they’re gone.', 'Would the owner of a silver hatchback please return to your car – your lights are on.', 'We will be closing in fifteen minutes. Please make your way to the tills.', 'Colleague announcement: Dominik, Employee of the Month, is on Till 3 today!'];
+    let paI = 0;
+    button({ id: 'aldiPA', store: 'aldi', x: -1.5, z: 3.7, ry: 0, title: 'STORE TANNOY', sub: 'PA announcement', cap: 0x2ab4ea, use: () => { const t = PA[paI++ % PA.length]; T(659, 0.35, 'sine', 0.07); T(523, 0.5, 'sine', 0.07, 0.35); setTimeout(() => ann(t), 650); } });
+    button({ id: 'aldiTrolley', store: 'aldi', x: 16.4, z: 6.4, ry: PI / 2, title: 'TROLLEY BAY', sub: 'release / call cleaner', cap: 0x43a047, use: b => { b.state = !b.state; T(300, 0.1, 'square', 0.05); NZ(0.4, 0.05); T(1200, 0.08, 'sine', 0.05, 0.3); say11(b.state ? '🛒 Trolley bay released – clunk! Trolleys ready to go.' : '🧹 Cleaner called to the trolley bay – “On my way!”', 3200); if (!b.state) ann('Could a colleague please bring the trolleys in from the car park. Thank you.'); } });
+    /* details: basket stacks, promo floor mats */
+    for (const [x, z] of [[-12.3, 4.1], [-5.4, 4.1]]) { const [fx2, fz2] = freeSpot(x, z, 0.26); for (let k = 0; k < 7; k++) bx(B, 0.46, 0.06, 0.34, fx2, 0.04 + k * 0.075, fz2, k % 2 ? 0xc62828 : 0xd32f2f); bx(B, 0.04, 0.32, 0.04, fx2 - 0.2, 0.68, fz2, 0x222222); bx(B, 0.04, 0.32, 0.04, fx2 + 0.2, 0.68, fz2, 0x222222); col(fx2 - 0.25, fx2 + 0.25, fz2 - 0.2, fz2 + 0.2); }
+    const mat = lab(512, 192, (c, W, Hh) => { c.fillStyle = '#00005f'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#f39200'; c.fillRect(0, Hh - 26, W, 26); c.fillStyle = '#2ab4ea'; c.fillRect(0, 0, W, 14); txt(c, 'WELCOME TO ALDI', W / 2, 62, W - 40, 50, '#ffffff', '900'); txt(c, '📲 Scan Aldi Plus for extra savings', W / 2, 126, W - 40, 30, '#ffd27a', 'bold'); });
+    sp(S2, mat, 2.4, 0.9, -8.8, 0.016, 2.2, 0, -PI / 2);
+    /* hanging Specialbuys barkers + crates in the Specialbuys hall */
+    const bark = ['WHEN IT’S GONE, IT’S GONE!', 'SPECIALBUYS £9.99', 'NEW IN THIS WEEK', 'TOP SELLER'].map((t, i) => lab(256, 128, (c, W, Hh) => { c.fillStyle = ['#ffd500', '#2ab4ea', '#f39200', '#e2001a'][i]; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, Hh * 0.8); c.lineTo(W / 2, Hh); c.lineTo(0, Hh * 0.8); c.closePath(); c.fill(); txt(c, t, W / 2, Hh * 0.4, W - 20, 30, i ? '#ffffff' : '#00005f', '900'); }));
+    let bi = 0; for (const x of [45.5, 50.5, 55.0]) for (const z of [-53.5, -47.5]) { bx(B, 0.02, 0.9, 0.02, x, 3.75, z, 0x666666); ds(bark[bi++ % 4], 1.0, 0.5, x, 3.1, z, 0); }
+    for (const [x, z] of [[49.2, -56.9], [53.6, -56.9]]) { const [px, pz] = freeSpot(x, z, 0.6); bx(B, 1.1, 0.14, 1.1, px, 0.07, pz, 0xc49a63); for (let l = 0; l < 3; l++) for (let i = 0; i < 2; i++) bx(B, 0.5, 0.3, 0.5, px - 0.26 + i * 0.52, 0.3 + l * 0.31, pz, pk([0x1565c0, 0xf39200, 0x2e7d32, 0xc62828])); col(px - 0.58, px + 0.58, pz - 0.58, pz + 0.58); }
+    /* promo spotlight mode */
+    const beamG = new THREE.ConeGeometry(1.4, 4.2, 12, 1, true); const beamM = glowMat(0xfff2a0, 0.16); const beams = new THREE.Group(); beams.visible = false; g.add(beams);
+    for (const [x, z] of [[45.5, -50.5], [50.5, -50.5], [55, -50.5], [50.5, -44]]) { const m = new THREE.Mesh(beamG, beamM); m.position.set(x, 2.3, z); beams.add(m); }
+    V11.beams = beams;
+    button({ id: 'aldiPromo', store: 'aldi', x: 52.6, z: -37.4, ry: 0, title: 'SPECIALBUYS', sub: 'spotlight promo mode', cap: 0xffd500, label: b => b.state ? '🔦 Specialbuys promo mode: ON – turn off' : '🔦 Specialbuys spotlight promo mode', use: b => { b.state = !b.state; beams.visible = b.state; if (b.state) { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => T(f, 0.16, 'square', 0.05, i * 0.13)); ann('Specialbuys spotlight! Amazing deals in the Specialbuys hall right now.'); say11('🔦 PROMO MODE! Spotlights on the Specialbuys!', 3000); } else say11('🔦 Promo mode off'); } });
+    /* candy impulse racks by the tills */
+    try { const sgs = (G.signs || []).filter(s => s.x !== undefined && s.x > -36 && s.x < 36).slice(0, 6); for (const s of sgs) { const [x, z] = freeSpot(s.x - 2.1, -4.6, 0.2); bx(B, 0.36, 1.1, 0.16, x, 0.55, z, 0x00005f); for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) bx(B, 0.09, 0.14, 0.06, x - 0.11 + k * 0.11, 0.42 + r * 0.2, z + 0.1, pk([0xe53935, 0x8e24aa, 0xffb300, 0x43a047, 0x1e88e5])); } } catch (e) {}
+  } catch (e) { console.warn('[v11] aldi', e); }
+
+  /* ======== LIDO ======== */
+  let bakeGlow = null, bakeT = 0;
+  try {
+    const [bxp, bzp] = freeSpot(-118.6, 138.5);
+    bakeGlow = planeAt(glowMat(0xffa040, 0), 6, 3, -119.6, 1.9, 141, PI / 2); bakeGlow.visible = false;
+    button({ id: 'lidoBake', store: 'lido', x: bxp, z: bzp, ry: -PI / 2, title: 'BAKE FRESH BATCH', sub: 'Lido bakery oven', cap: 0xffb300, use: () => { T(1046, 0.3, 'sine', 0.07); T(1318, 0.3, 'sine', 0.07, 0.25); T(1568, 0.5, 'sine', 0.07, 0.5); NZ(1.2, 0.03); bakeT = 4; bakeGlow.visible = true; say11('🥖 Fresh batch baking! Warm bread out in the Lido bakery 🔥', 3500); ann('Fresh bread and pastries just out of the oven in our bakery!'); } });
+    button({ id: 'lidoKiosk', store: 'lido', x: -76, z: 120.4, ry: 0, title: 'SCAN & SAVE', sub: 'Lido Plus kiosk', cap: 0xffd500, use: () => { T(2093, 0.08, 'square', 0.04); T(2637, 0.12, 'square', 0.04, 0.1); if (!P11.bonus) { P11.bonus = true; save11(); loyaltyChime(); say11('🎁 Lido Plus bonus coupon unlocked: £1.00 OFF! Open 📱 Lido Plus to activate it.', 4200); pushMsg('lido', '🎁 Bonus coupon unlocked at the Scan & Save kiosk: £1.00 OFF your Lido shop!', true); } else say11('🟡 Lido Plus: you already have this week’s bonus coupon. Total saved so far: ' + money(P11.saved), 3200); } });
+    button({ id: 'lidoTill', store: 'lido', x: -37.4, z: 121.2, ry: 0, title: 'TILL CALL', sub: '“Opening Till 4!”', cap: 0x2ab4ea, use: () => { T(784, 0.25, 'sine', 0.07); T(988, 0.25, 'sine', 0.07, 0.25); T(1175, 0.4, 'sine', 0.07, 0.5); setTimeout(() => ann('Opening Till 4! Next customer to Till 4 please.'), 800); say11('📢 “Opening Till 4!” – the queue moves over 🛒', 3000); } });
+    let bottles = 0;
+    button({ id: 'lidoBottle', store: 'lido', x: -104.5, z: 119.6, ry: 0, title: 'BOTTLE RETURN', sub: 'recycling machine · +5🪙', cap: 0x43a047, use: () => { NZ(0.15, 0.08); setTimeout(() => NZ(0.4, 0.1), 250); T(180, 0.3, 'sawtooth', 0.05, 0.25); T(1500, 0.1, 'sine', 0.06, 0.7); bottles++; coins(5); say11('♻️ CRUNCH! Bottle recycled (' + bottles + ' today) – +5 🪙', 3000); } });
+    /* recycling machine body next to the button */
+    { const [mx, mz] = freeSpot(-106.0, 119.4, 0.5); bx(B, 0.9, 1.9, 0.7, mx, 0.95, mz, 0x2e7d32); bx(B, 0.5, 0.5, 0.04, mx, 1.3, mz + 0.36, 0x111111); bx(L, 0.34, 0.2, 0.02, mx, 1.65, mz + 0.37, 0x7dffb0); cy(B, 0.12, 0.05, mx, 1.0, mz + 0.37, 0x111111, PI / 2); col(mx - 0.45, mx + 0.45, mz - 0.35, mz + 0.35); }
+    /* bread baskets, standees, greenery, till impulse trays */
+    for (const z of [134, 136.5]) { const [x, zz] = freeSpot(-115.6, z, 0.4); bx(B, 0.9, 0.7, 0.6, x, 0.35, zz, 0x8d6e63); for (let k = 0; k < 6; k++) bx(B, 0.32, 0.12, 0.14, x - 0.25 + (k % 3) * 0.25, 0.76, zz - 0.12 + (k > 2 ? 0.22 : 0), pk([0xd9a25e, 0xc68642, 0xe8b877])); col(x - 0.45, x + 0.45, zz - 0.3, zz + 0.3); }
+    const st = lab(192, 384, (c, W, Hh) => { c.fillStyle = '#ffd500'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#e2001a'; c.fillRect(0, 0, W, 90); txt(c, 'Lido', W / 2, 46, W - 20, 52, '#ffd500', '900'); txt(c, 'PLUS', W / 2, 140, W - 20, 50, '#0050aa', '900'); txt(c, 'deals', W / 2, 190, W - 20, 36, '#0050aa', 'bold'); c.fillStyle = '#0050aa'; c.beginPath(); c.arc(W / 2, 280, 52, 0, 7); c.fill(); txt(c, '-20%', W / 2, 282, 90, 36, '#ffd500', '900'); txt(c, 'scan the app!', W / 2, 360, W - 20, 24, '#e2001a', '900'); });
+    for (const x of [-92, -64]) { const [sx, sz] = freeSpot(x, 121.6, 0.3); bx(B, 0.5, 0.04, 0.3, sx, 0.02, sz, 0x37474f); ds(st, 0.7, 1.4, sx, 0.75, sz, 0); col(sx - 0.3, sx + 0.3, sz - 0.12, sz + 0.12); }
+    for (const x of [-31.5, -22.5]) { cy(B, 0.36, 0.6, x, 0.3, 116.6, 0x5d4037); cy(B, 0.4, 0.04, x, 0.62, 116.6, 0x3e2723); for (let k = 0; k < 7; k++) add(B, H.UB, x + R(-0.25, 0.25), 0.85 + R(0, 0.5), 116.6 + R(-0.25, 0.25), 0.3, 0.3, 0.3, pk([0x2e7d32, 0x388e3c, 0x43a047, 0x1b5e20]), R(0, 3)); col(x - 0.4, x + 0.4, 116.2, 117.0); }
+    for (const x of [-57.6, 0.5]) { const [tx, tz] = freeSpot(x, 121.8, 0.25); bx(B, 0.5, 0.9, 0.3, tx, 0.45, tz, 0x0050aa); for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) bx(B, 0.1, 0.12, 0.08, tx - 0.17 + k * 0.11, 0.5 + r * 0.17, tz + 0.15, pk([0xe2001a, 0xffd500, 0x8e24aa, 0x43a047])); }
+  } catch (e) { console.warn('[v11] lido', e); }
+
+  /* ======== HOME SAVERS + GARDEN CENTRE PLUS ======== */
+  let beacon = null, fairyM = null;
+  try {
+    const STAR = ['fairy lights £1.99', 'scented candles 3 for £5', 'giant fleece throws £6.99', 'garden gnomes £2.49', 'chocolate selection boxes £1', 'LED lanterns £3.99'];
+    button({ id: 'hsStar', store: 'hs', x: 126.5, z: -23.5, ry: -PI / 2, title: 'STAR BUYS BELL', sub: 'today’s deal', cap: 0xffd500, use: () => { [1568, 1976, 2349, 3136].forEach((f, i) => T(f, 0.35, 'sine', 0.06, i * 0.12)); const s = STAR[(Math.random() * STAR.length) | 0]; setTimeout(() => ann('Home Savers Star Buy of the day: ' + s + '!'), 500); say11('⭐ STAR BUY: ' + s + '!', 3600); } });
+    beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.22, 10), new THREE.MeshBasicMaterial({ color: 0x553300 }));
+    const ab = button({ id: 'hsAssist', store: 'hs', x: 117.2, z: 17.2, ry: -PI / 2, title: 'SCO ASSISTANCE', sub: 'help light', cap: 0xff9800, label: b => b.state ? '🟠 Assistance light ON – turn off' : '🟠 Self-checkout assistance light', use: b => { b.state = !b.state; T(1200, 0.12, 'sine', 0.06); T(900, 0.18, 'sine', 0.06, 0.15); say11(b.state ? '🟠 Assistance light flashing – a colleague is on the way!' : '✅ Assistance cleared – light off', 2800); if (!b.state) beacon.material.color.setHex(0x553300); } });
+    beacon.position.set(ab.x, 2.08, ab.z); g.add(beacon); bx(B, 0.04, 0.2, 0.04, ab.x, 1.95, ab.z, 0x37474f); V11.beacon = [beacon, ab];
+    /* fairy lights across Garden Centre Plus */
+    const FB = mkB(); for (let s = 0; s < 4; s++) { const z = -124 + s * 7.5; for (let k = 0; k <= 34; k++) { const x = 151.5 + k; const y = 3.6 - Math.sin(k / 34 * PI * 3) * 0.35 - (k % 2) * 0.05; add(FB, H.UB, x, y, z, 0.07, 0.09, 0.07, pk([0xffd27a, 0xffe9b0, 0xff8a65, 0xfff59d])); } }
+    fairyM = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x333333 }); addM(FB, fairyM, 'v11-fairy');
+    button({ id: 'hsFairy', store: 'hs', x: 152.6, z: -103.5, ry: -PI / 2, title: 'FAIRY LIGHTS', sub: 'Garden Centre Plus', cap: 0xffd27a, label: b => b.state ? '✨ Fairy lights ON – switch off' : '✨ Switch on the fairy lights', use: b => { b.state = !b.state; fairyM.color.setHex(b.state ? 0xffffff : 0x333333); T(b.state ? 1318 : 660, 0.12, 'sine', 0.06); if (b.state) [1568, 2093, 2637].forEach((f, i) => T(f, 0.25, 'sine', 0.04, 0.12 + i * 0.1)); say11(b.state ? '✨ Fairy lights on – Garden Centre Plus is glowing!' : 'Fairy lights off', 2800); } });
+    button({ id: 'hsMist', store: 'hs', x: 152.6, z: -117.5, ry: -PI / 2, title: 'PLANT MISTER', sub: 'spray the plants', cap: 0x00bcd4, use: b => { NZ(2.2, 0.05); puff(b.x + 2.2, 2.6, b.z, [0.6, -0.15, 0], 1.6, 3.2, 0xe0f7fa, 0.1); say11('💦 Psssht! Plant mister on – the plants love it 🌿', 3000); } });
+    /* details: Star Buys endcap towers, garden pots & watering cans, welcome mat, hanging price tags */
+    const sb = lab(256, 128, (c, W, Hh) => { c.fillStyle = '#d32f2f'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#ffd500'; c.beginPath(); for (let k = 0; k < 10; k++) { const a = k * PI / 5 - PI / 2, r = k % 2 ? 22 : 50; c.lineTo(60 + Math.cos(a) * r, 64 + Math.sin(a) * r); } c.fill(); txt(c, 'STAR', 178, 44, 140, 40, '#ffffff', '900'); txt(c, 'BUYS', 178, 88, 140, 40, '#ffd500', '900'); });
+    for (const [x, z] of [[128.6, -6], [128.6, 6], [140, 20.5]]) { const [tx, tz] = freeSpot(x, z, 0.5); bx(B, 0.9, 1.6, 0.9, tx, 0.8, tz, 0xffffff); for (let r = 0; r < 4; r++) bx(B, 0.95, 0.06, 0.95, tx, 0.3 + r * 0.42, tz, 0xd32f2f); for (let k = 0; k < 8; k++) bx(B, 0.2, 0.22, 0.2, tx + R(-0.3, 0.3), 0.45 + ((k / 2) | 0) * 0.42, tz + R(-0.3, 0.3), pk([0xffd500, 0x00a89d, 0x7b1fa2, 0x1e88e5])); ds(sb, 0.9, 0.45, tx, 1.9, tz, 0); col(tx - 0.48, tx + 0.48, tz - 0.48, tz + 0.48); }
+    for (let k = 0; k < 10; k++) { const [x, z] = freeSpot(156 + k * 2.6, -99.4, 0.3); cy(B, 0.2, 0.32, x, 0.16, z, pk([0xbf5b2c, 0x8d6e63, 0x546e7a, 0xd7ccc8])); add(B, H.UB, x, 0.45, z, 0.32, 0.3, 0.32, pk([0x2e7d32, 0x43a047, 0xe91e63, 0xffb300]), R(0, 3)); if (k % 3 === 0) { cy(B, 0.13, 0.24, x + 0.4, 0.12, z, 0x00897b); bx(B, 0.24, 0.03, 0.03, x + 0.6, 0.2, z, 0x00897b, 0, 0, 0.6); } }
+    const wm = lab(384, 160, (c, W, Hh) => { c.fillStyle = '#00a89d'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#d32f2f'; c.fillRect(10, 10, W - 20, Hh - 20); txt(c, 'WELCOME', W / 2, 62, W - 50, 48, '#ffffff', '900'); txt(c, '⭐ HOME SAVERS ⭐', W / 2, 112, W - 50, 30, '#ffd500', '900'); });
+    sp(S2, wm, 1.6, 2.4, 106.2, 0.016, -17, PI / 2, -PI / 2);
+    const tag = lab(128, 96, (c, W, Hh) => { c.fillStyle = '#ffd500'; rr(c, 0, 0, W, Hh, 12); c.fill(); txt(c, '£1', W / 2, 40, W - 10, 44, '#d32f2f', '900'); txt(c, 'STAR BUY', W / 2, 78, W - 10, 18, '#111', '900'); });
+    for (let k = 0; k < 6; k++) { const x = 122 + k * 6, z = -34; bx(B, 0.015, 0.8, 0.015, x, 3.8, z, 0x666666); ds(tag, 0.5, 0.38, x, 3.25, z, PI / 2); }
+  } catch (e) { console.warn('[v11] homesavers', e); }
+
+  /* ======== GREGGZ ======== */
+  let cupM = null, streamM = null, brewT = 0;
+  try {
+    button({ id: 'greggzOven', store: 'greggz', x: -183.6, z: -8.6, ry: 0, title: 'OVEN TIMER', sub: 'sausage rolls', cap: 0xff7043, use: () => { for (let i = 0; i < 3; i++) T(1975, 0.18, 'square', 0.05, i * 0.3); T(2637, 0.5, 'sine', 0.07, 1.0); setTimeout(() => ann('Hot sausage rolls ready! Fresh out of the oven at Greggz.'), 1200); say11('🌭 PING! Hot sausage rolls ready!', 3200); tick('greggz'); } });
+    const [cx0, cz0] = freeSpot(-171.4, -9.3);
+    button({ id: 'greggzCoffee', store: 'greggz', x: cx0, z: cz0, ry: 0, free: false, title: 'COFFEE MACHINE', sub: 'brew a cup', cap: 0x8d6e63, use: () => { NZ(2.0, 0.04); T(120, 1.6, 'sawtooth', 0.02); brewT = 2.6; streamM.visible = true; cupM.visible = true; say11('☕ Brewing… *hiss* – a fresh Greggz coffee is pouring!', 3000); setTimeout(() => { say11('☕ Coffee ready – nice and hot!', 2400); T(1760, 0.2, 'sine', 0.06); }, 2600); } });
+    bx(B, 0.5, 0.6, 0.4, cx0, 1.42, cz0 - 0.05, 0x212121); bx(B, 0.4, 0.06, 0.3, cx0, 1.12, cz0 + 0.02, 0x9e9e9e);
+    cupM = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.1, 10), new THREE.MeshLambertMaterial({ color: 0xffffff })); cupM.position.set(cx0, 1.2, cz0 + 0.02); cupM.visible = false; g.add(cupM);
+    streamM = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), new THREE.MeshBasicMaterial({ color: 0x4e2a12 })); streamM.position.set(cx0, 1.31, cz0 + 0.02); streamM.visible = false; g.add(streamM);
+    /* details: tongs + napkin dispensers on the counter, chalkboard outside, tray racks */
+    for (const x of [-181.5, -178.5, -175.5]) { bx(B, 0.14, 0.12, 0.1, x, 1.06, -10.55, 0xeeeeee); bx(B, 0.12, 0.02, 0.02, x + 0.25, 1.01, -10.55, 0xb0b6bc); bx(B, 0.1, 0.02, 0.02, x + 0.32, 1.02, -10.53, 0xb0b6bc, 0.2); }
+    const cb = lab(192, 288, (c, W, Hh) => { c.fillStyle = '#6d4c41'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#263238'; c.fillRect(10, 10, W - 20, Hh - 20); txt(c, 'GREGGZ', W / 2, 40, W - 40, 30, '#ffd54f', '900'); ['Sausage roll 50p', 'Steak bake £2.15', 'Vegan roll £1.20', 'Coffee £1.90', 'Donut 99p'].forEach((t, i) => txt(c, t, W / 2, 86 + i * 38, W - 36, 20, '#ffffff', 'bold')); });
+    { const [x, z] = freeSpot(-178.6, 15.2, 0.35); bx(B, 0.04, 1.0, 0.5, x - 0.18, 0.5, z, 0x4e342e, 0, 0, 0.18); bx(B, 0.04, 1.0, 0.5, x + 0.18, 0.5, z, 0x4e342e, 0, 0, -0.18); ds(cb, 0.55, 0.85, x, 0.55, z + 0.27, 0); col(x - 0.3, x + 0.3, z - 0.3, z + 0.3); }
+    { const [x, z] = freeSpot(-183.7, -0.8, 0.35); bx(B, 0.55, 1.7, 0.45, x, 0.85, z, 0x9e9e9e); for (let k = 0; k < 6; k++) { bx(B, 0.5, 0.02, 0.4, x, 0.25 + k * 0.26, z, 0x616161); bx(B, 0.4, 0.05, 0.3, x, 0.29 + k * 0.26, z, pk([0xd9a25e, 0xe8b877, 0xc68642])); } col(x - 0.3, x + 0.3, z - 0.25, z + 0.25); }
+  } catch (e) { console.warn('[v11] greggz', e); }
+
+  /* ======== COFFEE HOUSE ======== */
+  try {
+    button({ id: 'cofSteam', store: 'coffee', x: -198.5, z: -8.6, ry: 0, title: 'ESPRESSO STEAM', sub: 'latte art time', cap: 0xd7ccc8, use: b => { NZ(1.8, 0.07); puff(b.x + 0.1, 1.5, b.z - 1.6, [0, 0.6, 0], 0.35, 1.6, 0xffffff, 0.07); setTimeout(() => { say11('☕ Psssshhh… Latte ready! Heart-shaped latte art ❤️', 3200); T(1568, 0.15, 'sine', 0.06); T(2093, 0.25, 'sine', 0.06, 0.15); }, 1700); } });
+    button({ id: 'cofMusic', store: 'coffee', x: -186.4, z: -6.6, ry: -PI / 2, title: 'CAFÉ MUSIC', sub: 'cosy chill tunes', cap: 0xaf52de, use: () => { jingle('cafe'); say11('🎶 Cosy café music playing… so chill ☕', 3500); } });
+    /* sugar/syrup bottles, pendant lamps, pastry dome, A-frame */
+    for (let k = 0; k < 5; k++) { cy(B, 0.035, 0.24, -196.8 + k * 0.1, 1.12, -10.5, pk([0xb71c1c, 0x6d4c41, 0xffb300, 0x4e342e])); cy(B, 0.012, 0.06, -196.8 + k * 0.1, 1.27, -10.5, 0x111111); }
+    bx(B, 0.3, 0.12, 0.18, -195.9, 1.06, -10.5, 0xffffff);
+    for (const x of [-197, -194.5, -192, -189.5]) { bx(B, 0.01, 1.2, 0.01, x, 3.5, -9.6, 0x222222); cy(B, 0.2, 0.22, x, 2.8, -9.6, 0x1b1b1b); cy(L, 0.1, 0.04, x, 2.68, -9.6, 0xffe0a0); }
+    cy(B, 0.25, 0.03, -190.3, 1.03, -10.5, 0xbdbdbd); for (let k = 0; k < 4; k++) add(B, H.UB, -190.4 + (k % 2) * 0.16, 1.09, -10.55 + (k > 1 ? 0.1 : 0), 0.12, 0.07, 0.09, pk([0xd9a25e, 0x8d5524, 0xf8bbd0])); add(B, H.UB, -190.3, 1.18, -10.5, 0.44, 0.3, 0.44, 0xe3f2fd);
+    const af = lab(192, 288, (c, W, Hh) => { c.fillStyle = '#3e2723'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#212121'; c.fillRect(10, 10, W - 20, Hh - 20); txt(c, 'COFFEE HOUSE', W / 2, 40, W - 30, 24, '#ff8a80', '900'); ['Flat white £2.80', 'Latte £2.95', 'Hot choc £2.60', 'Cake + coffee £4'].forEach((t, i) => txt(c, t, W / 2, 96 + i * 44, W - 30, 20, '#ffffff', 'bold')); txt(c, '☕ come on in ☕', W / 2, 264, W - 30, 16, '#ffcc80', 'bold'); });
+    { const [x, z] = freeSpot(-186.9, 8.0, 0.35); bx(B, 0.04, 1.0, 0.5, x - 0.18, 0.5, z, 0x4e342e, 0, 0, 0.18); bx(B, 0.04, 1.0, 0.5, x + 0.18, 0.5, z, 0x4e342e, 0, 0, -0.18); ds(af, 0.55, 0.85, x, 0.55, z + 0.27, 0); col(x - 0.3, x + 0.3, z - 0.3, z + 0.3); }
+  } catch (e) { console.warn('[v11] coffee', e); }
+
+  /* ======== FUEL STOP ======== */
+  let foreG = null;
+  try { const PX = -188, PZ = 28; let n = 1;
+    for (const dx of [-5, 0, 5]) for (const dz of [-1, 1]) { const num = n++; button({ id: 'pump' + num, store: 'fuel', x: PX + dx + 1.4, z: PZ + dz * 2.6, ry: dz < 0 ? 0 : PI, title: 'PUMP ' + num, sub: 'fill up tank', cap: 0x00c853, use: b => { if (b.busy) return say11('⛽ Pump ' + num + ' is already filling…'); b.busy = true; let k = 0; const tk = setInterval(() => { T(k % 2 ? 1400 : 1100, 0.03, 'square', 0.03); if (++k > 14) { clearInterval(tk); b.busy = false; const l = (30 + Math.random() * 25).toFixed(1), p = Math.round(l * 146); T(1760, 0.2, 'sine', 0.06); coins(3); say11('⛽ Pump ' + num + ': tank full – ' + l + ' L, ' + money(p) + ' paid. +3 🪙', 3600); } }, 180); say11('⛽ Pump ' + num + ': filling up… *click click click*', 2400); } }); }
+    foreG = new THREE.Group(); foreG.visible = false; g.add(foreG); const fm = glowMat(0xfff4d0, 0.35);
+    for (const dx of [-5, 0, 5]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 7), fm); m.rotation.x = -PI / 2; m.position.set(PX + dx, 0.03, PZ); foreG.add(m); const s = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.5), glowMat(0xffffff, 0.8)); s.rotation.x = PI / 2; s.position.set(PX + dx, 4.35, PZ); foreG.add(s); }
+    button({ id: 'fuelLights', store: 'fuel', x: -180.6, z: 32.6, ry: -PI / 2, title: 'FORECOURT LIGHTS', sub: 'price sign & night lights', cap: 0xffeb3b, label: b => b.state ? '💡 Forecourt lights ON – switch off' : '💡 Switch on the forecourt night lights', use: b => { b.state = !b.state; foreG.visible = b.state; T(b.state ? 1200 : 500, 0.1, 'square', 0.05); say11(b.state ? '💡 Forecourt lights & price sign on – Unleaded 146.9p · Diesel 152.9p' : '💡 Forecourt lights off', 3400); } });
+    button({ id: 'fuelAir', store: 'fuel', x: -178.6, z: 22.4, ry: -PI / 2, title: 'AIR & TYRES', sub: 'inflator', cap: 0x2196f3, use: () => { NZ(1.6, 0.06); T(90, 1.2, 'sawtooth', 0.02); setTimeout(() => { T(1760, 0.15, 'sine', 0.06); T(1760, 0.15, 'sine', 0.06, 0.2); say11('🛞 Tyres pumped to 34 PSI!', 3000); }, 1500); say11('🛞 Pssssss… inflating', 1600); } });
+    /* details: screenwash rack, bollards, fire bucket stand, bin */
+    { const [x, z] = freeSpot(-197.3, 32.6, 0.5); bx(B, 1.0, 0.1, 0.5, x, 0.05, z, 0x37474f); for (let l = 0; l < 3; l++) for (let k = 0; k < 4; k++) bx(B, 0.18, 0.3, 0.12, x - 0.33 + k * 0.22, 0.25 + l * 0.32, z, pk([0x1e88e5, 0x00acc1, 0x43a047])); bx(B, 1.0, 0.03, 0.45, x, 0.4, z, 0x546e7a); bx(B, 1.0, 0.03, 0.45, x, 0.72, z, 0x546e7a); col(x - 0.52, x + 0.52, z - 0.28, z + 0.28); }
+    for (const [x, z] of [[-196, 24.6], [-196, 31.4], [-180.4, 24.6], [-180.4, 31.4]]) { if (blocked(x, z, 0.12)) continue; cy(B, 0.1, 0.9, x, 0.45, z, 0xffd600); cy(B, 0.105, 0.12, x, 0.7, z, 0x111111); col(x - 0.12, x + 0.12, z - 0.12, z + 0.12); }
+    { const [x, z] = freeSpot(-181.6, 33.0, 0.35); bx(B, 0.05, 1.2, 0.05, x, 0.6, z, 0xd32f2f); bx(B, 0.6, 0.05, 0.25, x, 1.2, z, 0xd32f2f); for (const o of [-0.18, 0.18]) cy(B, 0.11, 0.24, x + o, 1.06, z, 0xd32f2f); bx(B, 0.5, 0.5, 0.25, x, 0.3, z, 0xffeb3b); }
+    { const [x, z] = freeSpot(-193.6, 32.8, 0.3); cy(B, 0.25, 0.85, x, 0.43, z, 0x2e7d32); cy(B, 0.27, 0.06, x, 0.88, z, 0x1b5e20); col(x - 0.26, x + 0.26, z - 0.26, z + 0.26); }
+  } catch (e) { console.warn('[v11] fuel', e); }
+
+  /* ======== BURGER BOX ======== */
+  try {
+    button({ id: 'bbFryer', store: 'burger', x: -169.3, z: 92.6, ry: -PI / 2, title: 'FRYER TIMER', sub: 'fries ready!', cap: 0xffc928, use: () => { for (let i = 0; i < 6; i++) T(2400, 0.09, 'square', 0.05, i * 0.16); NZ(1.2, 0.04); say11('🍟 BEEP-BEEP-BEEP! Fresh fries ready – shake the basket!', 3200); } });
+    let ordN = 140;
+    button({ id: 'bbOrder', store: 'burger', x: -159.8, z: 97.0, ry: PI / 2, title: 'ORDER UP!', sub: 'drive-thru window bell', cap: 0xd62828, use: () => { T(2093, 0.5, 'sine', 0.08); T(2093, 0.4, 'sine', 0.06, 0.18); const n = ordN++; say11('🔔 Order up! #' + n + ' – hand it out of the drive-thru window 🚗', 3200); ann('Order ' + n + ', your order is ready!'); pushMsg('bb', '🍔 Order #' + n + ' is ready – thanks for using the drive-thru!', true); } });
+    button({ id: 'bbDrink', store: 'burger', x: -169.3, z: 99.4, ry: -PI / 2, title: 'DRINK FOUNTAIN', sub: 'fizzy pour', cap: 0x29b6f6, use: b => { NZ(1.4, 0.05); for (let i = 0; i < 10; i++) T(3000 + Math.random() * 2000, 0.02, 'sine', 0.02, 0.1 + i * 0.12); puff(b.x - 0.4, 1.3, b.z, [0, 0.35, 0], 0.25, 1.2, 0xffffff, 0.04); say11('🥤 Fizzz! Large cola poured – no ice, extra fizz.', 3000); } });
+    /* condiment / straw station, tray stack + THANK YOU bin, posters, picnic seating outside */
+    { const [x, z] = freeSpot(-164.5, 100.3, 0.5); bx(B, 1.0, 0.95, 0.5, x, 0.475, z, 0xd62828); bx(B, 1.02, 0.04, 0.52, x, 0.97, z, 0x2b2c30); for (let k = 0; k < 4; k++) { cy(B, 0.06, 0.18, x - 0.35 + k * 0.23, 1.08, z, [0xd32f2f, 0xffd600, 0x6d4c41, 0xffffff][k]); } cy(B, 0.05, 0.25, x + 0.42, 1.12, z, 0xeeeeee); const [tx, tz] = freeSpot(x - 1.3, z, 0.35); bx(B, 0.6, 1.0, 0.5, tx, 0.5, tz, 0x2b2c30); bx(B, 0.4, 0.2, 0.02, tx, 0.8, tz - 0.26, 0xffc928); for (let k = 0; k < 8; k++) bx(B, 0.46, 0.02, 0.34, tx, 1.02 + k * 0.025, tz, 0xd62828); col(x - 0.5, x + 0.5, z - 0.25, z + 0.25); col(tx - 0.3, tx + 0.3, tz - 0.25, tz + 0.25);
+      const ty = lab(128, 64, (c, W, Hh) => { c.fillStyle = '#ffc928'; c.fillRect(0, 0, W, Hh); txt(c, 'THANK YOU', W / 2, Hh / 2, W - 10, 26, '#d62828', '900'); }); ds(ty, 0.42, 0.2, tx, 0.75, tz - 0.27, 0); }
+    const pz = lab(256, 352, (c, W, Hh) => { c.fillStyle = '#d62828'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#ffc928'; c.beginPath(); c.arc(W / 2, 150, 90, 0, 7); c.fill(); txt(c, 'NEW', W / 2, 40, W - 20, 40, '#ffffff', '900'); txt(c, 'TRIPLE', W / 2, 135, 160, 40, '#d62828', '900'); txt(c, 'BOX', W / 2, 175, 160, 40, '#d62828', '900'); txt(c, 'only £5.49', W / 2, 280, W - 30, 36, '#ffffff', '900'); txt(c, 'scan the app for deals', W / 2, 325, W - 30, 18, '#ffc928', 'bold'); });
+    for (const z of [94.5, 99.5]) sp(S2, pz, 0.9, 1.25, -177.85, 2.2, z, PI / 2);
+    for (const [x, z] of [[-184.5, 92], [-184.5, 97.5]]) { if (blocked(x, z, 1.2)) continue; bx(B, 1.6, 0.06, 0.8, x, 0.74, z, 0x8d6e63); for (const o of [-0.55, 0.55]) { bx(B, 1.6, 0.05, 0.3, x, 0.44, z + o, 0x6d4c41); bx(B, 0.06, 0.44, 0.06, x - 0.6, 0.22, z + o, 0x37474f); bx(B, 0.06, 0.44, 0.06, x + 0.6, 0.22, z + o, 0x37474f); } bx(B, 0.08, 0.72, 0.08, x, 0.37, z, 0x37474f); col(x - 0.82, x + 0.82, z - 0.72, z + 0.72);
+      for (const pz2 of [z - 1.3, z + 1.3]) { if (blocked(x + 1.3, pz2, 0.3)) continue; bx(B, 0.55, 0.5, 0.55, x + 1.3, 0.25, pz2, 0xd62828); for (let k = 0; k < 5; k++) add(B, H.UB, x + 1.3 + R(-0.15, 0.15), 0.6 + R(0, 0.25), pz2 + R(-0.15, 0.15), 0.25, 0.25, 0.25, pk([0x2e7d32, 0x43a047, 0x66bb6a]), R(0, 3)); col(x + 1.0, x + 1.6, pz2 - 0.3, pz2 + 0.3); } }
+  } catch (e) { console.warn('[v11] burger', e); }
+
+  /* ======== TOYZONE ======== */
+  let demo = null, demoT = 0, neonM = null, partyT = 0, claw = null, clawT = 0, clawWin = false;
+  try {
+    /* demo pedestal + robot toy */
+    const [dx, dz] = freeSpot(-180.0, 157.2, 0.5); bx(B, 0.8, 0.8, 0.8, dx, 0.4, dz, 0xffd400); bx(B, 0.84, 0.06, 0.84, dx, 0.82, dz, 0xff2fa4); col(dx - 0.42, dx + 0.42, dz - 0.42, dz + 0.42);
+    const DB = mkB(); bx(DB, 0.3, 0.3, 0.22, 0, 0.25, 0, 0x90a4ae); bx(DB, 0.22, 0.18, 0.18, 0, 0.5, 0, 0xb0bec5); bx(DB, 0.05, 0.04, 0.02, -0.05, 0.52, 0.1, 0x00e5ff); bx(DB, 0.05, 0.04, 0.02, 0.05, 0.52, 0.1, 0x00e5ff); bx(DB, 0.02, 0.12, 0.02, 0, 0.65, 0, 0x37474f); bx(DB, 0.06, 0.06, 0.06, 0, 0.72, 0, 0xff1744); bx(DB, 0.07, 0.24, 0.07, -0.19, 0.24, 0, 0x78909c); bx(DB, 0.07, 0.24, 0.07, 0.19, 0.24, 0, 0x78909c); bx(DB, 0.08, 0.1, 0.1, -0.08, 0.05, 0, 0x455a64); bx(DB, 0.08, 0.1, 0.1, 0.08, 0.05, 0, 0x455a64);
+    demo = new THREE.Group(); demo.position.set(dx, 0.85, dz); g.add(demo); fin(DB, litM, demo, 'v11-robot');
+    const SFX = [() => { for (let i = 0; i < 6; i++) T(1800 - i * 220, 0.08, 'sawtooth', 0.04, i * 0.07); return '🔫 PEW PEW! Laser blaster demo'; }, () => { [523, 784, 659, 988, 440].forEach((f, i) => T(f, 0.09, 'square', 0.04, i * 0.1)); return '🤖 BEEP-BOOP! Robo-Buddy says hello'; }, () => { T(392, 0.25, 'square', 0.05); T(330, 0.35, 'square', 0.05, 0.28); return '📯 HONK HONK! Monster truck horn'; }, () => { for (let i = 0; i < 8; i++) T(600 + i * 150, 0.05, 'triangle', 0.04, i * 0.05); return '🦖 RAAAWR! Dino roar toy'; }];
+    let si = 0;
+    button({ id: 'toyDemo', store: 'toy', x: dx + 0.9, z: dz - 0.3, ry: 0, title: 'TRY ME!', sub: 'demo toy', cap: 0xff2fa4, use: () => { const msg = SFX[si++ % SFX.length](); demoT = 2; say11(msg, 2400); } });
+    /* neon trim around the arcade */
+    const NB = mkB(); for (const y of [3.4, 0.25]) bx(NB, 17, 0.06, 0.04, -160, y, 189.6, 0xffffff); for (const x of [-168.5, -151.5]) bx(NB, 0.04, 3.2, 0.04, x, 1.8, 189.6, 0xffffff); bx(NB, 0.04, 0.06, 6, -150.8, 3.4, 186.6, 0xffffff);
+    neonM = new THREE.MeshBasicMaterial({ color: 0xff2fa4, fog: false }); addM(NB, neonM, 'v11-neon');
+    button({ id: 'toyParty', store: 'toy', x: -152.4, z: 184.8, ry: -PI / 2, title: 'PARTY MODE', sub: 'arcade lights', cap: 0x00e5ff, use: () => { partyT = 8; [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => T(f, 0.14, 'square', 0.05, i * 0.12)); T(1568, 0.6, 'square', 0.05, 0.9); say11('🕺 ARCADE PARTY MODE! Neon lights going wild 🌈', 3200); } });
+    /* claw machine */
+    const [kx, kz] = freeSpot(-171.0, 187.4, 0.7); bx(B, 1.2, 0.9, 1.0, kx, 0.45, kz, 0xff2fa4); bx(B, 1.2, 0.2, 1.0, kx, 2.1, kz, 0xff2fa4); for (const [ox, oz] of [[-0.58, -0.48], [0.58, -0.48], [-0.58, 0.48], [0.58, 0.48]]) bx(B, 0.05, 1.1, 0.05, kx + ox, 1.45, kz + oz, 0xffd400); bx(L, 1.1, 0.06, 0.9, kx, 2.0, kz, 0xffffff);
+    for (let k = 0; k < 14; k++) add(B, H.UB, kx + R(-0.42, 0.42), 0.98 + R(0, 0.12), kz + R(-0.35, 0.35), 0.16, 0.14, 0.16, pk([0xf48fb1, 0x81d4fa, 0xfff59d, 0xa5d6a7, 0xce93d8, 0xffcc80]), R(0, 3));
+    const glassM2 = new THREE.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }); const gl = new THREE.Mesh(new THREE.BoxGeometry(1.14, 1.06, 0.96), glassM2); gl.position.set(kx, 1.45, kz); g.add(gl);
+    const cs = lab(256, 64, (c, W, Hh) => { c.fillStyle = '#ffd400'; c.fillRect(0, 0, W, Hh); txt(c, '🧸 CLAW CHAMP 🧸', W / 2, Hh / 2, W - 16, 32, '#c2185b', '900'); }); ds(cs, 1.1, 0.26, kx, 2.1, kz - 0.51, 0);
+    col(kx - 0.62, kx + 0.62, kz - 0.52, kz + 0.52);
+    const CB = mkB(); bx(CB, 0.012, 0.6, 0.012, 0, 0.3, 0, 0xcccccc); bx(CB, 0.1, 0.05, 0.1, 0, 0, 0, 0xb0b6bc); bx(CB, 0.02, 0.12, 0.02, -0.05, -0.07, 0, 0xb0b6bc, 0, 0, 0.4); bx(CB, 0.02, 0.12, 0.02, 0.05, -0.07, 0, 0xb0b6bc, 0, 0, -0.4);
+    claw = new THREE.Group(); claw.position.set(kx, 1.85, kz); g.add(claw); fin(CB, litM, claw, 'v11-claw'); claw.userData = { x: kx, z: kz };
+    const prize = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.16), new THREE.MeshLambertMaterial({ color: 0xf48fb1 })); prize.visible = false; claw.add(prize); prize.position.y = -0.14; claw.userData.prize = prize;
+    const PRIZES = ['a pink teddy bear 🧸', 'a blue dino plush 🦕', 'a unicorn plush 🦄', 'a little penguin 🐧', 'a bunny plush 🐰'];
+    button({ id: 'toyClaw', store: 'toy', x: kx + 0.1, z: kz - 1.0, ry: 0, title: 'CLAW MACHINE', sub: 'play · win prizes', cap: 0xffd400, use: () => { if (clawT > 0) return say11('🕹️ The claw is busy…'); clawT = 3.2; clawWin = Math.random() < 0.6; claw.userData.px = kx + R(-0.3, 0.3); claw.userData.pz = kz + R(-0.25, 0.25); prize.visible = false; [660, 880, 660, 880].forEach((f, i) => T(f, 0.08, 'square', 0.04, i * 0.1)); for (let i = 0; i < 10; i++) T(140, 0.12, 'sawtooth', 0.02, 0.4 + i * 0.12);
+      setTimeout(() => { if (clawWin) { const p = PRIZES[(Math.random() * PRIZES.length) | 0]; [784, 988, 1175, 1568].forEach((f, i) => T(f, 0.15, 'square', 0.05, i * 0.1)); coins(4); say11('🎉 You won ' + p + '! +4 🪙', 3600); tick('claw'); pushMsg('toy', '🧸 Claw Champ winner! You grabbed ' + p + '.', true); } else { T(300, 0.3, 'sawtooth', 0.04); T(200, 0.4, 'sawtooth', 0.04, 0.3); say11('😅 So close! The prize slipped out of the claw. Try again!', 3000); } }, 3300); } });
+    /* giant toy blocks near the entrance + plush bins */
+    for (const [x, z, c0] of [[-187, 147.4, 0xffd400], [-185.6, 147.6, 0xff2fa4], [-186.3, 147.5, 0x00e5ff], [-168.6, 147.5, 0x7CFC00], [-167.4, 147.4, 0xff9100]]) { const top = c0 === 0x00e5ff || c0 === 0xff9100; if (!top && blocked(x, z, 0.4)) continue; bx(B, 0.8, 0.8, 0.8, x, top ? 1.2 : 0.4, z, c0, R(-0.3, 0.3)); for (const o of [-0.2, 0.2]) cy(B, 0.12, 0.12, x + o, top ? 1.66 : 0.86, z, c0); if (!top) col(x - 0.42, x + 0.42, z - 0.42, z + 0.42); }
+    for (const [x, z] of [[-177.6, 170.5], [-166.4, 176]]) { const [px, pz] = freeSpot(x, z, 0.45); cy(B, 0.45, 0.7, px, 0.35, pz, 0x1565c0); for (let k = 0; k < 9; k++) add(B, H.UB, px + R(-0.28, 0.28), 0.78 + R(0, 0.2), pz + R(-0.28, 0.28), 0.22, 0.2, 0.22, pk([0xf48fb1, 0x81d4fa, 0xfff59d, 0xa5d6a7, 0xce93d8]), R(0, 3)); col(px - 0.46, px + 0.46, pz - 0.46, pz + 0.46); }
+  } catch (e) { console.warn('[v11] toyzone', e); }
+
+  fin(B, litM, g, 'v11'); fin(L, lightM, g, 'v11L'); fin(S2, SM, g, 'v11S');
+  atT.needsUpdate = true; try { __regTex(atT, false); } catch (e) {}
+  if (caps.instanceColor) caps.instanceColor.needsUpdate = true;
+  try { if (typeof dest === 'function') { dest('Lido – Scan & Save kiosk', -76, 117.6, 0, PI, 'Outside'); dest('ToyZone – claw machine', -171, 184.5, 0, PI, 'Outside'); } } catch (e) {}
+
+  /* ======================= per-frame ======================= */
+  const _um11 = updateMore; updateMore = function (dt) { _um11(dt); try { V11.t += dt; const t = V11.t;
+    for (const b of V11.btns) { if (b.down > 0) { b.down -= dt; if (b.down <= 0) capSet(b); } if (b.glow > 0) { b.glow -= dt; const on = b.glow > 0 && ((t * 10) | 0) % 2; capCol(b, b.glow > 0 ? (on ? 0xffffff : b.capHex) : (b.state ? 0x7CFC00 : b.capHex)); } }
+    stepPuffs(dt);
+    if (bakeT > 0) { bakeT -= dt; bakeGlow.material.opacity = Math.max(0, Math.sin(t * 6) * 0.15 + 0.25) * Math.min(1, bakeT); if (bakeT <= 0) bakeGlow.visible = false; }
+    if (brewT > 0) { brewT -= dt; if (brewT <= 0 && streamM) streamM.visible = false; }
+    if (V11.beacon) { const [bm, ab] = V11.beacon; if (ab.state) bm.material.color.setHex(((t * 4) | 0) % 2 ? 0xff9800 : 0x553300); }
+    if (V11.beams && V11.beams.visible) V11.beams.children.forEach((m, i) => { m.rotation.z = Math.sin(t * 1.3 + i) * 0.25; m.rotation.x = Math.cos(t * 1.1 + i * 2) * 0.2; });
+    if (demo) { if (demoT > 0) { demoT -= dt; demo.rotation.y += dt * 8; demo.position.y = 0.85 + Math.abs(Math.sin(t * 14)) * 0.08; } else demo.position.y = 0.85; }
+    if (neonM) { if (partyT > 0) { partyT -= dt; neonM.color.setHSL((t * 0.8) % 1, 1, 0.55); } else neonM.color.setHex(0xff2fa4); }
+    if (claw && clawT > 0) { clawT -= dt; const u = claw.userData, k = 3.2 - clawT; const p = claw.userData.prize; let y = 1.85;
+      if (k < 1) { claw.position.x = u.x + (u.px - u.x) * k; claw.position.z = u.z + (u.pz - u.z) * k; } else if (k < 1.8) y = 1.85 - (k - 1) / 0.8 * 0.75; else if (k < 2.6) { y = 1.1 + (k - 1.8) / 0.8 * 0.75; p.visible = clawWin; } else { claw.position.x = u.px + (u.x - u.px) * Math.min(1, (k - 2.6) / 0.6); claw.position.z = u.pz + (u.z - u.pz) * Math.min(1, (k - 2.6) / 0.6); }
+      claw.position.y = y; if (clawT <= 0) { claw.position.set(u.x, 1.85, u.z); p.visible = false; } }
+    
+  } catch (e) { if (!V11.err) { V11.err = e; console.warn('[v11] tick', e); } } };
+
+  setInterval(() => { try { refreshLoyBtn(false); watchWorld(); } catch (e) {} }, 300);
+  badge();
+  try { if (!localStorage.getItem('v11hello')) { setTimeout(() => { if (S.started) { localStorage.setItem('v11hello', '1'); say11('📱 VERSION 11! Tap the 📱 phone for Lido Plus, Aldi Plus & Home Savers coupons – plus new buttons in every store!', 7000); } }, 9000); } } catch (e) {}
+  console.log('[v11] phone + store buttons ready (' + V11.btns.length + ' buttons)');
+})();
